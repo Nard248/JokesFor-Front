@@ -142,3 +142,13 @@ describe('Legal page contrast (A11Y-011)', () => {
     expect(updated.getAttribute('style')).toContain('color: var(--color-text-secondary)')
   })
 })
+
+describe("Children's privacy uses US spelling (COPY-022)", () => {
+  it('says "initialized", not "initialised"', async () => {
+    renderAt('/childrens-privacy')
+    await screen.findByText("Children's Privacy Policy")
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/initialized/)
+    expect(text).not.toMatch(/initialised/)
+  })
+})

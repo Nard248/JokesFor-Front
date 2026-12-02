@@ -26,7 +26,7 @@ const children: LegalDoc = {
       heading: 'Users Between 13 and 17',
       body: [
         'Users between 13 and 17 years old may use the core features of Jokes For (reading and submitting jokes).',
-        'Analytics are never activated for users under 18 — even if such a user clicks "Accept" on the consent banner, analytics will not be initialised.',
+        'Analytics are never activated for users under 18 — even if such a user clicks "Accept" on the consent banner, analytics will not be initialized.',
         'We do not display advertising or sponsored content to any users, including minors.',
       ],
     },
