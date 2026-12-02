@@ -1,9 +1,69 @@
 import { Link } from 'react-router'
-import { Settings, Edit3, Bookmark, FolderOpen, Flame, Award } from 'lucide-react'
+import {
+  Settings,
+  Edit3,
+  Bookmark,
+  FolderOpen,
+  Flame,
+  Award,
+  Library,
+  Archive,
+  Heart,
+  Share2,
+  Megaphone,
+  ThumbsUp,
+  ThumbsDown,
+  Gavel,
+  Gem,
+  PenTool,
+  Star,
+  Lock,
+  type LucideIcon,
+} from 'lucide-react'
 import { FlowAppShell } from '@/components/FlowAppShell'
 import { useAuth } from '@/features/auth'
 import { useProfile, useActivity, useAchievements } from '@/features/profile'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
+
+/**
+ * Achievement icons arrive from the API as lucide-style slugs
+ * (`seed_achievements`: "star", "pen-tool", "megaphone", ...). Rendering the
+ * slug as text printed developer identifiers on the page, so each slug maps
+ * to its lucide component; anything unknown (incl. legacy emoji) gets Award.
+ */
+const ACHIEVEMENT_ICONS: Record<string, LucideIcon> = {
+  bookmark: Bookmark,
+  library: Library,
+  archive: Archive,
+  heart: Heart,
+  share: Share2,
+  megaphone: Megaphone,
+  'thumbs-up': ThumbsUp,
+  gavel: Gavel,
+  flame: Flame,
+  diamond: Gem,
+  'pen-tool': PenTool,
+  star: Star,
+}
+
+/** Activity rows are keyed by their `type`; same fallback as achievements. */
+const ACTIVITY_ICONS: Record<string, LucideIcon> = {
+  save: Bookmark,
+  like: Heart,
+  dislike: ThumbsDown,
+  share: Share2,
+  achievement: Award,
+  collection: FolderOpen,
+  draft: PenTool,
+}
+
+function achievementIcon(slug: string | null | undefined): LucideIcon {
+  return (slug && ACHIEVEMENT_ICONS[slug]) || Award
+}
+
+function activityIcon(type: string | null | undefined): LucideIcon {
+  return (type && ACTIVITY_ICONS[type]) || Award
+}
 
 /**
  * ProfilePage — redesigned for iteration 4.
@@ -149,42 +209,45 @@ export function ProfilePage() {
                 What you've <em className="wink">been up to.</em>
               </h2>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                {(activity ?? []).map((a, i, arr) => (
-                  <div
-                    key={a.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 14,
-                      padding: '14px 0',
-                      borderBottom: i < arr.length - 1 ? '1px solid #E9E8E7' : '0',
-                    }}
-                  >
+                {(activity ?? []).map((a, i, arr) => {
+                  const ActivityIcon = activityIcon(a.type)
+                  return (
                     <div
+                      key={a.id}
                       style={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: 10,
-                        background: '#F2E9FF',
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                        fontSize: 18,
+                        gap: 14,
+                        padding: '14px 0',
+                        borderBottom: i < arr.length - 1 ? '1px solid #E9E8E7' : '0',
                       }}
                     >
-                      {a.icon}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 14, color: '#1A1A1A' }}>
-                        {a.description}
+                      <div
+                        style={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: 10,
+                          background: '#F2E9FF',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                          color: '#6A1CF6',
+                        }}
+                      >
+                        <ActivityIcon size={18} aria-hidden="true" />
                       </div>
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: '0.06em', color: '#6B7280', marginTop: 2 }}>
-                        {a.timeAgo}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 14, color: '#1A1A1A' }}>
+                          {a.description}
+                        </div>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: '0.06em', color: '#6B7280', marginTop: 2 }}>
+                          {a.timeAgo}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
                 {(!activity || activity.length === 0) && (
                   <p style={{ fontSize: 14, color: '#6B7280', padding: '14px 0' }}>No activity yet.</p>
                 )}
@@ -207,26 +270,50 @@ export function ProfilePage() {
               >
                 Things you've <em className="wink">unlocked.</em>
               </h2>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12 }}>
-                {(achievements ?? []).map((a) => (
-                  <div
-                    key={a.id}
-                    style={{
-                      padding: 18,
-                      borderRadius: 14,
-                      background: a.unlocked ? '#FFC965' : '#F2F0F0',
-                      color: a.unlocked ? '#5F4200' : '#6B7280',
-                      textAlign: 'center',
-                      opacity: a.unlocked ? 1 : 0.6,
-                    }}
-                  >
-                    <div style={{ fontSize: 32 }}>{a.icon}</div>
-                    <div style={{ marginTop: 8, fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 13, letterSpacing: '-0.005em' }}>
-                      {a.title}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))', gap: 12 }}>
+                {(achievements ?? []).map((a) => {
+                  const AchievementIcon = achievementIcon(a.icon)
+                  return (
+                    <div
+                      key={a.id}
+                      data-testid="achievement-tile"
+                      style={{
+                        padding: 18,
+                        borderRadius: 14,
+                        // Locked tiles stay fully opaque: the old 0.6 opacity put
+                        // their text at ~2:1. The state is named in text, not colour.
+                        background: a.unlocked ? '#FFC965' : '#F2F0F0',
+                        color: a.unlocked ? '#5F4200' : 'var(--color-text-secondary)',
+                        textAlign: 'center',
+                        minWidth: 0,
+                        overflowWrap: 'anywhere',
+                      }}
+                    >
+                      <AchievementIcon size={32} aria-hidden="true" style={{ margin: '0 auto', display: 'block' }} />
+                      <div style={{ marginTop: 8, fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 13, letterSpacing: '-0.005em' }}>
+                        {a.title}
+                      </div>
+                      <div style={{ fontSize: 11, marginTop: 2, opacity: a.unlocked ? 0.85 : 1 }}>{a.description}</div>
+                      {!a.unlocked && (
+                        <div
+                          style={{
+                            marginTop: 8,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: 11,
+                            fontWeight: 700,
+                            letterSpacing: '0.06em',
+                            textTransform: 'uppercase',
+                          }}
+                        >
+                          <Lock size={12} aria-hidden="true" /> Locked
+                        </div>
+                      )}
                     </div>
-                    <div style={{ fontSize: 11, marginTop: 2, opacity: 0.85 }}>{a.description}</div>
-                  </div>
-                ))}
+                  )
+                })}
                 {(!achievements || achievements.length === 0) && (
                   <div style={{ padding: 18, borderRadius: 14, background: '#F2F0F0', textAlign: 'center', color: '#6B7280' }}>
                     <Award size={24} style={{ margin: '0 auto', display: 'block' }} />

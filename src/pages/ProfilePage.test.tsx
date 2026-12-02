@@ -91,3 +91,57 @@ describe('ProfilePage — renders real profile data', () => {
     expect(screen.queryByText('Laugh Master')).toBeNull()
   })
 })
+
+describe('ProfilePage — achievements render icons, not slug text (A11Y-006 / MOB-002 / COPY-001)', () => {
+  const slugs = ['star', 'pen-tool', 'megaphone', 'heart', 'thumbs-up', 'not-a-known-slug']
+
+  it('never prints the API icon slug as visible text and renders a hidden svg per tile', () => {
+    achievementsData = slugs.map((icon, i) => ({
+      id: `a${i}`,
+      title: `Title ${i}`,
+      description: `Description ${i}`,
+      icon,
+      unlocked: i % 2 === 0,
+    }))
+    renderPage()
+    for (const slug of slugs) {
+      expect(screen.queryByText(slug)).toBeNull()
+    }
+    const tiles = screen.getAllByTestId('achievement-tile')
+    expect(tiles).toHaveLength(slugs.length)
+    for (const tile of tiles) {
+      const svg = tile.querySelector('svg')
+      expect(svg).not.toBeNull()
+      expect(svg?.getAttribute('aria-hidden')).toBe('true')
+    }
+  })
+
+  it('renders activity rows with an icon instead of the raw type or emoji text', () => {
+    activityData = [
+      { id: 1, type: 'save', description: 'Saved a joke', timeAgo: '2 hours ago', icon: '🔖' },
+      { id: 2, type: 'mystery', description: 'Did a thing', timeAgo: '1 day ago', icon: '•' },
+    ]
+    renderPage()
+    expect(screen.queryByText('🔖')).toBeNull()
+    expect(screen.queryByText('•')).toBeNull()
+    // text div -> text column -> row
+    const row = screen.getByText('Saved a joke').parentElement?.parentElement
+    expect(row?.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+  })
+
+  it('labels locked tiles "Locked" in text, without opacity, and leaves unlocked tiles unlabelled', () => {
+    achievementsData = [
+      { id: 'u', title: 'Unlocked one', description: 'Done', icon: 'star', unlocked: true },
+      { id: 'l', title: 'Locked one', description: 'Not yet', icon: 'gavel', unlocked: false },
+    ]
+    renderPage()
+    const [unlocked, locked] = screen.getAllByTestId('achievement-tile')
+    expect(locked.textContent).toContain('Locked')
+    expect(unlocked.textContent).not.toContain('Locked')
+    expect(locked.style.opacity).toBe('')
+    // Long words wrap inside the tile instead of overflowing the grid.
+    expect(locked.style.minWidth).toBe('0')
+    expect(locked.style.overflowWrap).toBe('anywhere')
+  })
+})
+
