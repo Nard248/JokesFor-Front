@@ -580,10 +580,12 @@ function ReactionsBreakdown({ jokeId }: { jokeId: number }) {
 // ──────────────────────────────────────────────────────────────────────────
 
 function WhyYouGotThis() {
+  const { isAuthenticated } = useAuth()
   const { data: taste } = useTasteProfile('month')
   const topVibe = taste?.top_vibe?.label
-  const topTheme = taste?.top_themes?.[0]
-  const topCategory = taste?.top_categories?.[0]
+  // Only a signed-in reader with a known top vibe gets a reason; there is no
+  // honest reason to show anyone else.
+  if (!isAuthenticated || !topVibe) return null
 
   return (
     <section
@@ -607,21 +609,10 @@ function WhyYouGotThis() {
           color: '#1A1A1A',
         }}
       >
-        Picked because{' '}
-        <em className="wink">
-          {topVibe ? topVibe.toLowerCase() : 'your taste'}
-          {topTheme ? ` & ${topTheme.label.toLowerCase()}` : ''}.
-        </em>
+        Because your top vibe is <em className="wink">{topVibe}</em>.
       </h3>
       <p style={{ marginTop: 10, fontSize: 14, color: '#52525B', maxWidth: 580 }}>
-        {topVibe ? (
-          <>
-            {topVibe} is your top vibe — you've saved {topTheme?.count ?? 0} {topTheme?.label.toLowerCase() ?? 'jokes'}{' '}
-            this month and react most to {topCategory?.label.toLowerCase() ?? 'the obvious'} ones.{' '}
-          </>
-        ) : (
-          <>We're getting to know you — read a few more jokes and your feed will tune itself. </>
-        )}
+        Not quite your thing?{' '}
         <Link to="/onboarding" style={{ color: '#6A1CF6', fontWeight: 700, textDecoration: 'none' }}>
           Tune your feed →
         </Link>

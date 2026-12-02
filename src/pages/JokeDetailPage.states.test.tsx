@@ -48,7 +48,8 @@ vi.mock('@/lib/api-adapter', async (orig) => ({
   savedJokesAdapter: { save: (...a: unknown[]) => adapterSave(...a), list: vi.fn(), unsave: vi.fn(), search: vi.fn() },
 }))
 vi.mock('@/features/communities/api', () => ({ refreshCommunitiesAfterSignal: vi.fn() }))
-vi.mock('@/features/insights', () => ({ useTasteProfile: () => ({ data: undefined }) }))
+const taste: { data: unknown } = { data: undefined }
+vi.mock('@/features/insights', () => ({ useTasteProfile: () => taste }))
 vi.mock('@/features/streak', () => ({ useStreak: () => ({ data: undefined }) }))
 vi.mock('@/features/jokes', () => ({ useJokeSearch: () => ({ data: undefined }) }))
 vi.mock('@/features/mystery-box', () => ({ useRollMysteryBox: () => ({ mutate: vi.fn(), isPending: false }) }))
@@ -108,6 +109,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   auth.isAuthenticated = false
   savedFor.data = undefined
+  taste.data = undefined
   saveMode.real = false
   saveMutate.mockReset()
   unsaveMutate.mockReset()
@@ -217,5 +219,34 @@ describe('JokeDetailPage — unavailable and failed loads (UXR-017 / PERF-004)',
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
     resolve({ data: JOKE })
     expect(await screen.findByText('Why did the scarecrow win an award?')).toBeInTheDocument()
+  })
+})
+
+describe('JokeDetailPage — "Why you got this one" (COPY-003)', () => {
+  const profile = { top_vibe: { slug: 'dad', label: 'Dad jokes', icon: '' }, top_themes: [], top_categories: [] }
+
+  it('is not shown when signed out', async () => {
+    taste.data = profile
+    renderPage()
+    await screen.findByText('Why did the scarecrow win an award?')
+    expect(screen.queryByText(/why you got this one/i)).toBeNull()
+    expect(screen.queryByText(/your taste/i)).toBeNull()
+  })
+
+  it('is not shown without a top vibe', async () => {
+    auth.isAuthenticated = true
+    taste.data = { top_vibe: null, top_themes: [], top_categories: [] }
+    renderPage()
+    await screen.findByText('Why did the scarecrow win an award?')
+    expect(screen.queryByText(/why you got this one/i)).toBeNull()
+  })
+
+  it('gives a grammatical reason for a signed-in reader with a top vibe', async () => {
+    auth.isAuthenticated = true
+    taste.data = profile
+    renderPage()
+    expect(await screen.findByText(/why you got this one/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: /^Because your top vibe is Dad jokes\s*\.$/ })).toBeInTheDocument()
+    expect(screen.queryByText(/the obvious/i)).toBeNull()
   })
 })
