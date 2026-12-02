@@ -13,15 +13,16 @@ import { useToast } from '@/components/ui/toast'
  * RegisterPage — 2-step create-account, redesigned per
  * Docs/JokesFor/parts/flow-screens.jsx::RegisterScreen.
  *
- * Step 1 (functional):  first name, handle, email, password.
- * Step 2 (mostly cosmetic): pronouns, "where you'll tell jokes", daily-joke
- *   checkbox. The backend's /auth/registration/ accepts only email +
- *   password; first_name and username (handle) are saved via PATCH /auth/user/
- *   on success. Pronouns and venue have no backend fields yet — clear TODO
- *   below for when the schema grows.
+ * Step 1 (functional):  first name, handle, email, date of birth, password.
+ * Step 2 (optional, not yet stored): pronouns and "where you'll tell jokes".
+ *   The backend's /auth/registration/ accepts only email + password + DOB;
+ *   display name and handle are saved on the profile after sign-up. Pronouns
+ *   and venue have no backend fields yet, so the copy promises nothing about
+ *   them; whether to drop the step is an open product decision (H3). The old
+ *   "daily joke at 9:00 AM" push checkbox was removed: the web app sends no
+ *   push and the value was never sent (UXR-015).
  *
- * Right pane: Hooked-loop infographic (Trigger / Action / Variable Reward /
- * Investment) — encoded brand psychology.
+ * Right pane: what a reader gets (search, read, share, write).
  *
  * On finish: register → patch user → navigate /flow (onboarding).
  */
@@ -131,10 +132,9 @@ export function RegisterPage() {
   // that the next step appeared (A11Y-013).
   const headingRef = useRef<HTMLHeadingElement>(null)
 
-  // Step 2 fields (cosmetic in iteration 2)
+  // Step 2 fields (optional; not sent yet — see the header comment)
   const [pronouns, setPronouns] = useState<PronounId | null>(null)
   const [venue, setVenue] = useState<VenueId | null>(null)
-  const [dailyJoke, setDailyJoke] = useState(true)
 
   const [step, setStep] = useState<1 | 2>(1)
   // Summary alert for errors that belong to no single field.
@@ -338,7 +338,7 @@ export function RegisterPage() {
         </Link>
 
         <span className="eyebrow-mono" style={{ marginTop: 36, display: 'block' }}>
-          Step {step} of 2 · Create account
+          Create account · Step {step} of 2
         </span>
         <h1
           ref={headingRef}
@@ -364,7 +364,7 @@ export function RegisterPage() {
           )}
         </h1>
         <p style={{ marginTop: 8, fontSize: 18, color: '#52525B' }}>
-          {step === 1 ? 'Two quick questions, then we hand you the keys.' : "We'll personalize the daily joke around these."}
+          {step === 1 ? 'Create your account — it takes a minute.' : 'Both questions are optional.'}
         </p>
 
         {/* Progress */}
@@ -601,33 +601,6 @@ export function RegisterPage() {
               </div>
             </ChoiceGroup>
 
-            <label
-              style={{
-                padding: 14,
-                border: '1px solid #E9E8E7',
-                borderRadius: 12,
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: 12,
-                background: '#FBFAF7',
-                cursor: 'pointer',
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={dailyJoke}
-                onChange={(e) => setDailyJoke(e.target.checked)}
-                style={{ marginTop: 3 }}
-              />
-              <div>
-                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>
-                  Send me the daily joke at 9:00 AM
-                </div>
-                <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>
-                  One push, one notification — no spam, ever.
-                </div>
-              </div>
-            </label>
 
             <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
               <button type="button" className="btn-flow-ghost" onClick={handleBack} style={{ height: 52 }}>
@@ -651,7 +624,7 @@ export function RegisterPage() {
 
         <p style={{ fontSize: 12, color: '#6B7280', marginTop: 18, textAlign: 'center', maxWidth: 480 }}>
           By signing up you agree to our <Link to="/terms" style={{ color: '#6A1CF6' }}>Terms</Link> and{' '}
-          <Link to="/privacy" style={{ color: '#6A1CF6' }}>Privacy</Link>. We never sell your data. We do sell jokes.
+          <Link to="/privacy" style={{ color: '#6A1CF6' }}>Privacy</Link>. We never sell your data.
         </p>
         <p style={{ textAlign: 'center', fontSize: 14, color: '#52525B', marginTop: 14 }}>
           Already in?{' '}
@@ -679,10 +652,10 @@ export function RegisterPage() {
 
 function RegisterRightPane() {
   const stages = [
-    { num: 1, eyebrow: '9:00 AM · Trigger', body: 'A push arrives. Today\'s joke is ready.', bg: '#6A1CF6', fg: '#fff' },
-    { num: 2, eyebrow: 'One tap · Action', body: 'Open. Read. Save in 8 seconds flat.', bg: '#CAFD00', fg: '#3A4A00' },
-    { num: 3, eyebrow: 'Variable reward', body: "You don't know which joke — that's the point.", bg: '#FFC965', fg: '#5F4200' },
-    { num: 4, eyebrow: 'Streak grows · Investment', body: "Your taste compounds. Tomorrow's joke is more 'you'.", bg: '#1A1A1A', fg: '#CAFD00' },
+    { num: 1, eyebrow: 'Search', body: 'Find a joke for the moment — a toast, a class, a group chat.', bg: '#6A1CF6', fg: '#fff' },
+    { num: 2, eyebrow: 'Read', body: 'Reveal punchlines, react, and save the ones that land.', bg: '#CAFD00', fg: '#3A4A00' },
+    { num: 3, eyebrow: 'Share', body: 'Send a joke to a friend with one link.', bg: '#FFC965', fg: '#5F4200' },
+    { num: 4, eyebrow: 'Write', body: 'Post your own jokes and see how readers react.', bg: '#1A1A1A', fg: '#CAFD00' },
   ]
 
   return (
@@ -725,7 +698,7 @@ function RegisterRightPane() {
           position: 'relative',
         }}
       >
-        One ritual. <em className="wink">Three taps.</em>
+        Find it. <em className="wink">Share it.</em>
       </h3>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, position: 'relative', marginTop: 8 }}>
         {stages.map((s) => (

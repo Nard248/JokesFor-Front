@@ -276,3 +276,20 @@ test('a valid handle is normalised (@ stripped, lower-cased) and carried to veri
   await user.click(screen.getByRole('button', { name: /create account/i }))
   expect(await screen.findByText('verify-page Alex|alex_q')).toBeInTheDocument()
 })
+
+// UXR-015 / SWARM-030 / COPY-010 / COPY-008: no dead push checkbox and no
+// push or delivery-time promise on either step (the web app sends no push).
+test('no step promises a push, a notification or a delivery time', async () => {
+  const user = userEvent.setup()
+  const { container } = setup()
+  const forbidden = /9:00|push|notification|two quick questions|we do sell jokes/i
+  expect(container.textContent).not.toMatch(forbidden)
+  expect(screen.getByText('Create your account — it takes a minute.')).toBeInTheDocument()
+
+  await fillValidStep1(user)
+  await clickContinue(user)
+  expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument()
+  expect(container.textContent).not.toMatch(forbidden)
+  expect(container.textContent).not.toMatch(/personali[sz]e the daily joke/i)
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+})
