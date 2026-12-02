@@ -249,3 +249,16 @@ describe('taste pills (COPY-009)', () => {
     for (const label of ['Work', 'Dad jokes', 'One-liner']) expect(screen.getByText(label)).toBeInTheDocument()
   })
 })
+
+describe('home headings (A11Y-014)', () => {
+  it('the greeting is the single h1 and section headings follow in order', () => {
+    m.identity = { display_name: 'Ani', handle: null, name: 'Ani', username: '@user7' }
+    m.jokesters = [{ id: 1, name: 'Maya Okafor', punchlineCount: 16, rank: 1 }]
+    renderHome()
+    const h1s = screen.getAllByRole('heading', { level: 1 })
+    expect(h1s).toHaveLength(1)
+    expect(h1s[0].textContent).toMatch(/^Good (morning|afternoon|evening), Ani\.$/)
+    expect(screen.getByRole('heading', { level: 2, name: /three you'll probably save/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: /carrying us/i })).toBeInTheDocument()
+  })
+})

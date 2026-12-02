@@ -94,7 +94,7 @@ export function FlowCanvasPage() {
               <span className="eyebrow-mono">
                 {formatDateline()} · {today?.issue_label ?? 'Vol. I'}
               </span>
-              <h2
+              <h1
                 style={{
                   marginTop: 8,
                   fontFamily: 'var(--font-display)',
@@ -109,7 +109,7 @@ export function FlowCanvasPage() {
                 {greetingName
                   ? <>Good {greetingTime()}, <em className="wink">{greetingName}.</em></>
                   : <>Good <em className="wink">{greetingTime()}.</em></>}
-              </h2>
+              </h1>
               <p style={{ marginTop: 6, fontSize: 18, color: '#52525B' }}>
                 Your daily joke, plus more to explore whenever you like.
               </p>
@@ -262,7 +262,7 @@ export function FlowCanvasPage() {
           <div style={{ marginTop: 48, display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
             <div>
               <span className="eyebrow-mono">Hand-picked from your vibes</span>
-              <h3
+              <h2
                 style={{
                   fontFamily: 'var(--font-display)',
                   fontWeight: 800,
@@ -274,7 +274,7 @@ export function FlowCanvasPage() {
                 }}
               >
                 Three you'll <em className="wink">probably</em> save.
-              </h3>
+              </h2>
             </div>
             <Link
               to="/explore"
@@ -782,7 +782,7 @@ function MysteryBox({ roll, isPending }: { roll: () => void; isPending: boolean 
       <span className="eyebrow-mono" style={{ color: '#5F4200' }}>
         Mystery box · Free discovery
       </span>
-      <h3
+      <h2
         style={{
           marginTop: 8,
           color: '#5F4200',
@@ -794,7 +794,7 @@ function MysteryBox({ roll, isPending }: { roll: () => void; isPending: boolean 
         }}
       >
         Roll for a <em className="wink" style={{ color: '#5F4200' }}>random</em> joke.
-      </h3>
+      </h2>
       <p style={{ fontSize: 13, marginTop: 6, marginBottom: 14, color: '#5F4200', opacity: 0.8 }}>
         Find another joke from your vibes.
       </p>
@@ -963,7 +963,7 @@ function SevenDayArchive({
       >
         <div>
           <span className="eyebrow-mono">The Week in Punchlines</span>
-          <h3
+          <h2
             style={{
               fontFamily: 'var(--font-serif)',
               fontStyle: 'italic',
@@ -975,7 +975,7 @@ function SevenDayArchive({
             }}
           >
             Your last {days.length === 1 ? 'morning' : `${days.length} mornings`}.
-          </h3>
+          </h2>
         </div>
         <span className="tag-flow">Recent archive</span>
       </div>
@@ -1124,7 +1124,7 @@ function TopJokestersAndSpecial({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
           <div>
             <span className="eyebrow-mono">Top jokesters · This week</span>
-            <h4
+            <h3
               style={{
                 fontFamily: 'var(--font-display)',
                 fontWeight: 800,
@@ -1135,7 +1135,7 @@ function TopJokestersAndSpecial({
               }}
             >
               {jokesters.length === 1 ? 'The one carrying us.' : `The ${numberWord(jokesters.length)} carrying us.`}
-            </h4>
+            </h3>
           </div>
           <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.18em', color: '#52525B' }}>
             {weekRangeLabel()}
@@ -1245,7 +1245,7 @@ function TopJokestersAndSpecial({
             <span className="tag-flow" style={{ background: '#5F4200', color: '#FFC965' }}>
               Weekly Special · Curated
             </span>
-            <h3
+            <h2
               style={{
                 marginTop: 14,
                 color: '#5F4200',
@@ -1257,7 +1257,7 @@ function TopJokestersAndSpecial({
               }}
             >
               {renderTitle(featuredPack.title)}
-            </h3>
+            </h2>
             <p style={{ marginTop: 10, fontSize: 14, color: '#5F4200', opacity: 0.85, maxWidth: 280 }}>
               {featuredPack.description}
             </p>
@@ -1403,7 +1403,7 @@ function StatsRow({
         <span className="eyebrow-mono" style={{ color: '#CAFD00' }}>
           How you've been laughing
         </span>
-        <h4
+        <h3
           style={{
             color: '#fff',
             marginTop: 6,
@@ -1414,7 +1414,7 @@ function StatsRow({
           }}
         >
           This month, in numbers.
-        </h4>
+        </h3>
         <div style={{ marginTop: 20, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
           <StatCell value={String(tasteProfile?.jokes_read ?? '—')} label="JOKES READ" valueColor="#CAFD00" />
           <StatCell value={String(tasteProfile?.jokes_saved ?? '—')} label="SAVED" valueColor="#fff" />
@@ -1458,7 +1458,7 @@ function StatsRow({
       {/* Themes you laugh at most */}
       <div style={{ padding: 28, background: '#fff', border: '1px solid #E9E8E7', borderRadius: 22 }}>
         <span className="eyebrow-mono">Themes you laugh at most</span>
-        <h4
+        <h3
           style={{
             marginTop: 6,
             fontSize: 22,
@@ -1469,7 +1469,7 @@ function StatsRow({
           }}
         >
           Your taste, in pills.
-        </h4>
+        </h3>
         {themes.length === 0 && (
           <p style={{ marginTop: 14, fontSize: 14, color: '#52525B' }}>
             Read and save a few jokes and your taste will start showing up here.
