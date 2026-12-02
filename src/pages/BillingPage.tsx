@@ -523,7 +523,7 @@ function PlanCard({
           onClick={onManage}
           disabled={isManaging}
           className="btn-flow-ghost"
-          style={{ width: '100%', height: 44, fontSize: 14, marginTop: 4 }}
+          style={{ width: '100%', height: 44, fontSize: 14, marginTop: 4, justifyContent: 'center' }}
           data-testid={`manage-plan-btn-${plan.slug}`}
         >
           {isManaging ? 'Opening…' : isFree ? 'Downgrade in billing portal' : 'Switch in billing portal'}
