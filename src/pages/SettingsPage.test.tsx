@@ -237,3 +237,14 @@ describe('SettingsPage — account identity rows (COPY-002, VIS-001)', () => {
     expect(fieldValue('Display name')).toBe('A B')
   })
 })
+
+describe('SettingsPage — visible focus in the modals (A11Y-004)', () => {
+  it('does not suppress the focus outline on the delete-confirm input', () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: /delete my account/i }))
+    const input = screen.getByLabelText(/type delete to confirm/i)
+    expect(input.style.outline).not.toBe('none')
+    expect(input.style.outlineStyle).not.toBe('none')
+    expect(screen.getByLabelText(/current password for account deletion/i).style.outline).not.toBe('none')
+  })
+})

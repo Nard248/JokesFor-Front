@@ -563,7 +563,7 @@ const baseModalInputStyle: React.CSSProperties = {
   color: '#1A1A1A',
   fontSize: 14,
   fontFamily: 'var(--font-sans)',
-  outline: 'none',
+  // No `outline: 'none'`: the global focus ring must stay visible (A11Y-004).
 }
 
 function ModalField({ label, children }: { label: string; children: React.ReactNode }) {
