@@ -121,7 +121,9 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
       onClose()
     }
     function handleKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
+      // A dialog opened from the panel (Appeal) handles its own Escape and
+      // marks it handled: only that dialog closes, not the panel (A11Y-012).
+      if (e.key === 'Escape' && !e.defaultPrevented) onClose()
     }
     const t = setTimeout(() => {
       document.addEventListener('mousedown', handleClick)
@@ -133,6 +135,19 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
       document.removeEventListener('keydown', handleKey)
     }
   }, [onClose])
+
+  // Return focus to whatever opened the panel (the bell) when it closes, if
+  // focus would otherwise drop to <body> (A11Y-012). Separate from the
+  // listener effect above, which re-runs whenever `onClose` changes identity.
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    return () => {
+      const active = document.activeElement
+      if (opener && opener !== document.body && opener.isConnected && (!active || active === document.body)) {
+        opener.focus()
+      }
+    }
+  }, [])
 
   const items: PanelItem[] = notifications.map(mapNotification)
 

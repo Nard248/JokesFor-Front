@@ -49,6 +49,23 @@ describe('AppealButton', () => {
     expect(screen.getByTestId('appeal-submitted')).toBeTruthy()
   })
 
+  // A11Y-012: the confirmation must be announced (polite live region) and
+  // keep keyboard focus in place instead of dropping it to <body>.
+  it('announces success through role=status and moves focus to the confirmation', () => {
+    mockMutate.mockImplementation((_data, opts) => opts?.onSuccess?.())
+    render(<AppealButton jokeId={5} />)
+    // The live region exists (empty) before submission so its later text is announced.
+    expect(screen.getByRole('status').textContent).toBe('')
+    fireEvent.click(screen.getByTestId('appeal-button'))
+    fireEvent.change(screen.getByTestId('appeal-reason'), { target: { value: 'Please look again.' } })
+    fireEvent.click(screen.getByTestId('appeal-submit'))
+
+    const status = screen.getByRole('status')
+    expect(status.textContent).toMatch(/Appeal submitted/)
+    expect(status.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement).not.toBe(document.body)
+  })
+
   it('posts the reason for a rejection appeal with submissionId', () => {
     mockMutate.mockImplementation((_data, opts) => opts?.onSuccess?.())
     render(<AppealButton submissionId={42} />)

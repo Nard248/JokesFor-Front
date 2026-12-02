@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Modal } from '@/components/ui/modal'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
@@ -39,8 +39,19 @@ export function AppealButton({ jokeId, submissionId, label = 'Appeal this decisi
   const [open, setOpen] = useState(false)
   const [reasonText, setReasonText] = useState('')
   const [done, setDone] = useState(false)
+  const doneRef = useRef<HTMLSpanElement>(null)
 
-  const onOpen = () => {
+  // The trigger is replaced by the confirmation on success, so the Modal's
+  // focus-return target is gone: move focus to the confirmation instead of
+  // letting it drop to <body> (A11Y-012).
+  useEffect(() => {
+    if (done) doneRef.current?.focus()
+  }, [done])
+
+  const onOpen = (e: React.MouseEvent<HTMLButtonElement>) => {
+    // WebKit does not focus a button on click; focus it so the Modal can
+    // return focus here on close (A11Y-012).
+    e.currentTarget.focus()
     createAppeal.reset()
     setOpen(true)
   }
@@ -53,38 +64,47 @@ export function AppealButton({ jokeId, submissionId, label = 'Appeal this decisi
     )
   }
 
-  if (done) {
-    return (
-      <span
-        data-testid="appeal-submitted"
-        style={{ fontSize: compact ? 12 : 13, color: '#15803D', fontWeight: 600 }}
-      >
-        Appeal submitted — we&apos;ll notify you once it&apos;s reviewed.
-      </span>
-    )
-  }
+  // The live region is always mounted so the confirmation is announced when
+  // its text appears (a region inserted together with its text often is not).
+  const status = (
+    <span role="status">
+      {done && (
+        <span
+          ref={doneRef}
+          tabIndex={-1}
+          data-testid="appeal-submitted"
+          style={{ fontSize: compact ? 12 : 13, color: '#15803D', fontWeight: 600 }}
+        >
+          Appeal submitted — we&apos;ll notify you once it&apos;s reviewed.
+        </span>
+      )}
+    </span>
+  )
 
   return (
     <>
-      <button
-        type="button"
-        data-testid="appeal-button"
-        onClick={onOpen}
-        style={{
-          background: 'none',
-          border: 0,
-          cursor: 'pointer',
-          padding: 0,
-          color: '#6A1CF6',
-          fontWeight: 700,
-          fontSize: compact ? 12 : 14,
-          textDecoration: 'none',
-        }}
-      >
-        {label}
-      </button>
+      {status}
+      {!done && (
+        <button
+          type="button"
+          data-testid="appeal-button"
+          onClick={onOpen}
+          style={{
+            background: 'none',
+            border: 0,
+            cursor: 'pointer',
+            padding: 0,
+            color: '#6A1CF6',
+            fontWeight: 700,
+            fontSize: compact ? 12 : 14,
+            textDecoration: 'none',
+          }}
+        >
+          {label}
+        </button>
+      )}
       <Modal
-        open={open}
+        open={open && !done}
         onClose={() => setOpen(false)}
         title="Appeal this decision"
         footer={

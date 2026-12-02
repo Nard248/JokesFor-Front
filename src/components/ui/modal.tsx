@@ -54,14 +54,22 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
   }, [open])
 
   // Keydown: Escape + focus trap. Stable listener (reads onClose via ref).
+  // Registered in the CAPTURE phase so it runs before any bubble-phase
+  // document listener (e.g. the notifications panel that opened this modal):
+  // Escape closes only the modal and is marked handled, so the opener does
+  // not close too (A11Y-012).
   React.useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current()
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        onCloseRef.current()
+      }
       if (e.key === 'Tab') trapFocus(e, panelRef.current)
     }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
   }, [open])
 
   if (!open) return null

@@ -260,6 +260,44 @@ describe('NotificationsPanel — dismissal', () => {
     }
   })
 
+  it('Escape closes the panel', async () => {
+    const onClose = vi.fn()
+    await renderWithListeners(onClose)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  // A11Y-012: an Escape already handled by a dialog opened from the panel
+  // (the Appeal modal marks it with preventDefault) must not close the panel.
+  it('Escape with defaultPrevented does not close the panel', async () => {
+    const onClose = vi.fn()
+    await renderWithListeners(onClose)
+    const preventer = (e: KeyboardEvent) => e.preventDefault()
+    document.addEventListener('keydown', preventer, true)
+    try {
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      expect(onClose).not.toHaveBeenCalled()
+    } finally {
+      document.removeEventListener('keydown', preventer, true)
+    }
+  })
+
+  it('returns focus to the opener (the bell) when the panel closes', async () => {
+    const bell = document.createElement('button')
+    bell.textContent = 'Bell'
+    document.body.appendChild(bell)
+    bell.focus()
+    try {
+      const { unmount } = await renderWithListeners(vi.fn())
+      // Focus moved into the panel, then the panel unmounts and focus would drop to <body>.
+      screen.getByTestId('mark-all-read').focus()
+      unmount()
+      expect(document.activeElement).toBe(bell)
+    } finally {
+      bell.remove()
+    }
+  })
+
   it('a mousedown on a modal scrim (while a modal is open) does not close the panel', async () => {
     const onClose = vi.fn()
     await renderWithListeners(onClose)

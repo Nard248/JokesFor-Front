@@ -92,6 +92,23 @@ test('Tab with focus outside the panel moves focus to the first control in the d
   expect(screen.getByText('First')).toHaveFocus()
 })
 
+// A11Y-012: Escape inside a modal opened from a popover (notifications panel)
+// must close only the modal — the popover's document listener never sees it.
+test('Escape is handled by the modal and does not reach a document keydown listener', async () => {
+  const user = userEvent.setup()
+  const onClose = vi.fn()
+  const outer = vi.fn()
+  document.addEventListener('keydown', outer)
+  try {
+    render(<Modal open onClose={onClose} title="t"><button>Inside</button></Modal>)
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(outer).not.toHaveBeenCalled()
+  } finally {
+    document.removeEventListener('keydown', outer)
+  }
+})
+
 // QA-016: on a landscape phone (667x375) the dialog was taller than the
 // viewport with no way to scroll to Submit.
 test('the panel is capped to the viewport and scrolls internally', () => {
