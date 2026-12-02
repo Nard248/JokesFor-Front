@@ -75,14 +75,17 @@ export function PackDetailPage() {
 
   const lastReadEntry = pack.user_progress?.last_read_entry ?? 0
   const isCompleted = !!pack.user_progress?.completed_at
+  // Copy before sorting: never mutate the React Query cache during render.
+  const entries = [...pack.jokes].sort((a, b) => a.order - b.order)
+  const heroFg = pickReadableTextColor(pack.cover_color)
 
   const handleStartReading = () => {
     // Record progress at entry 1 if not started yet, then jump to first joke detail.
-    if (lastReadEntry === 0 && pack.jokes.length > 0) {
+    if (lastReadEntry === 0 && entries.length > 0) {
       recordProgress.mutate(1)
     }
-    if (pack.jokes[0]) {
-      navigate(`/jokes/${pack.jokes[0].joke.id}?source=pack`)
+    if (entries[0]) {
+      navigate(`/jokes/${entries[0].joke.id}?source=pack`)
     }
   }
 
@@ -123,7 +126,7 @@ export function PackDetailPage() {
             style={{
               padding: 'clamp(36px, 5vw, 56px)',
               background: pack.cover_color || 'linear-gradient(160deg, #FFE6B5, #FFC965)',
-              color: pickReadableTextColor(pack.cover_color),
+              color: heroFg,
               borderRadius: 24,
               position: 'relative',
               overflow: 'hidden',
@@ -141,7 +144,6 @@ export function PackDetailPage() {
                   fontSize: 11,
                   letterSpacing: '0.22em',
                   textTransform: 'uppercase',
-                  opacity: 0.75,
                 }}
               >
                 {pack.is_featured ? 'Featured pack' : 'Pack'} · {pack.joke_count}{' '}
@@ -166,7 +168,6 @@ export function PackDetailPage() {
                     fontFamily: 'var(--font-serif)',
                     fontStyle: 'italic',
                     fontSize: 'clamp(1.125rem, 1.8vw, 1.375rem)',
-                    opacity: 0.9,
                     maxWidth: 600,
                   }}
                 >
@@ -174,7 +175,7 @@ export function PackDetailPage() {
                 </p>
               )}
               {pack.description && (
-                <p style={{ marginTop: 14, fontSize: 16, opacity: 0.85, maxWidth: 600, lineHeight: 1.5 }}>
+                <p style={{ marginTop: 14, fontSize: 16, maxWidth: 600, lineHeight: 1.5 }}>
                   {pack.description}
                 </p>
               )}
@@ -196,8 +197,8 @@ export function PackDetailPage() {
                 style={{
                   height: 52,
                   padding: '0 28px',
-                  background: pickContrastBg(pack.cover_color),
-                  color: pickContrastFg(pack.cover_color),
+                  background: pickContrastBg(heroFg),
+                  color: pickContrastFg(heroFg),
                   border: 0,
                   borderRadius: 9999,
                   fontFamily: 'var(--font-sans)',
@@ -373,22 +374,50 @@ function PackSkeleton() {
 // Tiny color helpers — adapt button/text colors to the pack's cover.
 // ──────────────────────────────────────────────────────────────────────────
 
-function pickReadableTextColor(coverColor: string): string {
-  // Crude heuristic: if cover is very dark (1A, 2D, …) use white; otherwise dark ink.
-  if (!coverColor) return '#5F4200'
-  const c = coverColor.toLowerCase()
-  if (c.includes('#0') || c.includes('#1') || c.includes('#2') || c.includes('rgb(0') || c.includes('linear-gradient(160deg, #0') || c.includes('#5d')) {
-    return '#fff'
+const LIGHT_INK = '#fff'
+const DARK_INK = '#1A1A1A'
+
+/** Parse the first #rgb / #rrggbb colour in a CSS colour or gradient string. */
+function firstHexColor(css: string): [number, number, number] | null {
+  const m = /#([0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])/i.exec(css)
+  if (!m) return null
+  const hex = m[1].length === 3 ? [...m[1]].map((ch) => ch + ch).join('') : m[1]
+  return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
+}
+
+/** WCAG 2.x relative luminance of an sRGB colour. */
+function relativeLuminance([r, g, b]: [number, number, number]): number {
+  const lin = (v: number) => {
+    const c = v / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
   }
-  return '#1A1A1A'
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
 }
 
-function pickContrastBg(coverColor: string): string {
-  const fg = pickReadableTextColor(coverColor)
-  return fg === '#fff' ? '#CAFD00' : '#1A1A1A'
+function contrastRatio(a: number, b: number): number {
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
 }
 
-function pickContrastFg(coverColor: string): string {
-  const fg = pickReadableTextColor(coverColor)
-  return fg === '#fff' ? '#3A4A00' : '#fff'
+/**
+ * Hero ink for a pack cover: whichever of white / ink has the higher WCAG
+ * contrast against the cover colour (e.g. white on #6A1CF6 is 6.75:1, ink is
+ * 2.58:1).
+ */
+function pickReadableTextColor(coverColor: string): string {
+  // No cover → the default amber gradient below, which pairs with brown ink.
+  if (!coverColor) return '#5F4200'
+  const rgb = firstHexColor(coverColor)
+  if (!rgb) return DARK_INK
+  const bg = relativeLuminance(rgb)
+  const white = contrastRatio(1, bg)
+  const dark = contrastRatio(relativeLuminance(firstHexColor(DARK_INK)!), bg)
+  return white > dark ? LIGHT_INK : DARK_INK
+}
+
+function pickContrastBg(fg: string): string {
+  return fg === LIGHT_INK ? '#CAFD00' : '#1A1A1A'
+}
+
+function pickContrastFg(fg: string): string {
+  return fg === LIGHT_INK ? '#3A4A00' : '#fff'
 }
