@@ -12,6 +12,7 @@ import { useDiscoveryStore } from '@/features/discovery/store'
 import { usePagedJokes } from '@/features/discovery/usePagedJokes'
 import { useFormats } from '@/features/create/queries'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
+import { Skeleton } from '@/components/ui/skeleton'
 
 /**
  * Explore — three-axis chip-rail filter + format-aware masonry results.
@@ -64,6 +65,9 @@ export function ExplorePage() {
 
   const { data, isLoading, isError, isFetching, jokes, loadMore } = usePagedJokes(params)
   const totalCount = data?.count ?? 0
+  // No count until the first page answers: a "0 jokes" while loading reads as
+  // an empty catalogue (VIS-007).
+  const countLabel = data ? `${totalCount.toLocaleString()} joke${totalCount === 1 ? '' : 's'}` : null
 
   const hasMore = jokes.length < totalCount
 
@@ -82,7 +86,10 @@ export function ExplorePage() {
           {/* Hero */}
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: isMobile ? 20 : 32, alignItems: 'end' }}>
             <div>
-              <span className="eyebrow-mono">Explore · {totalCount} jokes loaded</span>
+              <div className="eyebrow-mono" style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 16 }}>
+                Explore{countLabel ? ` · ${countLabel}` : ''}
+                {!countLabel && isLoading && <Skeleton data-testid="explore-count-skeleton" className="h-3 w-20" />}
+              </div>
               <h2
                 style={{
                   marginTop: 8,
@@ -208,8 +215,8 @@ export function ExplorePage() {
           {/* Active filters bar */}
           <div style={{ marginTop: 18, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
             <span className="eyebrow-mono">
-              {totalCount} joke{totalCount === 1 ? '' : 's'}
-              {activeCount > 0 ? ` · ${activeCount} filter${activeCount > 1 ? 's' : ''} on` : ' · no filters'}
+              {countLabel ? `${countLabel} · ` : ''}
+              {activeCount > 0 ? `${activeCount} filter${activeCount > 1 ? 's' : ''} on` : 'no filters'}
             </span>
             {activeCount > 0 && (
               <>
@@ -305,7 +312,7 @@ export function ExplorePage() {
                   disabled={isFetching}
                   onClick={loadMore}
                 >
-                  {isFetching ? 'Loading…' : `Load more · ${jokes.length} of ${totalCount}`}
+                  {isFetching ? 'Loading…' : `Load more · ${jokes.length.toLocaleString()} of ${totalCount.toLocaleString()}`}
                 </button>
               </div>
             )}

@@ -111,7 +111,28 @@ describe('ExplorePage — real backend search', () => {
 
   it('shows the real total count from the paginated response', () => {
     renderPage()
-    expect(screen.getByText(/2 jokes loaded/)).toBeDefined()
+    expect(screen.getByText('Explore · 2 jokes')).toBeDefined()
+  })
+
+  it('pluralises and formats the count ("1 joke", "1,234 jokes")', () => {
+    mockUseJokeSearch.mockReturnValue({ data: page([makeJoke(11)]), isLoading: false, isError: false })
+    const { unmount } = renderPage()
+    expect(screen.getByText('Explore · 1 joke')).toBeDefined()
+    unmount()
+    mockUseJokeSearch.mockReturnValue({
+      data: { count: 1234, next: 'x', previous: null, results: [makeJoke(11)] }, isLoading: false, isError: false,
+    })
+    renderPage()
+    expect(screen.getByText(`Explore · ${(1234).toLocaleString()} jokes`)).toBeDefined()
+    expect(screen.queryByText(/jokes loaded/)).toBeNull()
+  })
+
+  it('shows a count skeleton, never "0 jokes", while the first page loads', () => {
+    mockUseJokeSearch.mockReturnValue({ data: undefined, isLoading: true, isError: false, isFetching: true })
+    renderPage()
+    expect(screen.getByTestId('explore-count-skeleton')).toBeInTheDocument()
+    expect(screen.queryByText(/\b0 jokes?\b/)).toBeNull()
+    expect(screen.getByText(/no filters/)).toBeInTheDocument()
   })
 
   it('keeps the query enabled by default (page:1, no filters)', () => {
@@ -299,7 +320,7 @@ describe('ExplorePage — real backend search', () => {
     expect(document.querySelector('[aria-busy="true"]')).toBeNull()
     expect(screen.getByText('joke-11')).toBeDefined()
     expect(screen.getByText('joke-12')).toBeDefined()
-    expect(screen.getByText(/Explore · 3 jokes loaded/)).toBeDefined()
+    expect(screen.getByText('Explore · 3 jokes')).toBeDefined()
     const button = screen.getByRole('button', { name: /loading/i })
     expect((button as HTMLButtonElement).disabled).toBe(true)
   })
