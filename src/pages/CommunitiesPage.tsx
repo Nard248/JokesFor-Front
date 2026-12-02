@@ -154,16 +154,42 @@ function MethodologyDialog({ directory, onClose }: { directory: CommunityDirecto
 
 function CommunityInspector({ slug, onBack }: { slug: string; onBack?: () => void }) {
   const { isAuthenticated } = useAuth()
-  const { data, isLoading, isError } = useCommunityDetail(slug)
+  const { data, isLoading, isError, error, refetch, isFetching } = useCommunityDetail(slug)
   const membership = useCommunityMembership()
 
   if (isLoading) {
     return <div className="h-[420px] animate-pulse rounded-3xl border border-[#E9E8E7] bg-white" aria-busy="true" />
   }
   if (isError || !data) {
+    // A 404 means the slug matches no community: retrying cannot help, so
+    // point the reader back to the directory instead.
+    const notFound = (error as { response?: { status?: number } } | null)?.response?.status === 404
     return (
       <div className="rounded-3xl border border-[#E9E8E7] bg-white p-6 text-sm text-[#52525B]" role="alert">
-        This community could not be loaded. Try again in a moment.
+        {notFound ? (
+          <>
+            <p className="text-base font-bold text-[#1A1A1A]">This community doesn’t exist</p>
+            <p className="mt-1">Check the link, or browse the communities that exist now.</p>
+            <Link
+              to="/communities"
+              className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#6A1CF6] px-4 text-sm font-bold text-white"
+            >
+              <ArrowLeft size={16} aria-hidden /> See all communities
+            </Link>
+          </>
+        ) : (
+          <>
+            <p>This community couldn’t be loaded. Check your connection and try again.</p>
+            <button
+              type="button"
+              onClick={() => { void refetch() }}
+              disabled={isFetching}
+              className="mt-3 inline-flex min-h-11 items-center rounded-full bg-[#6A1CF6] px-4 text-sm font-bold text-white disabled:opacity-50"
+            >
+              {isFetching ? 'Trying again…' : 'Try again'}
+            </button>
+          </>
+        )}
       </div>
     )
   }

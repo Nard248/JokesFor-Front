@@ -22,12 +22,17 @@ vi.mock('@/hooks/useBreakpoint', () => ({ useBreakpoint: () => breakpoint }))
 const mutate = vi.fn()
 const directoryState: { data: CommunityDirectory | undefined } = { data: undefined }
 const detailSlugs: Array<string | undefined> = []
+const detailError: { error: unknown } = { error: null }
+const detailRefetch = vi.fn()
 vi.mock('@/features/communities', () => ({
   useCommunityDirectory: () => ({ data: directoryState.data, isLoading: false, isError: false, refetch: vi.fn() }),
   useCommunityDetail: (slug: string | undefined) => {
     detailSlugs.push(slug)
+    if (detailError.error) {
+      return { data: undefined, isLoading: false, isError: true, error: detailError.error, refetch: detailRefetch, isFetching: false }
+    }
     const community = directoryState.data?.communities.find((c) => c.slug === slug)
-    return { data: community ? detail(community) : undefined, isLoading: false, isError: false }
+    return { data: community ? detail(community) : undefined, isLoading: false, isError: false, error: null, refetch: detailRefetch, isFetching: false }
   },
   useCommunityMembership: () => ({ mutate, isPending: false, isError: false }),
 }))
@@ -92,6 +97,8 @@ describe('CommunitiesPage', () => {
     breakpoint.isMobile = false
     breakpoint.isDesktop = true
     mutate.mockReset()
+    detailRefetch.mockReset()
+    detailError.error = null
     detailSlugs.length = 0
     directoryState.data = directory([community({}), space])
   })
@@ -199,6 +206,35 @@ describe('CommunitiesPage', () => {
     renderAt('/communities')
     expect(screen.getByText(/aren’t counted in community totals/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Privacy settings' })).toHaveAttribute('href', '/settings')
+  })
+
+  it('says an unknown community does not exist and links back instead of offering a retry', () => {
+    detailError.error = { response: { status: 404 } }
+    renderAt('/communities/nope-xyz')
+    const alert = screen.getByRole('alert')
+    expect(within(alert).getByText('This community doesn’t exist')).toBeInTheDocument()
+    expect(within(alert).getByRole('link', { name: /See all communities/ })).toHaveAttribute('href', '/communities')
+    expect(within(alert).queryByRole('button', { name: /Try again/ })).not.toBeInTheDocument()
+    expect(alert).not.toHaveTextContent(/Try again in a moment/)
+  })
+
+  it('shows the not-found copy on mobile detail routes too', () => {
+    breakpoint.isMobile = true
+    breakpoint.isDesktop = false
+    detailError.error = { response: { status: 404 } }
+    renderAt('/communities/nope-xyz')
+    expect(screen.getByText('This community doesn’t exist')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /See all communities/ })).toHaveAttribute('href', '/communities')
+  })
+
+  it('keeps a working retry for other community load failures', () => {
+    detailError.error = { response: { status: 500 } }
+    renderAt('/communities/work')
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('This community couldn’t be loaded.')
+    expect(screen.queryByText('This community doesn’t exist')).not.toBeInTheDocument()
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+    expect(detailRefetch).toHaveBeenCalledTimes(1)
   })
 
   it('shows the inspector alone on mobile detail routes', () => {
