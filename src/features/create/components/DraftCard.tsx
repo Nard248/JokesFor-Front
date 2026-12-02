@@ -1,5 +1,9 @@
-import type { ContentDraft } from '../types'
+import { useQuery } from '@tanstack/react-query'
+import type { ContentDraft, Taxon } from '../types'
 import { displayStatus } from '../types'
+import { contentAdapter } from '../adapter'
+import { createKeys } from '../queries'
+import { FORMAT_LABEL } from '@/components/jokeFormats'
 import { FormatIcon } from '@/features/create/editors/FormatIconComponent'
 import { StatusBadge } from './StatusBadge'
 
@@ -22,21 +26,70 @@ function formatRelativeTime(isoString: string): string {
 }
 
 function getExcerpt(draft: ContentDraft, maxChars = 100): string {
-  const text = draft.text || draft.setup || ''
+  const text = (draft.text || draft.setup || draft.lines?.find((l) => l.trim()) || '').trim()
   return text.length > maxChars ? text.slice(0, maxChars) + '…' : text
+}
+
+/** "office-banter" → "Office banter": readable fallback while the taxonomy loads. */
+function humanizeSlug(slug: string): string {
+  const words = slug.replace(/[-_]+/g, ' ').trim()
+  return words ? words[0].toUpperCase() + words.slice(1) : slug
+}
+
+/**
+ * Display labels for a draft's themes (context-tag slugs) and categories (tone
+ * names from the list API, slugs after a local edit). Resolves slugs through
+ * the cached taxonomy (same query keys as useContextTags/useTones, so the
+ * Studio and editor share one fetch) and drops case-insensitive duplicates,
+ * so a "puns" theme next to a "Puns" tone shows once.
+ */
+function useDraftLabels(draft: ContentDraft, max = 3): string[] {
+  const { data: themes } = useQuery({
+    queryKey: createKeys.taxonomy.themes,
+    queryFn: () => contentAdapter.contextTags(),
+    staleTime: 1000 * 60 * 60,
+    enabled: draft.themes.length > 0,
+  })
+  const { data: tones } = useQuery({
+    queryKey: createKeys.taxonomy.tones,
+    queryFn: () => contentAdapter.tones(),
+    staleTime: 1000 * 60 * 60,
+    enabled: draft.categories.length > 0,
+  })
+  const nameFor = (value: string, taxa: Taxon[] | undefined) =>
+    taxa?.find((t) => t.slug === value || t.name === value)?.name ?? humanizeSlug(value)
+
+  const seen = new Set<string>()
+  const labels: string[] = []
+  for (const label of [
+    ...draft.themes.map((t) => nameFor(t, themes)),
+    ...draft.categories.map((c) => nameFor(c, tones)),
+  ]) {
+    const key = label.toLocaleLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    labels.push(label)
+  }
+  return labels.slice(0, max)
 }
 
 export function DraftCard({ draft, onClick }: DraftCardProps) {
   const excerpt = getExcerpt(draft)
   const relativeTime = formatRelativeTime(draft.lastEditedAt)
-  const labels = [...draft.themes, ...draft.categories].slice(0, 3)
+  const labels = useDraftLabels(draft)
+  const formatName = FORMAT_LABEL[draft.format] ?? 'joke'
 
   return (
     <div
       role="button"
       tabIndex={0}
       onClick={onClick}
-      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick()}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault() // Space must not also scroll the page
+          onClick()
+        }
+      }}
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -46,7 +99,10 @@ export function DraftCard({ draft, onClick }: DraftCardProps) {
         border: '1.5px solid #E9E8E7',
         background: '#FFFFFF',
         cursor: 'pointer',
-        outline: 'none',
+        // min-width 0 lets a long unbroken excerpt wrap inside the column
+        // instead of widening the Studio past the phone viewport.
+        minWidth: 0,
+        // No `outline: none`: the global focus-visible ring must show here.
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -59,9 +115,13 @@ export function DraftCard({ draft, onClick }: DraftCardProps) {
         <span style={{ fontSize: 12, color: '#52525B' }}>{relativeTime}</span>
       </div>
 
-      {excerpt && (
-        <p style={{ margin: 0, fontSize: 14, color: '#1A1A1A', lineHeight: 1.5 }}>
+      {excerpt ? (
+        <p style={{ margin: 0, fontSize: 14, color: '#1A1A1A', lineHeight: 1.5, overflowWrap: 'anywhere' }}>
           {excerpt}
+        </p>
+      ) : (
+        <p style={{ margin: 0, fontSize: 14, color: '#52525B', lineHeight: 1.5, fontStyle: 'italic' }}>
+          Untitled {formatName.toLowerCase()}
         </p>
       )}
 
