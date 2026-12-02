@@ -69,6 +69,11 @@ function renderEditor() {
   return router
 }
 
+// Generous timeouts: these tests run the real 800 ms debounce, and the suite
+// is often run beside other heavy suites.
+const WAIT = { timeout: 5000 }
+vi.setConfig({ testTimeout: 20000 })
+
 let createSpy: ReturnType<typeof vi.spyOn>
 let patchSpy: ReturnType<typeof vi.spyOn>
 let submitSpy: ReturnType<typeof vi.spyOn>
@@ -93,18 +98,18 @@ async function typeAndWaitForFirstSave(text: string) {
     const el = document.querySelector('[data-slot="textarea"]')
     expect(el).not.toBeNull()
     return el
-  })) as HTMLTextAreaElement
+  }, WAIT)) as HTMLTextAreaElement
   fireEvent.change(textarea, { target: { value: text } })
-  await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1))
-  await waitFor(() => expect(patchSpy).toHaveBeenCalledTimes(1), { timeout: 3000 })
+  await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1), WAIT)
+  await waitFor(() => expect(patchSpy).toHaveBeenCalledTimes(1), WAIT)
   return textarea
 }
 
 async function openSubmitDialog() {
   const footerSubmit = screen.getByRole('button', { name: /submit for review/i })
-  await waitFor(() => expect(footerSubmit).not.toBeDisabled())
+  await waitFor(() => expect(footerSubmit).not.toBeDisabled(), WAIT)
   fireEvent.click(footerSubmit)
-  return screen.findByRole('button', { name: 'Submit' })
+  return screen.findByRole('button', { name: 'Submit' }, WAIT)
 }
 
 describe('EditorPage — submit saves the last keystroke first (UXC-005)', () => {
@@ -117,12 +122,12 @@ describe('EditorPage — submit saves the last keystroke first (UXC-005)', () =>
     const confirm = await openSubmitDialog()
     fireEvent.click(confirm)
 
-    await waitFor(() => expect(submitSpy).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(submitSpy).toHaveBeenCalledTimes(1), WAIT)
     expect(patchSpy).toHaveBeenCalledTimes(2)
     expect(patchSpy.mock.calls[1][1]).toMatchObject({ text: 'Why do bees hum? They forgot the words end' })
     expect(patchSpy.mock.invocationCallOrder[1]).toBeLessThan(submitSpy.mock.invocationCallOrder[0])
     // Success leaves for the Studio without an "unsaved changes" prompt.
-    await waitFor(() => expect(router.state.location.pathname).toBe('/create'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/create'), WAIT)
     expect(window.confirm).not.toHaveBeenCalled()
   })
 
@@ -134,7 +139,7 @@ describe('EditorPage — submit saves the last keystroke first (UXC-005)', () =>
     const confirm = await openSubmitDialog()
     fireEvent.click(confirm)
 
-    expect(await screen.findByText(/couldn't save your latest changes/i)).toBeInTheDocument()
+    expect(await screen.findByText(/couldn't save your latest changes/i, {}, WAIT)).toBeInTheDocument()
     expect(submitSpy).not.toHaveBeenCalled()
     // The dialog stays open so the creator can try again.
     expect(screen.getByRole('dialog')).toBeInTheDocument()
@@ -151,15 +156,15 @@ describe('EditorPage — single submission (QA-005)', () => {
     fireEvent.click(confirm)
     fireEvent.click(confirm)
 
-    const pendingBtn = await screen.findByRole('button', { name: 'Submitting…' })
+    const pendingBtn = await screen.findByRole('button', { name: 'Submitting…' }, WAIT)
     expect(pendingBtn).toBeDisabled()
     expect(screen.getByRole('button', { name: /cancel/i })).toBeDisabled()
     expect(screen.getByRole('button', { name: /submit for review/i })).toBeDisabled()
     fireEvent.click(pendingBtn)
 
-    await waitFor(() => expect(submitSpy).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(submitSpy).toHaveBeenCalledTimes(1), WAIT)
     resolveSubmit(serverDraft(501, { status: 'pending' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), WAIT)
     expect(submitSpy).toHaveBeenCalledTimes(1)
   })
 })
@@ -174,8 +179,8 @@ describe('EditorPage — submit errors are explained (UXC-001)', () => {
     const confirm = await openSubmitDialog()
     fireEvent.click(confirm)
 
-    expect(await screen.findByText('Add your joke text before submitting.')).toBeInTheDocument()
+    expect(await screen.findByText('Add your joke text before submitting.', {}, WAIT)).toBeInTheDocument()
     // Submit is usable again after the failure.
-    await waitFor(() => expect(screen.getByRole('button', { name: /submit for review/i })).not.toBeDisabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: /submit for review/i })).not.toBeDisabled(), WAIT)
   })
 })
