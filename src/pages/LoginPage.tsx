@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router'
-import { ArrowRight, Loader2, Flame } from 'lucide-react'
+import { ArrowRight, Loader2, Bookmark } from 'lucide-react'
 import type { AxiosError } from 'axios'
 import { useLogin } from '@/features/auth'
 import { getGoogleAuthUrl, clearSignupDob } from '@/features/auth/google-oauth'
@@ -11,7 +11,10 @@ import { useBreakpoint } from '@/hooks/useBreakpoint'
  * Docs/JokesFor/parts/flow-screens.jsx::LoginScreen.
  *
  * Left: gradient brand panel with "today's joke" preview card embedded.
- * Right: sign-in form with streak-keeper nudge below.
+ * Right: sign-in form with a short "what an account keeps" note below.
+ *
+ * Copy is neutral: QR visitors and returning-from-a-gate visitors land here
+ * without an account history, so no "welcome back" or streak framing.
  *
  * On success: navigate to returnTo (if set) OR /flow-canvas (the new
  * post-auth default).
@@ -139,10 +142,9 @@ export function LoginPage() {
           justifyContent: isMobile ? 'flex-start' : 'center',
         }}
       >
-        <span className="eyebrow-mono">Welcome back</span>
         <h2
           style={{
-            marginTop: 8,
+            margin: 0,
             fontFamily: 'var(--font-display)',
             fontWeight: 900,
             fontSize: 'clamp(2rem, 4vw, 3rem)',
@@ -151,10 +153,10 @@ export function LoginPage() {
             lineHeight: 1.05,
           }}
         >
-          Sign in.
+          Sign in to JokesFor
         </h2>
         <p style={{ marginTop: 8, fontSize: 18, color: '#52525B' }}>
-          Pick up your streak right where you left off.
+          Save jokes, follow creators and write your own.
         </p>
 
         {error && (
@@ -304,7 +306,7 @@ export function LoginPage() {
           </p>
         </form>
 
-        {/* Streak nudge */}
+        {/* What an account keeps */}
         <div
           style={{
             marginTop: 48,
@@ -330,14 +332,14 @@ export function LoginPage() {
               flexShrink: 0,
             }}
           >
-            <Flame size={18} />
+            <Bookmark size={18} aria-hidden="true" />
           </div>
           <div style={{ flex: 1 }}>
             <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 14 }}>
-              Keep your streak alive.
+              Your jokes, on every device.
             </div>
             <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>
-              Sign in to pick up where you left off.
+              Saved jokes, follows and drafts stay with your account.
             </div>
           </div>
         </div>
@@ -491,10 +493,8 @@ function BrandPanel() {
         }}
       >
         <span>Six formats</span>
-        <span>·</span>
-        <span>A joke every morning</span>
-        <span>·</span>
-        <span>Updated 9:00 AM</span>
+        <span aria-hidden="true">·</span>
+        <span>A new joke every day</span>
       </div>
     </div>
   )

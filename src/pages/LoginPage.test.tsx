@@ -39,10 +39,13 @@ describe('LoginPage — no fabricated stats', () => {
     expect(screen.queryByText(/10K\+ jokes/i)).toBeNull()
   })
 
-  it('replaces the streak nudge with honest copy', () => {
+  it('replaces the streak nudge with honest, neutral copy', () => {
     renderPage()
-    expect(screen.getByText('Keep your streak alive.')).toBeTruthy()
-    expect(screen.getByText('Sign in to pick up where you left off.')).toBeTruthy()
+    // COPY-018: first-time visitors (QR, or bounced here by a sign-in gate)
+    // have no streak to keep, so the nudge describes what an account keeps.
+    expect(screen.queryByText(/streak/i)).toBeNull()
+    expect(screen.getByText('Your jokes, on every device.')).toBeTruthy()
+    expect(screen.getByText('Saved jokes, follows and drafts stay with your account.')).toBeTruthy()
   })
 })
 
@@ -139,5 +142,18 @@ describe('LoginPage — plain-language sign-in errors (COPY-005)', () => {
     renderPage()
     submit()
     expect(screen.getByRole('alert').textContent).toMatch(/couldn't reach JokesFor/)
+  })
+})
+
+describe('LoginPage — neutral heading, no delivery-time promise (COPY-018, COPY-008)', () => {
+  it('greets every visitor with "Sign in to JokesFor", not "Welcome back"', () => {
+    renderPage()
+    expect(screen.getByText('Sign in to JokesFor')).toBeTruthy()
+    expect(screen.queryByText(/welcome back/i)).toBeNull()
+  })
+
+  it('does not promise a 9:00 AM update', () => {
+    renderPage()
+    expect(screen.queryByText(/9:00/)).toBeNull()
   })
 })
