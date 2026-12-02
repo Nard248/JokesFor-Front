@@ -12,6 +12,7 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
+import { HelmetProvider } from 'react-helmet-async'
 
 // ── Router: keep everything real except useNavigate ──────────────────────────
 const mockNavigate = vi.fn()
@@ -77,9 +78,11 @@ import { SettingsPage } from './SettingsPage'
 
 function renderPage() {
   return render(
-    <MemoryRouter>
-      <SettingsPage />
-    </MemoryRouter>,
+    <HelmetProvider>
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>
+    </HelmetProvider>,
   )
 }
 
@@ -279,5 +282,18 @@ describe('SettingsPage — sentence case (VIS-017)', () => {
     renderPage()
     expect(screen.getByText('Billing & plans')).toBeInTheDocument()
     expect(screen.queryByText('Billing & Plans')).toBeNull()
+  })
+})
+
+describe('SettingsPage — headings and title (A11Y-014)', () => {
+  it('has exactly one h1, section headings are h2, and the tab title names the page', async () => {
+    renderPage()
+    const h1s = screen.getAllByRole('heading', { level: 1 })
+    expect(h1s).toHaveLength(1)
+    expect(h1s[0]).toHaveTextContent('Make it yours.')
+    expect(screen.getByRole('heading', { level: 2, name: 'Account' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: /danger zone/i })).toBeInTheDocument()
+    expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0)
+    await waitFor(() => expect(document.title).toBe('Settings · JokesFor'))
   })
 })

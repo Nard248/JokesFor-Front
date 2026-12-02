@@ -2,6 +2,7 @@ import React from 'react'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
+import { HelmetProvider } from 'react-helmet-async'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { BillingPlan, MySubscription, BillingEntitlements } from '@/features/billing'
 
@@ -111,9 +112,11 @@ const MOCK_ENTITLEMENTS: BillingEntitlements = {
 function makeWrapper() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return ({ children }: { children: React.ReactNode }) => (
-    <QueryClientProvider client={qc}>
-      <MemoryRouter>{children}</MemoryRouter>
-    </QueryClientProvider>
+    <HelmetProvider>
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>{children}</MemoryRouter>
+      </QueryClientProvider>
+    </HelmetProvider>
   )
 }
 
@@ -509,5 +512,17 @@ describe('billing copy (VIS-017)', () => {
     render(<BillingPage />, { wrapper: makeWrapper() })
     expect(screen.getByText('Billing & plans')).toBeInTheDocument()
     expect(screen.queryByText('Billing & Plans')).toBeNull()
+  })
+})
+
+describe('billing headings and title (A11Y-014)', () => {
+  beforeEach(setupDefaults)
+  it('has exactly one h1 and a specific tab title', async () => {
+    render(<BillingPage />, { wrapper: makeWrapper() })
+    const h1s = screen.getAllByRole('heading', { level: 1 })
+    expect(h1s).toHaveLength(1)
+    expect(h1s[0]).toHaveTextContent('Pick your plan.')
+    expect(screen.getByRole('heading', { level: 2, name: 'Your creator tools' })).toBeInTheDocument()
+    await waitFor(() => expect(document.title).toBe('Billing & plans · JokesFor'))
   })
 })

@@ -3,6 +3,7 @@ import { CreditCard, Zap, CheckCircle2, XCircle, Infinity as InfinityIcon } from
 import { FlowAppShell } from '@/components/FlowAppShell'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Seo } from '@/lib/seo'
 import {
   useBillingPlans,
   useMySubscription,
@@ -159,6 +160,7 @@ export function BillingPage() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
+      <Seo title="Billing & plans · JokesFor" description="Your JokesFor plan, creator tools and billing." canonicalPath="/settings/billing" />
       <FlowAppShell active="library">
         {/* Horizontal padding comes from the shell's fluid container; vertical only
             here (RESPONSIVE.md rule 2). Cap stays narrower than the shell. */}
@@ -166,7 +168,7 @@ export function BillingPage() {
           {/* Hero */}
           <div>
             <span className="eyebrow-mono">Billing &amp; plans</span>
-            <h2
+            <h1
               style={{
                 marginTop: 8,
                 fontFamily: 'var(--font-display)',
@@ -178,7 +180,7 @@ export function BillingPage() {
               }}
             >
               Pick your <em className="wink">plan.</em>
-            </h2>
+            </h1>
             <p style={{ marginTop: 6, fontSize: 18, color: '#52525B' }}>
               Reading, publishing, and basic creator insights are free. Subscriptions are for additional creator tools.
             </p>
@@ -582,7 +584,7 @@ function EntitlementsPanel({ entitlements, showFeatures }: { entitlements: Billi
           <Zap size={18} />
         </div>
         <div>
-          <h3
+          <h2
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 800,
@@ -593,7 +595,7 @@ function EntitlementsPanel({ entitlements, showFeatures }: { entitlements: Billi
             }}
           >
             Your creator tools
-          </h3>
+          </h2>
           <p style={{ marginTop: 2, fontSize: 13, color: '#6B7280' }}>
             Reading, available history, mystery discovery, publishing, and basic insights are included. Account and safety rules still apply.
           </p>
@@ -685,7 +687,7 @@ function NoPlansCard() {
       >
         <Zap size={22} />
       </div>
-      <h3
+      <h2
         style={{
           fontFamily: 'var(--font-display)',
           fontWeight: 800,
@@ -696,7 +698,7 @@ function NoPlansCard() {
         }}
       >
         Create and read for free
-      </h3>
+      </h2>
       <p style={{ fontSize: 14, color: '#52525B', maxWidth: 420, margin: '0 auto' }}>
         Explore jokes, publish your own, and use basic creator insights. Additional creator tools will be listed here when available.
       </p>

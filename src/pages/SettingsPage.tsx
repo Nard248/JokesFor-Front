@@ -12,6 +12,7 @@ import { useToast } from '@/components/ui/toast'
 import { useAuth, useLogout, usePasswordChange, useDeleteAccount, useDataExport } from '@/features/auth'
 import { usePreferences, useUpdatePreferences } from '@/features/preferences'
 import { usePublicIdentity } from '@/features/profile'
+import { Seo } from '@/lib/seo'
 
 /** Flatten a DRF field-error body ({ field: ["msg"] } or { detail: "msg" }) to one message. */
 function firstApiError(err: unknown, fallback: string): string {
@@ -153,6 +154,7 @@ export function SettingsPage() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
+      <Seo title="Settings · JokesFor" description="Your JokesFor account, notifications, privacy and data." canonicalPath="/settings" />
       <FlowAppShell active="library">
         {/* Horizontal padding comes from the shell's fluid container; only vertical
             padding here (RESPONSIVE.md rule 2). Cap stays narrower than the shell. */}
@@ -160,7 +162,7 @@ export function SettingsPage() {
           {/* Hero */}
           <div>
             <span className="eyebrow-mono">Settings</span>
-            <h2
+            <h1
               style={{
                 marginTop: 8,
                 fontFamily: 'var(--font-display)',
@@ -172,7 +174,7 @@ export function SettingsPage() {
               }}
             >
               Make it <em className="wink">yours.</em>
-            </h2>
+            </h1>
             <p style={{ marginTop: 6, fontSize: 18, color: '#52525B' }}>
               Account, notifications, privacy. Set once, change anytime.
             </p>
@@ -629,7 +631,7 @@ function SettingsSection({
           {icon}
         </div>
         <div>
-          <h3
+          <h2
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 800,
@@ -640,7 +642,7 @@ function SettingsSection({
             }}
           >
             {title}
-          </h3>
+          </h2>
           <p style={{ marginTop: 2, fontSize: 14, color: '#6B7280' }}>{subtitle}</p>
         </div>
       </div>
