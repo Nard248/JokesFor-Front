@@ -9,8 +9,26 @@
  *  - Wrapped in MemoryRouter because FlowAppShell uses <Link> and useLocation.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render as rtlRender, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { ReactElement, ReactNode } from 'react'
+
+// The shell reads the public identity (display name) for the avatar initial.
+type Identity = { display_name: string; handle: string | null; name: string; username: string }
+const mockIdentityGet = vi.fn((): Promise<Identity> => Promise.resolve({ display_name: '', handle: null, name: '', username: '' }))
+vi.mock('@/lib/api-adapter', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api-adapter')>()),
+  accountIdentityAdapter: { get: () => mockIdentityGet(), update: vi.fn() },
+}))
+
+function render(ui: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  )
+  return rtlRender(ui, { wrapper })
+}
 
 // ── Mock useAuth ─────────────────────────────────────────────────────────────
 const mockUseAuth = vi.fn()
@@ -507,5 +525,50 @@ describe('FlowAppShell — narrow desktop/tablet nav folds into More (no wrapped
     renderAt('/explore')
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Communities' })).toBeInTheDocument()
+  })
+})
+
+describe('FlowAppShell — avatar initial', () => {
+  function renderUser(user: { first_name: string; username: string; email: string }) {
+    mockUseAuth.mockReturnValue({ user, isAuthenticated: true, isLoading: false })
+    return render(
+      <MemoryRouter>
+        <FlowAppShell>
+          <div>content</div>
+        </FlowAppShell>
+      </MemoryRouter>
+    )
+  }
+  const avatar = () => screen.getByRole('button', { name: 'Account menu' })
+
+  it('never takes the initial from the email (new accounts: empty first_name, username = email)', async () => {
+    renderUser({ first_name: '', username: 'zara@overnight.invalid', email: 'zara@overnight.invalid' })
+    await screen.findByRole('button', { name: 'Account menu' })
+    expect(avatar().textContent).not.toBe('Z')
+    expect(avatar().textContent).toBe('')
+    expect(avatar().querySelector('svg')).not.toBeNull()
+  })
+
+  it('uses the public display name when there is one', async () => {
+    mockIdentityGet.mockResolvedValueOnce({ display_name: 'Maya', handle: 'maya', name: 'Maya', username: '@maya' })
+    renderUser({ first_name: '', username: 'xyz@overnight.invalid', email: 'xyz@overnight.invalid' })
+    await vi.waitFor(() => expect(avatar().textContent).toBe('M'))
+  })
+
+  it('falls back to first_name, then handles non-Latin names', async () => {
+    renderUser({ first_name: 'Արամ', username: 'aram@overnight.invalid', email: 'aram@overnight.invalid' })
+    expect(avatar().textContent).toBe('Ա')
+  })
+
+  it('does not request the identity for anonymous visitors', () => {
+    mockUseAuth.mockReturnValue({ user: null, isAuthenticated: false, isLoading: false })
+    render(
+      <MemoryRouter>
+        <FlowAppShell>
+          <div>content</div>
+        </FlowAppShell>
+      </MemoryRouter>
+    )
+    expect(mockIdentityGet).not.toHaveBeenCalled()
   })
 })

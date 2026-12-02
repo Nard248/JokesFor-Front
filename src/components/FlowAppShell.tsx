@@ -2,7 +2,10 @@ import { DiscoveryPicker } from '@/features/discovery/DiscoveryPicker'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Bell, Plus, Home, Compass, Search, Bookmark, User, LogIn, ChevronDown, type LucideIcon } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/features/auth'
+import { profileKeys } from '@/features/profile'
+import { accountIdentityAdapter } from '@/lib/api-adapter'
 import { useStreak } from '@/features/streak'
 import { useUnseenSubmissionChange } from '@/features/create/store'
 import { useUnreadCount } from '@/features/notifications'
@@ -252,7 +255,18 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
   // Real streak data — only fetched if authenticated (hook handles unauth gracefully).
   const { data: streak } = useStreak()
   const streakDays = streak?.current_count ?? 0
-  const initial = (user?.first_name?.[0] ?? user?.username?.[0] ?? 'A').toUpperCase()
+  // Avatar initial from the chosen name only. New accounts have an empty
+  // first_name and username = email, so the old username fallback put the
+  // email's first letter in the avatar; with no name we show an icon instead.
+  // Same cache key as usePublicIdentity, so a rename updates the avatar.
+  const { data: identity } = useQuery({
+    queryKey: profileKeys.identity(),
+    queryFn: () => accountIdentityAdapter.get(),
+    staleTime: 1000 * 60 * 5,
+    enabled: isAuthenticated,
+  })
+  const chosenName = (identity?.display_name || user?.first_name || '').trim()
+  const initial = chosenName ? Array.from(chosenName)[0].toUpperCase() : null
   // Always call unconditionally (hooks rules); hook is safe when no drafts exist.
   const hasUnseenChange = useUnseenSubmissionChange()
   const { data: unreadCount = 0 } = useUnreadCount()
@@ -456,7 +470,7 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
                     if (openMenu !== 'profile') e.currentTarget.style.boxShadow = 'none'
                   }}
                 >
-                  {initial}
+                  {initial ?? <User size={18} aria-hidden="true" />}
                 </button>
                 {openMenu === 'profile' && <ProfileMenu onClose={() => setOpenMenu(null)} />}
               </div>
