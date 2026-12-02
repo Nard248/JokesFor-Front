@@ -11,6 +11,7 @@ import { Modal } from '@/components/ui/modal'
 import { useToast } from '@/components/ui/toast'
 import { useAuth, useLogout, usePasswordChange, useDeleteAccount, useDataExport } from '@/features/auth'
 import { usePreferences, useUpdatePreferences } from '@/features/preferences'
+import { usePublicIdentity } from '@/features/profile'
 
 /** Flatten a DRF field-error body ({ field: ["msg"] } or { detail: "msg" }) to one message. */
 function firstApiError(err: unknown, fallback: string): string {
@@ -45,6 +46,7 @@ export function SettingsPage() {
   const { toast } = useToast()
   const { isMobile } = useBreakpoint()
   const { user } = useAuth()
+  const { data: identity } = usePublicIdentity()
   const { data: prefs } = usePreferences()
   const updatePrefs = useUpdatePreferences()
   const browserConsent = useConsent()
@@ -180,8 +182,14 @@ export function SettingsPage() {
           <SettingsSection icon={<User size={18} />} title="Account" subtitle="Identity and login.">
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
               <Field label="Email" value={user?.email ?? '—'} />
-              <Field label="Username" value={user?.username ?? '—'} />
-              <Field label="Display name" value={`${user?.first_name ?? ''} ${user?.last_name ?? ''}`.trim() || '—'} />
+              {/* The auth username is the sign-in email for most accounts, so it
+                  is never shown here: Username is the public @handle and the
+                  name comes from the public identity first (COPY-002). */}
+              <Field label="Username" value={identity?.handle ? `@${identity.handle}` : '—'} />
+              <Field
+                label="Display name"
+                value={identity?.display_name?.trim() || `${user?.first_name ?? ''} ${user?.last_name ?? ''}`.trim() || '—'}
+              />
             </div>
             <div style={{ marginTop: 18, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <Link to="/profile" className="btn-flow-primary" style={{ height: btnH, fontSize: 13, textDecoration: 'none' }}>
@@ -649,10 +657,11 @@ function SettingsSection({
 // ──────────────────────────────────────────────────────────────────────────
 
 function Field({ label, value }: { label: string; value: string }) {
+  // Long emails wrap instead of widening the page on phones.
   return (
-    <div>
+    <div style={{ minWidth: 0 }}>
       <div className="eyebrow-mono">{label}</div>
-      <div style={{ marginTop: 6, fontSize: 15, color: '#1A1A1A', fontFamily: 'var(--font-sans)' }}>{value}</div>
+      <div style={{ marginTop: 6, fontSize: 15, color: '#1A1A1A', fontFamily: 'var(--font-sans)', overflowWrap: 'anywhere' }}>{value}</div>
     </div>
   )
 }

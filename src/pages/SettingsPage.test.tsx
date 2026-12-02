@@ -45,6 +45,19 @@ vi.mock('@/features/preferences', () => ({
   useUpdatePreferences: () => ({ mutate: mockUpdatePreferences }),
 }))
 
+// ── Public identity (handle + display name) ──────────────────────────────────
+const mockIdentity = vi.hoisted(() => ({
+  current: { display_name: 'Ani Hovhannisyan', handle: 'ani_jokes', name: 'Ani Hovhannisyan', username: '@ani_jokes' } as {
+    display_name: string
+    handle: string | null
+    name: string
+    username: string
+  } | undefined,
+}))
+vi.mock('@/features/profile', () => ({
+  usePublicIdentity: () => ({ data: mockIdentity.current, isLoading: false }),
+}))
+
 // ── Auth hooks ───────────────────────────────────────────────────────────────
 const mockPasswordChangeMutate = vi.fn()
 const mockDeleteMutate = vi.fn((_payload: unknown, opts?: { onSuccess?: () => void }) => opts?.onSuccess?.())
@@ -52,7 +65,8 @@ const mockExportMutate = vi.fn()
 const mockLogoutMutate = vi.fn()
 
 vi.mock('@/features/auth', () => ({
-  useAuth: () => ({ user: { pk: 1, email: 'a@b.com', username: 'ab', first_name: 'A', last_name: 'B' } }),
+  // username mirrors real accounts, where the auth username is the sign-in email.
+  useAuth: () => ({ user: { pk: 1, email: 'a@b.com', username: 'a@b.com', first_name: 'A', last_name: 'B' } }),
   useLogout: () => ({ mutate: mockLogoutMutate, isPending: false }),
   usePasswordChange: () => ({ mutate: mockPasswordChangeMutate, isPending: false }),
   useDeleteAccount: () => ({ mutate: mockDeleteMutate, isPending: false }),
@@ -69,9 +83,12 @@ function renderPage() {
   )
 }
 
+const DEFAULT_IDENTITY = { display_name: 'Ani Hovhannisyan', handle: 'ani_jokes', name: 'Ani Hovhannisyan', username: '@ani_jokes' }
+
 beforeEach(() => {
   vi.clearAllMocks()
   clearConsent()
+  mockIdentity.current = { ...DEFAULT_IDENTITY }
 })
 
 describe('SettingsPage — change password', () => {
@@ -194,5 +211,29 @@ describe('SettingsPage — honest sign out (COPY-013)', () => {
     fireEvent.click(within(screen.getByTestId('sign-out-row')).getByRole('button', { name: /sign out/i }))
     expect(mockLogoutMutate).toHaveBeenCalledTimes(1)
     expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true })
+  })
+})
+
+describe('SettingsPage — account identity rows (COPY-002, VIS-001)', () => {
+  function fieldValue(label: string) {
+    const eyebrow = screen.getByText(label, { selector: '.eyebrow-mono' })
+    return eyebrow.nextElementSibling?.textContent
+  }
+
+  it('shows the @handle as the username, never the sign-in email', () => {
+    renderPage()
+    expect(fieldValue('Username')).toBe('@ani_jokes')
+    expect(fieldValue('Username')).not.toContain('a@b.com')
+    expect(fieldValue('Email')).toBe('a@b.com')
+    expect(fieldValue('Display name')).toBe('Ani Hovhannisyan')
+  })
+
+  it('shows a dash (not the email) when no handle is set yet', () => {
+    mockIdentity.current = { display_name: '', handle: null, name: 'user_1', username: '' }
+    renderPage()
+    expect(fieldValue('Username')).toBe('—')
+    expect(screen.getAllByText('a@b.com')).toHaveLength(1) // only the Email row
+    // Falls back to the auth first/last name, never to the email.
+    expect(fieldValue('Display name')).toBe('A B')
   })
 })
