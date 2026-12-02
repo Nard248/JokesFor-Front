@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import {
   useAutosave,
+  saveFailedMessage,
   useFormats,
   useContextTags,
   useTones,
@@ -133,6 +134,7 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
     draftId: liveId,
     retry,
     flush,
+    getLastError,
   } = useAutosave({
     draftId,
     formatSlug,
@@ -262,10 +264,7 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
     if (!saved) {
       submittingRef.current = false
       setSubmitting(false)
-      toast({
-        message: "Couldn't save your latest changes. Check your connection and try again.",
-        variant: 'error',
-      })
+      toast({ message: saveFailedMessage(getLastError()), variant: 'error' })
       return
     }
     submitDraft.mutate(liveId, {

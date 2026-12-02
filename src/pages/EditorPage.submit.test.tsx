@@ -144,6 +144,20 @@ describe('EditorPage — submit saves the last keystroke first (UXC-005)', () =>
     // The dialog stays open so the creator can try again.
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
+
+  it('names the same reason as the save indicator when the final save hits a server error', async () => {
+    renderEditor()
+    const textarea = await typeAndWaitForFirstSave('A joke the server rejects')
+    patchSpy.mockRejectedValueOnce(Object.assign(new Error('Request failed'), { response: { status: 500, data: {} } }))
+    fireEvent.change(textarea, { target: { value: 'A joke the server rejects!' } })
+    const confirm = await openSubmitDialog()
+    fireEvent.click(confirm)
+
+    const toast = await screen.findByText(/couldn't save your latest changes/i, {}, WAIT)
+    expect(toast.textContent).toMatch(/the server had a problem/i)
+    expect(toast.textContent).not.toMatch(/check your connection/i)
+    expect(submitSpy).not.toHaveBeenCalled()
+  })
 })
 
 describe('EditorPage — single submission (QA-005)', () => {

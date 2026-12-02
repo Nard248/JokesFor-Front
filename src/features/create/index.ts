@@ -20,7 +20,7 @@ export * from './types'
 // Phase 3: Editor state + autosave engine
 export { emptyEditorDraft, editorReducer, toJokePayload } from './editor-state'
 export type { EditorDraft, EditorAction } from './editor-state'
-export { useAutosave } from './autosave'
+export { useAutosave, saveFailedMessage } from './autosave'
 export type { SaveState, UseAutosave } from './autosave'
 export { readThemeParam, newJokeHref } from './theme-param'
 

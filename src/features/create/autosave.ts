@@ -38,6 +38,11 @@ export interface UseAutosave {
   retry: () => void
   /** Saves now (and waits for any in-flight save). Resolves true when the server has everything. */
   flush: () => Promise<boolean>
+  /**
+   * The failure reason as of right now. Unlike `lastError` (render state) it is
+   * already current when an awaited flush() resolves false.
+   */
+  getLastError: () => string | null
 }
 
 /** Turns a failed save into the reason shown next to "Save failed". */
@@ -55,6 +60,20 @@ export function describeSaveError(err: unknown): string {
     }
   }
   return 'the change was not accepted'
+}
+
+/**
+ * The toast shown when Submit cannot save the latest changes. It names the
+ * same reason as the "Save failed — …" indicator, so the two never disagree
+ * (a 500 used to say "check your connection" next to "the server had a problem").
+ */
+export function saveFailedMessage(reason: string | null): string {
+  const head = "Couldn't save your latest changes"
+  if (reason === 'offline') return `${head} — you're offline. Reconnect, then submit again.`
+  if (reason === 'network') return `${head} — can't reach the server. Check your connection, then submit again.`
+  if (reason === 'the server had a problem') return `${head} — the server had a problem. Wait a moment, then submit again.`
+  if (reason) return `${head} — ${reason.replace(/[.!?]+$/, '')}. Fix it, then submit again.`
+  return `${head}. Try again in a moment.`
 }
 
 function isMeaningful(draft: EditorDraft): boolean {
@@ -90,7 +109,13 @@ export function useAutosave(args: {
   // ── Save state machine ──────────────────────────────────────────────────────
   const [saveState, setSaveState] = useState<SaveState>('idle')
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null)
-  const [lastError, setLastError] = useState<string | null>(null)
+  const [lastError, setLastErrorState] = useState<string | null>(null)
+  const lastErrorRef = useRef<string | null>(null)
+  const setLastError = useCallback((reason: string | null) => {
+    lastErrorRef.current = reason
+    setLastErrorState(reason)
+  }, [])
+  const getLastError = useCallback(() => lastErrorRef.current, [])
   // Render-visible mirror of dirtyRef (changes queued behind an in-flight PATCH).
   // The ref drives the async coordination; this state drives hasPendingChanges,
   // since a ref must not be read during render.
@@ -206,7 +231,7 @@ export function useAutosave(args: {
     runPromiseRef.current = run
     return run
     // runPatch is stable — all shared state is via refs
-  }, [queryClient, setDirty])
+  }, [queryClient, setDirty, setLastError])
 
   // ── Schedule debounced PATCH ────────────────────────────────────────────────
   const schedulePatch = useCallback(() => {
@@ -247,7 +272,7 @@ export function useAutosave(args: {
         setLastError(describeSaveError(err))
         setSaveState('error')
       })
-  }, [createDraftMutation, formatSlug, onCreated, schedulePatch])
+  }, [createDraftMutation, formatSlug, onCreated, schedulePatch, setLastError])
 
   // ── Public dispatch ─────────────────────────────────────────────────────────
   const dispatch = useCallback(
@@ -349,5 +374,6 @@ export function useAutosave(args: {
     draftId,
     retry,
     flush,
+    getLastError,
   }
 }

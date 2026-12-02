@@ -25,7 +25,7 @@ vi.mock('@/features/create/adapter', () => ({
   },
 }))
 
-import { useAutosave } from './autosave'
+import { useAutosave, saveFailedMessage } from './autosave'
 import { contentAdapter } from '@/features/create/adapter'
 
 // ── helpers ───────────────────────────────────────────────────────────────────
@@ -920,5 +920,19 @@ describe('useAutosave — flush result (UXC-005)', () => {
     })
     expect(ok).toBe(false)
     expect(contentAdapter.patchDraft).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('saveFailedMessage (submit toast matches the save indicator)', () => {
+  it('names the indicator reason and how to fix it', () => {
+    expect(saveFailedMessage('offline')).toMatch(/you're offline\. Reconnect/)
+    expect(saveFailedMessage('network')).toMatch(/can't reach the server\. Check your connection/)
+    const server = saveFailedMessage('the server had a problem')
+    expect(server).toMatch(/the server had a problem/)
+    expect(server).not.toMatch(/connection/)
+    expect(saveFailedMessage('Ensure this field has no more than 280 characters.')).toBe(
+      "Couldn't save your latest changes — Ensure this field has no more than 280 characters. Fix it, then submit again.",
+    )
+    expect(saveFailedMessage(null)).toBe("Couldn't save your latest changes. Try again in a moment.")
   })
 })
