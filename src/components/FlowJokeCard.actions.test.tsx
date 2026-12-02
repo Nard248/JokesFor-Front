@@ -287,3 +287,11 @@ describe('FlowJokeCard header (COPY-009)', () => {
     expect(screen.getByText('Puns')).toBeInTheDocument()
   })
 })
+
+describe('FlowJokeCard touch targets (MOB-006)', () => {
+  it('Save and Share carry the 44px touch hit area', () => {
+    renderInLink(setupJoke)
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveClass('tap44')
+    expect(screen.getByRole('button', { name: 'Share joke' })).toHaveClass('tap44')
+  })
+})

@@ -276,6 +276,8 @@ export function FlowJokeCard({ joke, big = false, className, source, hideActions
             type="button"
             onClick={handleSave}
             aria-pressed={saved}
+            // 32px pill, 44px hit area on touch devices (see .tap44 in index.css).
+            className="tap44"
             style={{
               height: 32,
               padding: '0 12px',
@@ -300,6 +302,7 @@ export function FlowJokeCard({ joke, big = false, className, source, hideActions
             type="button"
             aria-label="Share joke"
             onClick={(e) => { void handleShare(e) }}
+            className="tap44"
             style={{
               height: 32,
               width: 32,

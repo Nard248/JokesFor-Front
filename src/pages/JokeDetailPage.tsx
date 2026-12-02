@@ -170,6 +170,8 @@ export function JokeDetailPage() {
           <button
             type="button"
             onClick={goBack}
+            // 21px tall text button; 44px hit area on touch devices (.tap44).
+            className="tap44"
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 700,

@@ -174,7 +174,10 @@ describe('JokeDetailPage — Back (UXR-007)', () => {
   it('opened from a shared link (no in-app history), Back goes to Explore', async () => {
     window.history.replaceState({ idx: 0 }, '')
     renderPage('/jokes/7')
-    fireEvent.click(await screen.findByRole('button', { name: /back/i }))
+    const back = await screen.findByRole('button', { name: /back/i })
+    // MOB-006: 44px touch hit area.
+    expect(back).toHaveClass('tap44')
+    fireEvent.click(back)
     expect(screen.getByTestId('where').textContent).toBe('/explore')
   })
 
