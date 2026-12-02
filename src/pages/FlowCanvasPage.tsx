@@ -658,7 +658,7 @@ function StreakRail({ days, streakState }: { days: number; streakState: ReturnTy
           </>
         ) : days > 0 ? (
           <>
-            Longest: <em className="wink" style={{ color: '#3A4A00' }}>{streakState?.longest_count ?? days} days.</em>
+            Longest: <em className="wink" style={{ color: '#3A4A00' }}>{plural(streakState?.longest_count ?? days, 'day')}.</em>
           </>
         ) : (
           <>
@@ -998,10 +998,13 @@ function TopJokestersAndSpecial({
     id: j.id,
     rank: j.rank ?? i + 1,
     name: j.name,
-    handle: j.username ? `@${j.username}` : '',
     // Backend uses `punchline_count`; legacy mock uses `punchlineCount` (camelCase).
-    punchlines: String(j.punchline_count ?? j.punchlineCount ?? 0),
-    desc: (j.top_vibes ?? []).slice(0, 2).map((v) => v.label).join(' · ') || '—',
+    // It counts published jokes, so the unit is "jokes" (as on the creator profile).
+    jokeCount: j.punchline_count ?? j.punchlineCount ?? 0,
+    // Handle and top vibes, joined; empty parts are dropped (no "· —" placeholder).
+    subtitle: [j.username ? `@${j.username}` : '', (j.top_vibes ?? []).slice(0, 2).map((v) => v.label).join(' · ')]
+      .filter(Boolean)
+      .join(' · '),
     avatarBg: palettes[i % palettes.length].avatarBg,
     avatarFg: palettes[i % palettes.length].avatarFg,
   }))
@@ -1038,7 +1041,7 @@ function TopJokestersAndSpecial({
                 color: '#1A1A1A',
               }}
             >
-              The five carrying us.
+              {jokesters.length === 1 ? 'The one carrying us.' : `The ${numberWord(jokesters.length)} carrying us.`}
             </h4>
           </div>
           <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.18em', color: '#52525B' }}>
@@ -1055,7 +1058,7 @@ function TopJokestersAndSpecial({
                 alignItems: 'center',
                 gap: 14,
                 padding: '12px 0',
-                borderBottom: i < 4 ? '1px solid #E9E8E7' : '0',
+                borderBottom: i < jokesters.length - 1 ? '1px solid #E9E8E7' : '0',
               }}
             >
               <div
@@ -1089,19 +1092,21 @@ function TopJokestersAndSpecial({
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>{j.name}</div>
-                <div
-                  style={{
-                    fontSize: 11,
-                    color: '#52525B',
-                    fontFamily: 'var(--font-mono)',
-                    letterSpacing: '0.06em',
-                  }}
-                >
-                  {j.handle} · {j.desc}
-                </div>
+                {j.subtitle && (
+                  <div
+                    style={{
+                      fontSize: 11,
+                      color: '#52525B',
+                      fontFamily: 'var(--font-mono)',
+                      letterSpacing: '0.06em',
+                    }}
+                  >
+                    {j.subtitle}
+                  </div>
+                )}
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 14 }}>{j.punchlines}</div>
+                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 14 }}>{j.jokeCount}</div>
                 <div
                   style={{
                     fontSize: 10,
@@ -1111,7 +1116,7 @@ function TopJokestersAndSpecial({
                     textTransform: 'uppercase',
                   }}
                 >
-                  punchlines
+                  {j.jokeCount === 1 ? 'joke' : 'jokes'}
                 </div>
               </div>
             </JokesterRowShell>
@@ -1518,6 +1523,16 @@ function greetingTime() {
   if (h < 12) return 'morning'
   if (h < 18) return 'afternoon'
   return 'evening'
+}
+
+/** "1 day" / "3 days". */
+function plural(n: number, unit: string): string {
+  return `${n} ${n === 1 ? unit : `${unit}s`}`
+}
+
+/** Small counts as words ("The four carrying us."); larger ones as digits. */
+function numberWord(n: number): string {
+  return ['zero', 'one', 'two', 'three', 'four', 'five'][n] ?? String(n)
 }
 
 /** Map a format slug to a human label. */

@@ -16,13 +16,14 @@ const m = vi.hoisted(() => ({
   featuredPack: undefined as unknown,
   inProgress: undefined as unknown,
   jokesters: undefined as unknown,
+  streak: {} as Record<string, unknown>,
 }))
 
 vi.mock('@/features/auth', () => ({ useAuth: () => ({ user: m.user }) }))
 vi.mock('@/features/profile', () => ({ usePublicIdentity: () => ({ data: m.identity }) }))
 vi.mock('@/components/FlowAppShell', () => ({ FlowAppShell: ({ children }: { children: ReactNode }) => <>{children}</> }))
 vi.mock('@/features/insights', () => ({ useTodayAugmented: () => m.today, useTomorrowTeaser: () => ({}), useTasteProfile: () => ({}) }))
-vi.mock('@/features/streak', () => ({ useStreak: () => ({}) }))
+vi.mock('@/features/streak', () => ({ useStreak: () => m.streak }))
 vi.mock('@/features/mystery-box', () => ({ useRollMysteryBox: () => ({ mutate: m.roll, isPending: false }) }))
 vi.mock('@/features/packs', () => ({ useFeaturedPack: () => ({ data: m.featuredPack }), usePacksInProgress: () => ({ data: m.inProgress }) }))
 vi.mock('@/features/jokes', () => ({ useJokeSearch: () => ({}) }))
@@ -60,6 +61,7 @@ beforeEach(() => {
   m.featuredPack = undefined
   m.inProgress = undefined
   m.jokesters = undefined
+  m.streak = {}
 })
 
 describe('home greeting (VIS-001)', () => {
@@ -121,5 +123,31 @@ describe('top jokesters (UXR-014)', () => {
     renderHome()
     expect(screen.getByRole('link', { name: /maya okafor/i })).toHaveAttribute('href', '/creators/3450')
     expect(screen.getByRole('link', { name: /theo lark/i })).toHaveAttribute('href', '/creators/3451')
+  })
+})
+
+describe('home copy (COPY-016, VIS-017)', () => {
+  it('pluralises the longest streak', () => {
+    m.streak = { data: { current_count: 1, longest_count: 1, streak_at_risk_today: false, last_14_days: [] } }
+    renderHome()
+    expect(screen.getByText('1 day.')).toBeInTheDocument()
+    expect(screen.queryByText(/1 days/)).toBeNull()
+  })
+
+  it('counts the real jokester rows, hides the empty subtitle and uses "jokes"', () => {
+    m.jokesters = [
+      { id: 1, name: 'Maya Okafor', punchlineCount: 16, rank: 1 },
+      { id: 2, name: 'Theo Lark', punchlineCount: 1, rank: 2 },
+    ]
+    renderHome()
+    expect(screen.getByText('The two carrying us.')).toBeInTheDocument()
+    const maya = screen.getByRole('link', { name: /maya okafor/i }).textContent ?? ''
+    const theo = screen.getByRole('link', { name: /theo lark/i }).textContent ?? ''
+    for (const row of [maya, theo]) {
+      expect(row).not.toContain('—')
+      expect(row).not.toMatch(/punchlines/i)
+    }
+    expect(maya).toContain('16jokes')
+    expect(theo).toMatch(/1joke$/)
   })
 })
