@@ -221,13 +221,13 @@ export function CreatorProfilePage() {
                       <span style={{ fontWeight: 700, color: '#1A1A1A' }}>
                         {data.follower_count.toLocaleString()}
                       </span>{' '}
-                      Followers
+                      {data.follower_count === 1 ? 'follower' : 'followers'}
                     </span>
                     <span style={{ fontSize: 14, color: '#52525B' }}>
                       <span style={{ fontWeight: 700, color: '#1A1A1A' }}>
                         {data.published_jokes.toLocaleString()}
                       </span>{' '}
-                      Jokes
+                      {data.published_jokes === 1 ? 'joke' : 'jokes'}
                     </span>
                     {/* Tips received (earned) — hidden entirely when zero. */}
                     <TipsReceived creatorId={data.id} />

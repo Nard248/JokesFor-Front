@@ -128,6 +128,29 @@ describe('CreatorProfilePage', () => {
     expect(screen.getByText('14')).toBeDefined()
   })
 
+  it('labels the counts in sentence case: "N followers" and "N jokes" (COPY-016, VIS-017)', () => {
+    render(<CreatorProfilePage />, { wrapper: makeWrapper() })
+    const followers = screen.getByText('42').parentElement as HTMLElement
+    const jokes = screen.getByText('14').parentElement as HTMLElement
+    expect(followers.textContent).toBe('42 followers')
+    expect(jokes.textContent).toBe('14 jokes')
+    expect(screen.queryByText(/Followers/)).toBeNull()
+    expect(screen.queryByText(/\bJokes\b/)).toBeNull()
+  })
+
+  it('uses the singular for a count of one', () => {
+    mockUseCreatorProfile.mockReturnValue({
+      data: { ...MOCK_PROFILE, follower_count: 1, published_jokes: 1 },
+      isLoading: false,
+      isError: false,
+      error: null,
+    })
+    render(<CreatorProfilePage />, { wrapper: makeWrapper() })
+    const [followers, jokes] = screen.getAllByText('1').map((el) => el.parentElement?.textContent)
+    expect(followers).toBe('1 follower')
+    expect(jokes).toBe('1 joke')
+  })
+
   it('renders jokes grid', () => {
     render(<CreatorProfilePage />, { wrapper: makeWrapper() })
     const cards = screen.getAllByTestId('joke-card')
