@@ -6,7 +6,7 @@ import { JokeRenderer } from '@/components/JokeRenderer'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { AppealButton } from '@/components/AppealButton'
-import { useDraft, useAgeRatings, PublishedStats, toJokePayload, displayStatus } from '@/features/create'
+import { useDraft, useAgeRatings, useContextTags, PublishedStats, toJokePayload, displayStatus } from '@/features/create'
 import type { SubmissionDisplayStatus } from '@/features/create'
 import { REPORT_REASONS } from '@/lib/api'
 
@@ -46,6 +46,8 @@ export function SubmissionDetailPage() {
   const id = Number(draftId)
   const { data: draft, isLoading, isError } = useDraft(id)
   const { data: ageRatings } = useAgeRatings()
+  const { data: contextTags } = useContextTags()
+  const themeLabel = (slug: string) => contextTags?.find((t) => t.slug === slug)?.name ?? slug
   // Read once per visit: whether the appeal window is still open.
   const [openedAt] = useState(() => Date.now())
   const ageRatingLabel = draft?.ageRating
@@ -208,7 +210,7 @@ export function SubmissionDetailPage() {
                         color: '#52525B',
                       }}
                     >
-                      {t}
+                      {themeLabel(t)}
                     </span>
                   ))}
                   {draft.categories.map((c) => (

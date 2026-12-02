@@ -39,6 +39,7 @@ vi.mock('@/features/create', async (importOriginal) => {
     useDraft: (_id: number) => mockUseDraft(_id),
     // Static catalogue so the age-rating chip resolves without a request.
     useAgeRatings: () => ({ data: [{ id: 1, slug: 'family', name: 'Family-friendly' }] }),
+    useContextTags: () => ({ data: [{ id: 1, slug: 'tech', name: 'Tech' }] }),
   }
 })
 
@@ -288,6 +289,13 @@ describe('SubmissionDetailPage', () => {
       render(<SubmissionDetailPage />, { wrapper: Wrapper })
       expect(screen.getAllByText(/with our reviewers since/i)).toHaveLength(1)
       expect(screen.getByText("We'll notify you once it's reviewed.")).toBeInTheDocument()
+    })
+
+    it('shows theme names, not slugs (VIS-017)', () => {
+      const Wrapper = makeWrapper()
+      render(<SubmissionDetailPage />, { wrapper: Wrapper })
+      expect(screen.getByText('Tech')).toBeInTheDocument()
+      expect(screen.queryByText('tech')).not.toBeInTheDocument()
     })
 
     it('shows the age-rating name, not its slug', () => {
