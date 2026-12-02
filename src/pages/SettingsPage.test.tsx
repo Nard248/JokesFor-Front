@@ -164,3 +164,12 @@ describe('SettingsPage audience analytics controls', () => {
     expect(mockUpdatePreferences).not.toHaveBeenCalled()
   })
 })
+
+describe('SettingsPage — no dead theme picker (VIS-010, QA-017)', () => {
+  it('does not render an Appearance section or a Dark option', () => {
+    renderPage()
+    expect(screen.queryByRole('heading', { name: /appearance/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^dark$/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^system$/i })).toBeNull()
+  })
+})

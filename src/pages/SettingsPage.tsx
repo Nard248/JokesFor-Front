@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useConsent } from '@/features/consent/useConsent'
 import type { AxiosError } from 'axios'
 import { Link, useNavigate } from 'react-router'
-import { User, Bell, Shield, Palette, AlertTriangle, LogOut, CreditCard, UserX, Download, KeyRound } from 'lucide-react'
+import { User, Bell, Shield, AlertTriangle, LogOut, CreditCard, UserX, Download, KeyRound } from 'lucide-react'
 import { FlowAppShell } from '@/components/FlowAppShell'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
 import { PublicIdentityEditor } from '@/components/PublicIdentityEditor'
@@ -33,8 +33,11 @@ function firstApiError(err: unknown, fallback: string): string {
  *   1. Account (read-only display from useAuth)
  *   2. Notifications (toggle switches)
  *   3. Privacy (toggle switches)
- *   4. Appearance (theme picker)
- *   5. Danger zone (logout, delete account)
+ *   4. Danger zone (logout, delete account)
+ *
+ * There is no Appearance section: no dark theme exists yet, so a Light/Dark/
+ * System picker would be a dead control (VIS-010). Bring it back together
+ * with a real theme.
  */
 export function SettingsPage() {
   const navigate = useNavigate()
@@ -48,8 +51,6 @@ export function SettingsPage() {
   const passwordChange = usePasswordChange()
   const deleteAccount = useDeleteAccount()
   const dataExport = useDataExport()
-
-  const [theme, setTheme] = useState(prefs?.theme ?? 'light')
 
   // Change-password modal
   const [pwOpen, setPwOpen] = useState(false)
@@ -135,11 +136,6 @@ export function SettingsPage() {
     updatePrefs.mutate({
       privacy: { ...prefs.privacy, [key]: value },
     }, { onError: () => toast({ message: 'Could not save your privacy setting. Please try again.', variant: 'error' }) })
-  }
-
-  const updateTheme = (next: 'light' | 'dark' | 'system') => {
-    setTheme(next)
-    updatePrefs.mutate({ theme: next })
   }
 
   const handleLogout = () => {
@@ -320,34 +316,6 @@ export function SettingsPage() {
           {/* Blocked users */}
           <SettingsSection icon={<UserX size={18} />} title="Blocked users" subtitle="People you've blocked can't appear in your feed or see your profile.">
             <BlockedUsersList />
-          </SettingsSection>
-
-          {/* Appearance */}
-          <SettingsSection icon={<Palette size={18} />} title="Appearance" subtitle="Light, dark, or whatever your system says.">
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
-              {(['light', 'dark', 'system'] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => updateTheme(option)}
-                  aria-pressed={theme === option}
-                  style={{
-                    padding: '16px 12px',
-                    borderRadius: 14,
-                    border: `1px solid ${theme === option ? '#6A1CF6' : '#E9E8E7'}`,
-                    background: theme === option ? '#F2E9FF' : '#fff',
-                    color: '#1A1A1A',
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 700,
-                    fontSize: 15,
-                    cursor: 'pointer',
-                    textTransform: 'capitalize',
-                  }}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
           </SettingsSection>
 
           {/* Danger zone */}
