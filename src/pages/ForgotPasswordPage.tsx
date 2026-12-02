@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ArrowRight, Mail, Check, ArrowLeft } from 'lucide-react'
 import type { AxiosError } from 'axios'
@@ -268,22 +268,36 @@ function ResetPasswordForm({ uid, token }: { uid: string; token: string }) {
   const navigate = useNavigate()
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
+  // Form-level problem (shown in the alert above the form).
   const [error, setError] = useState<string | null>(null)
+  // The uid/token in the link were rejected: the only fix is a new link.
+  const [linkInvalid, setLinkInvalid] = useState(false)
+  // Field-level problems, shown under the field they belong to.
+  const [passwordErrors, setPasswordErrors] = useState<string[]>([])
+  const [confirmError, setConfirmError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
   const confirmReset = usePasswordResetConfirm()
   const passwordId = useId()
   const confirmId = useId()
+  const alertId = useId()
+  const passwordRef = useRef<HTMLInputElement>(null)
+  const confirmRef = useRef<HTMLInputElement>(null)
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     setError(null)
+    setLinkInvalid(false)
+    setPasswordErrors([])
+    setConfirmError(null)
 
     if (password.length < 8) {
-      setError('Password must be at least 8 characters.')
+      setPasswordErrors(['Password must be at least 8 characters.'])
+      passwordRef.current?.focus()
       return
     }
     if (password !== confirm) {
-      setError("Passwords don't match.")
+      setConfirmError("Passwords don't match.")
+      confirmRef.current?.focus()
       return
     }
 
@@ -292,15 +306,25 @@ function ResetPasswordForm({ uid, token }: { uid: string; token: string }) {
       {
         onSuccess: () => setDone(true),
         onError: (err) => {
-          const data = (err as AxiosError<ApiError>).response?.data
-          setError(
-            data?.new_password1?.[0] ??
-              data?.token?.[0] ??
-              data?.uid?.[0] ??
-              data?.non_field_errors?.[0] ??
-              data?.detail ??
-              'Could not reset. The link may have expired — request a new one.',
-          )
+          const response = (err as AxiosError<ApiError>).response
+          const data = response?.data
+          // dj-rest-auth reports each problem under its own key: uid/token
+          // mean the link is bad; Django's password validators ("This
+          // password is too common.", "…entirely numeric.") arrive under
+          // new_password2 (SetPasswordForm), sometimes new_password1.
+          const pwErrors = Array.from(new Set([...(data?.new_password1 ?? []), ...(data?.new_password2 ?? [])]))
+          const badLink = !!(data?.uid?.length || data?.token?.length)
+          if (pwErrors.length) {
+            setPasswordErrors(pwErrors)
+            passwordRef.current?.focus()
+          }
+          if (badLink) setLinkInvalid(true)
+          if (pwErrors.length || badLink) return
+
+          if (data?.non_field_errors?.[0]) setError(data.non_field_errors[0])
+          else if (data?.detail) setError(data.detail)
+          else if (!response) setError("We couldn't reach JokesFor. Check your connection and try again.")
+          else setError('Could not reset. The link may have expired — request a new one.')
         },
       },
     )
@@ -381,8 +405,9 @@ function ResetPasswordForm({ uid, token }: { uid: string; token: string }) {
       </h1>
       <p style={{ marginTop: 6, fontSize: 15, color: '#52525B' }}>At least 8 characters. Strong is better.</p>
 
-      {error && (
+      {(error || linkInvalid) && (
         <div
+          id={alertId}
           role="alert"
           style={{
             marginTop: 16,
@@ -394,7 +419,17 @@ function ResetPasswordForm({ uid, token }: { uid: string; token: string }) {
             fontSize: 13,
           }}
         >
-          {error}
+          {linkInvalid ? (
+            <>
+              This reset link is invalid or has expired.{' '}
+              <Link to="/forgot-password" style={{ color: '#A02B16', fontWeight: 700, textDecoration: 'underline' }}>
+                Request a new link
+              </Link>
+              .
+            </>
+          ) : (
+            error
+          )}
         </div>
       )}
 
@@ -405,6 +440,9 @@ function ResetPasswordForm({ uid, token }: { uid: string; token: string }) {
           </label>
           <input
             id={passwordId}
+            ref={passwordRef}
+            aria-invalid={passwordErrors.length ? true : undefined}
+            aria-describedby={passwordErrors.length ? `${passwordId}-error` : undefined}
             type="password"
             required
             value={password}
@@ -414,6 +452,15 @@ function ResetPasswordForm({ uid, token }: { uid: string; token: string }) {
             autoComplete="new-password"
             className="forgot-input"
           />
+          {passwordErrors.length > 0 && (
+            <div id={`${passwordId}-error`} role="alert" className="forgot-field-error">
+              {passwordErrors.map((msg) => (
+                <p key={msg} style={{ margin: 0 }}>
+                  {msg}
+                </p>
+              ))}
+            </div>
+          )}
         </div>
 
         <div>
@@ -422,6 +469,9 @@ function ResetPasswordForm({ uid, token }: { uid: string; token: string }) {
           </label>
           <input
             id={confirmId}
+            ref={confirmRef}
+            aria-invalid={confirmError ? true : undefined}
+            aria-describedby={confirmError ? `${confirmId}-error` : undefined}
             type="password"
             required
             value={confirm}
@@ -430,6 +480,11 @@ function ResetPasswordForm({ uid, token }: { uid: string; token: string }) {
             autoComplete="new-password"
             className="forgot-input"
           />
+          {confirmError && (
+            <p id={`${confirmId}-error`} role="alert" className="forgot-field-error">
+              {confirmError}
+            </p>
+          )}
         </div>
 
         <button
@@ -462,6 +517,7 @@ function FormStyles() {
       }
       .forgot-input:focus { border-color: #6A1CF6; box-shadow: 0 0 0 4px #F2E9FF; }
       .forgot-input[aria-invalid="true"] { border-color: #A02B16; }
+      .forgot-field-error { margin: 6px 0 0; font-size: 13px; color: #A02B16; }
       .btn-flow-primary {
         height: 48px; padding: 0 24px; border: 0; border-radius: 9999px;
         font-family: var(--font-sans); font-weight: 700; font-size: 15px;

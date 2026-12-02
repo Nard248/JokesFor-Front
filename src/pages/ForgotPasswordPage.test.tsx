@@ -68,3 +68,68 @@ describe('ForgotPasswordPage — page heading and title (A11Y-014)', () => {
     expect(document.head.innerHTML).not.toContain('secret-token-123')
   })
 })
+
+describe('ResetPasswordForm — shows the real reason a reset failed (SWARM-022)', () => {
+  function submitReset(pw: string, again = pw) {
+    renderAt('/reset-password?uid=MQ&token=abc-123')
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: pw } })
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: again } })
+    fireEvent.click(screen.getByRole('button', { name: /save new password/i }))
+  }
+
+  function failResetWith(data: unknown) {
+    confirmReset.mockImplementation((_vars: unknown, opts: MutateOpts) =>
+      opts.onError({ response: { status: 400, data } }),
+    )
+  }
+
+  it('a new_password2 400 shows the validator messages under the field, not "link may have expired"', () => {
+    failResetWith({
+      new_password2: ['This password is too common.', 'This password is entirely numeric.'],
+    })
+    submitReset('12345678')
+
+    expect(screen.getByText('This password is too common.')).toBeTruthy()
+    expect(screen.getByText('This password is entirely numeric.')).toBeTruthy()
+    expect(screen.queryByText(/link may have expired/i)).toBeNull()
+    expect(screen.queryByText(/invalid or has expired/i)).toBeNull()
+
+    const pw = screen.getByLabelText('New password')
+    expect(pw.getAttribute('aria-invalid')).toBe('true')
+    expect(document.getElementById(pw.getAttribute('aria-describedby') ?? '')?.textContent).toContain(
+      'This password is too common.',
+    )
+    expect(document.activeElement).toBe(pw)
+  })
+
+  it('new_password1 errors are shown too', () => {
+    failResetWith({ new_password1: ['This password is too short.'] })
+    submitReset('abcdefgh')
+    expect(screen.getByText('This password is too short.')).toBeTruthy()
+    expect(screen.queryByText(/link may have expired/i)).toBeNull()
+  })
+
+  it('a token or uid error says the link is bad and links to a new request', () => {
+    failResetWith({ token: ['Invalid value'] })
+    submitReset('a-Strong-pass-2026')
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).toBe('This reset link is invalid or has expired. Request a new link.')
+    expect(screen.getByRole('link', { name: 'Request a new link' }).getAttribute('href')).toBe('/forgot-password')
+    expect(screen.queryByText('Invalid value')).toBeNull()
+  })
+
+  it('client-side checks are attached to the field they are about and skip the API', () => {
+    submitReset('short')
+    expect(screen.getByLabelText('New password').getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByText('Password must be at least 8 characters.')).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'long-enough-1' } })
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'long-enough-2' } })
+    fireEvent.click(screen.getByRole('button', { name: /save new password/i }))
+    const confirmInput = screen.getByLabelText('Confirm password')
+    expect(confirmInput.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByText("Passwords don't match.")).toBeTruthy()
+    expect(document.activeElement).toBe(confirmInput)
+    expect(confirmReset).not.toHaveBeenCalled()
+  })
+})
