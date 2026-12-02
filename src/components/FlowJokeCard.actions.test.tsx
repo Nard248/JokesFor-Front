@@ -7,6 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, Link, useLocation } from 'react-router'
+import { ToastProvider } from '@/components/ui/toast-provider'
 import type { FlowJokeData } from './FlowJokeCard'
 
 const isAuthenticatedMock = vi.fn<() => boolean>(() => true)
@@ -21,8 +22,12 @@ vi.mock('@/features/reactions', () => ({
 }))
 
 const saveMutate = vi.fn()
+const unsaveMutate = vi.fn()
+const savedIndex: { data: Record<number, number> | undefined } = { data: undefined }
 vi.mock('@/features/saved-jokes', () => ({
   useSaveJoke: () => ({ mutate: saveMutate }),
+  useUnsaveJoke: () => ({ mutate: unsaveMutate }),
+  useSavedJokeIndex: () => savedIndex,
 }))
 
 vi.mock('@/features/telemetry', () => ({
@@ -56,6 +61,7 @@ function Where() {
 
 function renderInLink(joke: FlowJokeData) {
   return render(
+    <ToastProvider>
     <MemoryRouter initialEntries={['/explore']}>
       <Routes>
         <Route
@@ -69,7 +75,8 @@ function renderInLink(joke: FlowJokeData) {
         <Route path="/jokes/:id" element={<p>Detail page</p>} />
       </Routes>
       <Where />
-    </MemoryRouter>,
+    </MemoryRouter>
+    </ToastProvider>,
   )
 }
 
@@ -78,6 +85,9 @@ const where = () => screen.getByTestId('where').textContent
 beforeEach(() => {
   vi.clearAllMocks()
   isAuthenticatedMock.mockReturnValue(true)
+  savedIndex.data = undefined
+  saveMutate.mockReset()
+  unsaveMutate.mockReset()
 })
 
 describe('FlowJokeCard inside a detail Link — controls never navigate', () => {
@@ -163,5 +173,39 @@ describe('FlowJokeCard signed out — engagement opens the sign-up prompt (UXR-0
       'href',
       `/register?returnTo=${encodeURIComponent('/explore')}`,
     )
+  })
+})
+
+describe('FlowJokeCard saved state is server-backed (UXR-003)', () => {
+  it('shows Saved for a joke in the saved index', () => {
+    savedIndex.data = { 42: 900 }
+    renderInLink(setupJoke)
+    expect(screen.getByRole('button', { name: 'Saved' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('tapping Saved removes the saved row and says so', () => {
+    savedIndex.data = { 42: 900 }
+    unsaveMutate.mockImplementation((_id: number, opts?: { onSuccess?: () => void }) => opts?.onSuccess?.())
+    renderInLink(setupJoke)
+    fireEvent.click(screen.getByRole('button', { name: 'Saved' }))
+    expect(unsaveMutate).toHaveBeenCalledWith(900, expect.anything())
+    expect(saveMutate).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByText('Removed from your library.')).toBeInTheDocument()
+    expect(where()).toBe('/explore')
+  })
+
+  it('a failed save reverts and shows an error', () => {
+    saveMutate.mockImplementation((_v: unknown, opts?: { onError?: () => void }) => opts?.onError?.())
+    renderInLink(setupJoke)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByText("Couldn't save that joke. Please try again.")).toBeInTheDocument()
+  })
+
+  it('a save in flight shows Saved straight away', () => {
+    renderInLink(setupJoke)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeInTheDocument()
   })
 })

@@ -33,6 +33,9 @@ const recordShare = vi.fn()
 vi.mock('@/features/saved-jokes', () => ({
   useSaveJoke: () => ({ mutate: saveMutate }),
   useSavedJokes: () => ({ data: { count: 1, next: null, previous: null, results: [savedRow] } }),
+  // FlowJokeCard reads server saved state; unknown here, so its Save stays a save.
+  useUnsaveJoke: () => ({ mutate: vi.fn() }),
+  useSavedJokeIndex: () => ({ data: undefined }),
 }))
 vi.mock('@/features/reactions', () => ({
   useReactions: () => ({ data: undefined }),

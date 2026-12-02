@@ -11,7 +11,7 @@ import { jokeDetailApi, type JokeSource, type Joke } from '@/lib/api'
 import { useReactions, useReactToJoke } from '@/features/reactions'
 import { useStreak } from '@/features/streak'
 import { useTasteProfile } from '@/features/insights'
-import { useSaveJoke } from '@/features/saved-jokes'
+import { useSaveJoke, useSavedJokeFor, useUnsaveJoke } from '@/features/saved-jokes'
 import { ReportJokeButton } from '@/components/ReportJokeButton'
 import { SignUpPrompt, type SignUpPromptAction } from '@/components/SignUpPrompt'
 import { useAuth } from '@/features/auth'
@@ -171,11 +171,18 @@ export function JokeDetailPage() {
 // ──────────────────────────────────────────────────────────────────────────
 
 function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
-  const [saved, setSaved] = useState(false)
   const saveJoke = useSaveJoke()
+  const unsaveJoke = useUnsaveJoke()
   const { toast } = useToast()
   const { isAuthenticated } = useAuth()
   const [prompt, setPrompt] = useState<SignUpPromptAction | null>(null)
+  // Saved state comes from the server so it survives a reload. A tap shows its
+  // result at once; the optimistic value is dropped when the server answer it
+  // was based on changes.
+  const savedFor = useSavedJokeFor(joke.id, isAuthenticated)
+  const savedRowId = savedFor.data ?? undefined
+  const [optimistic, setOptimistic] = useState<{ saved: boolean; basis: number | undefined } | null>(null)
+  const saved = optimistic && optimistic.basis === savedRowId ? optimistic.saved : savedRowId !== undefined
   // Read-time: dwell on the joke content with scroll depth (strongest signal).
   // Media jokes render a FlowJokeCard that runs its own dwell/impression on the
   // same joke+source (dwell is deliberately not deduped), so the hero-level
@@ -197,14 +204,28 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
       setPrompt('save')
       return
     }
-    setSaved(true)
-    // No collection → saves to the library. Revert the optimistic state on failure.
+    if (saved) {
+      // Saved, but the row is not known yet (still confirming): nothing to remove.
+      if (savedRowId === undefined) return
+      setOptimistic({ saved: false, basis: savedRowId })
+      unsaveJoke.mutate(savedRowId, {
+        onSuccess: () => toast({ message: 'Removed from your library.' }),
+        onError: () => {
+          setOptimistic(null)
+          toast({ message: "Couldn't remove that joke. Please try again.", variant: 'error' })
+        },
+      })
+      return
+    }
+    setOptimistic({ saved: true, basis: savedRowId })
+    // No collection → saves to the library. An "already saved" answer counts as
+    // saved (handled in useSaveJoke). Revert the optimistic state on failure.
     saveJoke.mutate(
       { jokeId: joke.id },
       {
         onSuccess: () => toast({ message: 'Saved to your library.', variant: 'success' }),
         onError: () => {
-          setSaved(false)
+          setOptimistic(null)
           toast({ message: "Couldn't save that joke. Please try again.", variant: 'error' })
         },
       },

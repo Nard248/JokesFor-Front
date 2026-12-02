@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { Bookmark, BookmarkCheck, Share2 } from 'lucide-react'
 import { useReactToJoke, useReactions } from '@/features/reactions'
-import { useSaveJoke } from '@/features/saved-jokes'
+import { useSaveJoke, useSavedJokeIndex, useUnsaveJoke } from '@/features/saved-jokes'
+import { ToastContext, type ToastVariant } from '@/components/ui/toast'
 import { useImpression, useDwell, recordShare } from '@/features/telemetry'
 import { useAuth } from '@/features/auth'
 import { trackReveal, type TelemetrySource } from '@/lib/telemetry'
@@ -53,13 +54,24 @@ const REVEAL_FORMATS = new Set<string>(['setup', 'image', 'video', 'audio'])
 
 export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeCardProps) {
   const skin = SKIN[joke.fmt] ?? SKIN.setup
-  const [saved, setSaved] = useState(false)
   const saveJoke = useSaveJoke()
+  const unsaveJoke = useUnsaveJoke()
   const { isAuthenticated } = useAuth()
   // Signed-out react/save opens a sign-up prompt instead of a request that 401s.
   const [prompt, setPrompt] = useState<SignUpPromptAction | null>(null)
+  // Optional: cards also render in places without a ToastProvider (tests, previews).
+  const toastCtx = useContext(ToastContext)
+  const notify = (message: string, variant: ToastVariant) => toastCtx?.toast({ message, variant })
 
   const numericId = typeof joke.id === 'number' ? joke.id : undefined
+
+  // Saved state comes from the server (one shared index for every card), so it
+  // survives a reload. A tap shows its result at once; the optimistic value is
+  // dropped as soon as the server answer it was based on changes.
+  const savedIndex = useSavedJokeIndex(isAuthenticated && numericId !== undefined)
+  const savedRowId = numericId !== undefined ? savedIndex.data?.[numericId] : undefined
+  const [optimistic, setOptimistic] = useState<{ saved: boolean; basis: number | undefined } | null>(null)
+  const saved = optimistic && optimistic.basis === savedRowId ? optimistic.saved : savedRowId !== undefined
   const telemetryId = source ? numericId : undefined
 
   // Respect server-withheld content; reading has no subscription quota.
@@ -98,11 +110,31 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
       setPrompt('save')
       return
     }
-    if (saved) return // save-only here; unsave lives in the Library
     // Previews/mock cards carry string ids — there is no real joke to save.
     if (numericId === undefined) return
-    setSaved(true)
-    saveJoke.mutate({ jokeId: numericId }, { onError: () => setSaved(false) })
+    if (saved) {
+      // Saved, but the row is not known yet (still confirming): nothing to remove.
+      if (savedRowId === undefined) return
+      setOptimistic({ saved: false, basis: savedRowId })
+      unsaveJoke.mutate(savedRowId, {
+        onSuccess: () => notify('Removed from your library.', 'default'),
+        onError: () => {
+          setOptimistic(null)
+          notify("Couldn't remove that joke. Please try again.", 'error')
+        },
+      })
+      return
+    }
+    setOptimistic({ saved: true, basis: savedRowId })
+    saveJoke.mutate(
+      { jokeId: numericId },
+      {
+        onError: () => {
+          setOptimistic(null)
+          notify("Couldn't save that joke. Please try again.", 'error')
+        },
+      },
+    )
   }
 
   const handleReveal = () => {

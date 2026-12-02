@@ -13,7 +13,12 @@ vi.mock('@/features/reactions', () => ({
   useReactToJoke: () => ({ mutate: vi.fn() }),
 }))
 const saveMutate = vi.fn()
-vi.mock('@/features/saved-jokes', () => ({ useSaveJoke: () => ({ mutate: saveMutate }) }))
+vi.mock('@/features/saved-jokes', () => ({
+  useSaveJoke: () => ({ mutate: saveMutate }),
+  useUnsaveJoke: () => ({ mutate: vi.fn() }),
+  useSavedJokeIndex: () => ({ data: undefined }),
+  useSavedJokeFor: () => ({ data: undefined }),
+}))
 vi.mock('@/features/telemetry', () => ({
   useImpression: () => ({ current: null }),
   useDwell: () => ({ current: null }),

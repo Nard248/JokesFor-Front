@@ -27,9 +27,27 @@ vi.mock('@/features/reactions', () => ({
   useReactToJoke: () => ({ mutate: reactMutate }),
 }))
 const saveMutate = vi.fn()
-vi.mock('@/features/saved-jokes', () => ({
-  useSaveJoke: () => ({ mutate: saveMutate }),
+const unsaveMutate = vi.fn()
+const savedFor = { data: undefined as number | null | undefined }
+// `realSave` switches Save to the real hook (over a mocked adapter) so the
+// duplicate-save answer is exercised end to end.
+const saveMode = { real: false }
+vi.mock('@/features/saved-jokes', async (orig) => {
+  const actual = await orig<typeof import('@/features/saved-jokes')>()
+  return {
+    ...actual,
+    useSaveJoke: () => (saveMode.real ? actual.useSaveJoke() : { mutate: saveMutate }),
+    useUnsaveJoke: () => ({ mutate: unsaveMutate }),
+    useSavedJokeIndex: () => ({ data: undefined }),
+    useSavedJokeFor: () => savedFor,
+  }
+})
+const adapterSave = vi.fn()
+vi.mock('@/lib/api-adapter', async (orig) => ({
+  ...(await orig<typeof import('@/lib/api-adapter')>()),
+  savedJokesAdapter: { save: (...a: unknown[]) => adapterSave(...a), list: vi.fn(), unsave: vi.fn(), search: vi.fn() },
 }))
+vi.mock('@/features/communities/api', () => ({ refreshCommunitiesAfterSignal: vi.fn() }))
 vi.mock('@/features/insights', () => ({ useTasteProfile: () => ({ data: undefined }) }))
 vi.mock('@/features/streak', () => ({ useStreak: () => ({ data: undefined }) }))
 vi.mock('@/features/jokes', () => ({ useJokeSearch: () => ({ data: undefined }) }))
@@ -88,6 +106,11 @@ function renderPage(path = '/jokes/7') {
 beforeEach(() => {
   vi.clearAllMocks()
   auth.isAuthenticated = false
+  savedFor.data = undefined
+  saveMode.real = false
+  saveMutate.mockReset()
+  unsaveMutate.mockReset()
+  adapterSave.mockReset()
   getJokeMock.mockResolvedValue({ data: JOKE })
 })
 
@@ -105,5 +128,39 @@ describe('JokeDetailPage — signed out', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /LOL/ })[0])
     expect(screen.getByRole('dialog', { name: 'Sign up to react' })).toBeInTheDocument()
     expect(reactMutate).not.toHaveBeenCalled()
+  })
+})
+
+describe('JokeDetailPage — saved state (UXR-003)', () => {
+  beforeEach(() => {
+    auth.isAuthenticated = true
+  })
+
+  it('shows the server saved state', async () => {
+    savedFor.data = 6
+    renderPage()
+    expect(await screen.findByRole('button', { name: 'Saved' })).toBeInTheDocument()
+  })
+
+  it('tapping Saved removes the saved row with a confirmation toast', async () => {
+    savedFor.data = 6
+    unsaveMutate.mockImplementation((_id: number, opts?: { onSuccess?: () => void }) => opts?.onSuccess?.())
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Saved' }))
+    expect(unsaveMutate).toHaveBeenCalledWith(6, expect.anything())
+    expect(screen.getByRole('button', { name: 'Save to library' })).toBeInTheDocument()
+    expect(screen.getByText('Removed from your library.')).toBeInTheDocument()
+  })
+
+  it('an "already saved" answer shows Saved and no error toast', async () => {
+    saveMode.real = true
+    adapterSave.mockRejectedValue({
+      response: { status: 400, data: { joke: ['This joke is already saved without a collection.'] } },
+    })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Save to library' }))
+    expect(await screen.findByText('Saved to your library.')).toBeInTheDocument()
+    expect(screen.queryByText(/couldn't save/i)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeInTheDocument()
   })
 })
