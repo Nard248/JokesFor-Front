@@ -4,8 +4,8 @@
  * Save, Share) or the reveal/advance zone used to follow that Link and throw
  * the reader off the list. Here the real card renders inside a real Link.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, Link, useLocation } from 'react-router'
 import { ToastProvider } from '@/components/ui/toast-provider'
 import type { FlowJokeData } from './FlowJokeCard'
@@ -30,10 +30,11 @@ vi.mock('@/features/saved-jokes', () => ({
   useSavedJokeIndex: () => savedIndex,
 }))
 
+const recordShare = vi.fn()
 vi.mock('@/features/telemetry', () => ({
   useImpression: () => ({ current: null }),
   useDwell: () => ({ current: null }),
-  recordShare: vi.fn(),
+  recordShare: (...a: unknown[]) => recordShare(...a),
 }))
 vi.mock('@/lib/telemetry', () => ({ trackReveal: vi.fn() }))
 
@@ -207,5 +208,57 @@ describe('FlowJokeCard saved state is server-backed (UXR-003)', () => {
     renderInLink(setupJoke)
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(screen.getByRole('button', { name: 'Saved' })).toBeInTheDocument()
+  })
+})
+
+describe('FlowJokeCard Share gives feedback (UXR-010 / QA-021)', () => {
+  const nav = navigator as unknown as { share?: unknown; clipboard?: unknown }
+  const original = { share: nav.share, clipboard: nav.clipboard }
+
+  function stub(share: unknown, writeText: unknown) {
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true, writable: true })
+    Object.defineProperty(navigator, 'clipboard', { value: writeText ? { writeText } : undefined, configurable: true, writable: true })
+  }
+
+  afterEach(() => stub(original.share, (original.clipboard as { writeText?: unknown } | undefined)?.writeText))
+
+  it('copies the joke link and says "Link copied" when there is no share sheet', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    stub(undefined, writeText)
+    renderInLink(setupJoke)
+    fireEvent.click(screen.getByRole('button', { name: 'Share joke' }))
+    expect(await screen.findByText('Link copied to clipboard.')).toBeInTheDocument()
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/jokes\/42\/share\/$/))
+    expect(recordShare).toHaveBeenCalledWith(42, 'copy')
+    expect(where()).toBe('/explore')
+  })
+
+  it('uses the native share sheet when there is one', async () => {
+    const share = vi.fn().mockResolvedValue(undefined)
+    const writeText = vi.fn()
+    stub(share, writeText)
+    renderInLink(setupJoke)
+    fireEvent.click(screen.getByRole('button', { name: 'Share joke' }))
+    await waitFor(() => expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: expect.stringMatching(/\/jokes\/42\/share\/$/) })))
+    expect(writeText).not.toHaveBeenCalled()
+    expect(recordShare).toHaveBeenCalledWith(42, 'other')
+  })
+
+  it('stays quiet when the reader closes the share sheet', async () => {
+    const share = vi.fn().mockRejectedValue(Object.assign(new Error('cancelled'), { name: 'AbortError' }))
+    const writeText = vi.fn()
+    stub(share, writeText)
+    renderInLink(setupJoke)
+    fireEvent.click(screen.getByRole('button', { name: 'Share joke' }))
+    await waitFor(() => expect(share).toHaveBeenCalled())
+    expect(writeText).not.toHaveBeenCalled()
+    expect(screen.queryByText(/couldn't copy/i)).toBeNull()
+  })
+
+  it('shows an error when the link cannot be copied', async () => {
+    stub(undefined, vi.fn().mockRejectedValue(new Error('denied')))
+    renderInLink(setupJoke)
+    fireEvent.click(screen.getByRole('button', { name: 'Share joke' }))
+    expect(await screen.findByText("Couldn't copy the link.")).toBeInTheDocument()
   })
 })

@@ -143,16 +143,32 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
     if (isAuthenticated && source) trackReveal(numericId, source)
   }
 
-  const handleShare = (e: React.MouseEvent) => {
+  const handleShare = async (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    const text = joke.setup && joke.punch ? `${joke.setup} ${joke.punch}` : joke.text ?? ''
     const url = numericId !== undefined ? jokeShareUrl(numericId) : ''
+    // Withheld payoffs are never copied: a locked card shares its setup at most.
+    const text = !locked && joke.setup && joke.punch ? `${joke.setup} ${joke.punch}` : (locked ? joke.setup : joke.text) ?? ''
     const payload = url || text
-    if (payload) {
-      navigator.clipboard?.writeText(payload).catch(() => { /* best-effort */ })
+    if (!payload) return
+    const canShareNatively = !!url && typeof navigator.share === 'function'
+    // Share signal for creator analytics, recorded on the tap (fire-and-forget).
+    if (numericId !== undefined) recordShare(numericId, canShareNatively ? 'other' : 'copy')
+    // Phones get the native share sheet; elsewhere (or if it fails) copy the link.
+    if (canShareNatively) {
+      try {
+        await navigator.share({ url, title: 'A joke on JokesFor' })
+        return
+      } catch (err) {
+        if ((err as { name?: string } | null)?.name === 'AbortError') return // the reader closed the sheet
+      }
     }
-    if (numericId !== undefined) recordShare(numericId, 'copy')
+    try {
+      await navigator.clipboard.writeText(payload)
+      notify(url ? 'Link copied to clipboard.' : 'Copied to clipboard.', 'success')
+    } catch {
+      notify("Couldn't copy the link.", 'error')
+    }
   }
 
   const isAnti = joke.fmt === 'anti'
@@ -275,7 +291,7 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
           <button
             type="button"
             aria-label="Share joke"
-            onClick={handleShare}
+            onClick={(e) => { void handleShare(e) }}
             style={{
               height: 32,
               width: 32,
