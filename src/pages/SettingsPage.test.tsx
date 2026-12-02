@@ -248,3 +248,19 @@ describe('SettingsPage — visible focus in the modals (A11Y-004)', () => {
     expect(screen.getByLabelText(/current password for account deletion/i).style.outline).not.toBe('none')
   })
 })
+
+describe('SettingsPage — readable descriptions (VIS-009)', () => {
+  it('renders row, toggle and section descriptions at 14px or larger', () => {
+    renderPage()
+    const descriptions = [
+      screen.getByText('Signs you out on this browser.'),
+      screen.getByText('A ZIP of your account, saves, collections, and activity as JSON.'),
+      screen.getByText('Let anyone view your profile and saves.'),
+      screen.getByText('Irreversible actions.'),
+      screen.getByText(/Permanently removes your account/),
+    ]
+    for (const el of descriptions) {
+      expect(parseFloat(el.style.fontSize)).toBeGreaterThanOrEqual(14)
+    }
+  })
+})

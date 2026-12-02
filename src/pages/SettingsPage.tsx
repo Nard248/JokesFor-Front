@@ -226,7 +226,7 @@ export function SettingsPage() {
             >
               <div style={{ flex: 1, minWidth: 200 }}>
                 <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>Sign out</div>
-                <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>Signs you out on this browser.</div>
+                <div style={{ fontSize: 14, color: '#6B7280', marginTop: 2 }}>Signs you out on this browser.</div>
               </div>
               <button
                 type="button"
@@ -250,7 +250,7 @@ export function SettingsPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 180 }}>
                 <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>Subscription</div>
-                <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>
+                <div style={{ fontSize: 14, color: '#6B7280', marginTop: 2 }}>
                   Reading and basic creator tools are free. Manage an existing subscription here.
                 </div>
               </div>
@@ -337,7 +337,7 @@ export function SettingsPage() {
             >
               <div style={{ flex: 1, minWidth: 200 }}>
                 <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>Export my data</div>
-                <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>
+                <div style={{ fontSize: 14, color: '#6B7280', marginTop: 2 }}>
                   A ZIP of your account, saves, collections, and activity as JSON.
                 </div>
               </div>
@@ -376,7 +376,7 @@ export function SettingsPage() {
                 <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14, color: '#A02B16' }}>
                   Delete account
                 </div>
-                <div style={{ fontSize: 12, color: '#A02B16', opacity: 0.85, marginTop: 2 }}>
+                <div style={{ fontSize: 14, color: '#A02B16', marginTop: 2 }}>
                   Permanently removes your account, saves, drafts, and history.
                 </div>
               </div>
@@ -644,7 +644,7 @@ function SettingsSection({
           >
             {title}
           </h3>
-          <p style={{ marginTop: 2, fontSize: 13, color: '#6B7280' }}>{subtitle}</p>
+          <p style={{ marginTop: 2, fontSize: 14, color: '#6B7280' }}>{subtitle}</p>
         </div>
       </div>
       <div>{children}</div>
@@ -684,7 +684,7 @@ function Toggle({ label, description, checked, onChange, disabled = false }: { l
     >
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>{label}</div>
-        <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>{description}</div>
+        <div style={{ fontSize: 14, color: '#6B7280', marginTop: 2 }}>{description}</div>
       </div>
       <button
         type="button"
