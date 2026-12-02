@@ -1,7 +1,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { render, screen, fireEvent } from '@testing-library/react'
+import { MemoryRouter, Routes, Route } from 'react-router'
 import { HelmetProvider } from 'react-helmet-async'
 
 // ── Navigation ───────────────────────────────────────────────────────────────
@@ -9,7 +9,6 @@ const navigateSpy = vi.fn()
 vi.mock('react-router', async (orig) => ({
   ...(await orig<typeof import('react-router')>()),
   useNavigate: () => navigateSpy,
-  useParams: () => ({ slug: 'office-banter-tuesday' }),
 }))
 
 vi.mock('@/components/FlowAppShell', () => ({
@@ -67,8 +66,11 @@ function makePack(overrides: Record<string, unknown> = {}) {
 function renderPage() {
   return render(
     <HelmetProvider>
-      <MemoryRouter>
-        <PackDetailPage />
+      <MemoryRouter initialEntries={['/packs/office-banter-tuesday']}>
+        <Routes>
+          <Route path="/packs/:slug" element={<PackDetailPage />} />
+          <Route path="/jokes/:id" element={<p>Joke detail page</p>} />
+        </Routes>
       </MemoryRouter>
     </HelmetProvider>,
   )
@@ -103,5 +105,48 @@ describe('PackDetailPage hero contrast (A11Y-008)', () => {
     expect(screen.getByText('Standup-ready punchlines.').style.opacity).toBe('')
     expect(screen.getByText(/engineered to win a Tuesday standup/).style.opacity).toBe('')
     expect(screen.getByText(/Featured pack/).style.opacity).toBe('')
+  })
+})
+
+describe('PackDetailPage entries (A11Y-015)', () => {
+  beforeEach(() => {
+    mockUsePack.mockReturnValue({ data: makePack(), isLoading: false, isError: false })
+  })
+
+  it('nests no interactive control inside another', () => {
+    renderPage()
+    expect(screen.getAllByTestId('pack-entry')).toHaveLength(2)
+    expect(document.querySelectorAll('button button, button a, a button, a a')).toHaveLength(0)
+  })
+
+  it('a reaction click inside a card does not open the joke', () => {
+    renderPage()
+    fireEvent.click(screen.getAllByRole('button', { name: 'LOL' })[0])
+    expect(reactSpy).toHaveBeenCalledWith('lol', expect.anything())
+    expect(navigateSpy).not.toHaveBeenCalled()
+    expect(recordProgressSpy).not.toHaveBeenCalled()
+  })
+
+  it('Save and Share inside a card do not open the joke', () => {
+    renderPage()
+    fireEvent.click(screen.getAllByRole('button', { name: /save/i })[0])
+    fireEvent.click(screen.getAllByRole('button', { name: 'Share joke' })[0])
+    expect(navigateSpy).not.toHaveBeenCalled()
+  })
+
+  it('the explicit Open joke link opens the joke and records progress', () => {
+    renderPage()
+    const link = screen.getAllByRole('link', { name: /^Open joke/ })[0]
+    expect(link).toHaveAttribute('href', '/jokes/130?source=pack')
+    fireEvent.click(link)
+    expect(recordProgressSpy).toHaveBeenCalledWith(0)
+    expect(screen.getByText('Joke detail page')).toBeInTheDocument()
+  })
+
+  it('clicking the card body still opens the joke', () => {
+    renderPage()
+    fireEvent.click(screen.getByText('First joke in the pack.'))
+    expect(navigateSpy).toHaveBeenCalledWith('/jokes/130?source=pack')
+    expect(recordProgressSpy).toHaveBeenCalledWith(0)
   })
 })

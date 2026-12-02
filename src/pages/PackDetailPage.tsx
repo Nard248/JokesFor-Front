@@ -245,10 +245,7 @@ export function PackDetailPage() {
                     order={entry.order}
                     joke={entry.joke}
                     isRead={entry.order <= lastReadEntry}
-                    onOpen={() => {
-                      recordProgress.mutate(entry.order)
-                      navigate(`/jokes/${entry.joke.id}?source=pack`)
-                    }}
+                    onOpen={() => recordProgress.mutate(entry.order)}
                   />
                 ))}
             </div>
@@ -300,6 +297,16 @@ function ProgressIndicator({ lastRead, total, completed }: { lastRead: number; t
   )
 }
 
+// Clicks on these (inside a card) are the control's own action, never "open".
+const INTERACTIVE_SELECTOR = 'button, a, input, select, textarea, label, video, audio, [role="button"]'
+
+/**
+ * One numbered pack entry. The card has its own controls (reveal, reactions,
+ * Save, Share), so the entry is NOT a button (nested-interactive): it is a
+ * plain container whose click opens the joke unless the click came from one
+ * of those controls, plus an explicit "Open joke" link for keyboard and
+ * screen-reader users.
+ */
 function PackEntry({
   order,
   joke,
@@ -311,23 +318,26 @@ function PackEntry({
   isRead: boolean
   onOpen: () => void
 }) {
+  const navigate = useNavigate()
   const flow = jokeToFlowData(joke)
   if (!flow) return null // unknown format → skip render, don't garble
 
+  const href = `/jokes/${joke.id}?source=pack`
+  const number = String(order).padStart(2, '0')
+
+  const handleContainerClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.defaultPrevented) return
+    const control = (e.target as Element | null)?.closest?.(INTERACTIVE_SELECTOR)
+    if (control && e.currentTarget.contains(control)) return
+    onOpen()
+    navigate(href)
+  }
+
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      style={{
-        position: 'relative',
-        textAlign: 'left',
-        background: 'transparent',
-        border: 'none',
-        padding: 0,
-        cursor: 'pointer',
-        fontFamily: 'inherit',
-        color: 'inherit',
-      }}
+    <div
+      data-testid="pack-entry"
+      onClick={handleContainerClick}
+      style={{ position: 'relative', cursor: 'pointer' }}
     >
       <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
         <div
@@ -347,13 +357,34 @@ function PackEntry({
             marginTop: 4,
           }}
         >
-          {String(order).padStart(2, '0')}
+          {number}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <FlowJokeCard joke={flow} source="pack" />
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
+            <Link
+              to={href}
+              onClick={onOpen}
+              aria-label={`Open joke ${number}`}
+              // Text-sized link; .tap44 grows the hit area to 44px on touch.
+              className="tap44"
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontWeight: 700,
+                fontSize: 14,
+                color: '#6A1CF6',
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              Open joke <ArrowRight size={14} aria-hidden />
+            </Link>
+          </div>
         </div>
       </div>
-    </button>
+    </div>
   )
 }
 
