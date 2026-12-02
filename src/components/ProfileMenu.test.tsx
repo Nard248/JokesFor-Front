@@ -7,12 +7,14 @@
  *  - Wrapped in MemoryRouter because ProfileMenu uses <Link>.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
-const { authUser, identity } = vi.hoisted(() => ({
+const { authUser, identity, logout, navigate } = vi.hoisted(() => ({
   authUser: { current: {} as Record<string, unknown> },
   identity: { current: undefined as unknown },
+  logout: { mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false },
+  navigate: vi.fn(),
 }))
 
 // ── Mock useAuth + useLogout ──────────────────────────────────────────────────
@@ -22,10 +24,7 @@ vi.mock('@/features/auth', () => ({
     isAuthenticated: true,
     isLoading: false,
   }),
-  useLogout: () => ({
-    mutate: vi.fn(),
-    isPending: false,
-  }),
+  useLogout: () => logout,
 }))
 
 // ── Mock the public identity (GET /users/me/profile/) ─────────────────────────
@@ -38,7 +37,7 @@ vi.mock('react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router')>()
   return {
     ...actual,
-    useNavigate: () => vi.fn(),
+    useNavigate: () => navigate,
   }
 })
 
@@ -56,6 +55,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   authUser.current = { first_name: 'Jane', username: 'janedev', email: 'jane@example.com' }
   identity.current = undefined
+  logout.mutateAsync.mockResolvedValue(undefined)
 })
 
 describe('ProfileMenu', () => {
@@ -96,5 +96,27 @@ describe('ProfileMenu', () => {
     // The signed-in email may appear once as the account line, never as the name or a handle.
     expect(screen.getAllByText('ani@overnight.invalid')).toHaveLength(1)
     expect(screen.queryByText('@ani@overnight.invalid')).toBeNull()
+  })
+
+  it('signs out to "/" even though clearing the session unmounts the menu (UXR-023)', async () => {
+    let finish!: () => void
+    logout.mutateAsync.mockReturnValue(new Promise<void>((resolve) => { finish = resolve }))
+    const onClose = vi.fn()
+    const view = render(<MemoryRouter><ProfileMenu onClose={onClose} /></MemoryRouter>)
+    fireEvent.click(screen.getByRole('menuitem', { name: /sign out/i }))
+    expect(logout.mutateAsync).toHaveBeenCalledTimes(1)
+    expect(navigate).not.toHaveBeenCalled()
+    // The protected page redirects and unmounts the menu before the request settles.
+    view.unmount()
+    await act(async () => { finish() })
+    expect(navigate).toHaveBeenCalledWith('/', { replace: true })
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('still lands on "/" when the logout request fails', async () => {
+    logout.mutateAsync.mockRejectedValue(new Error('network'))
+    renderMenu()
+    await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: /sign out/i })) })
+    expect(navigate).toHaveBeenCalledWith('/', { replace: true })
   })
 })

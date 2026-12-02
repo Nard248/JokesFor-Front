@@ -17,7 +17,7 @@ import { displayNameOf, handleOf } from '@/lib/displayName'
  *  - outside click (mousedown anywhere not inside this panel)
  *  - Escape key
  *  - any link click (because navigation unmounts)
- *  - sign-out completion
+ *  - sign-out completion (then navigates to '/')
  */
 export function ProfileMenu({ onClose }: { onClose: () => void }) {
   const { user } = useAuth()
@@ -54,13 +54,22 @@ export function ProfileMenu({ onClose }: { onClose: () => void }) {
   const handle = handleOf(identity)
   const initial = name ? Array.from(name)[0].toUpperCase() : null
 
-  const handleSignOut = () => {
-    logout.mutate(undefined, {
-      onSettled: () => {
-        onClose()
-        navigate('/', { replace: true })
-      },
-    })
+  // Sign out lands on '/' (UXR-023). Clearing the session re-renders the
+  // protected page into a /login?returnTo=<page> redirect and unmounts this
+  // menu, and React Query drops per-call mutate() callbacks of an unmounted
+  // observer, so the old onSettled navigate never ran. mutateAsync's promise
+  // settles regardless; the router navigate works after unmount. We navigate
+  // after (not before) the session is cleared because '/' redirects a
+  // signed-in visitor to /flow-canvas. useLogout clears the session on error
+  // too, so a failed request still signs out locally.
+  const handleSignOut = async () => {
+    try {
+      await logout.mutateAsync()
+    } catch {
+      /* the session is already cleared by useLogout's onError */
+    }
+    onClose()
+    navigate('/', { replace: true })
   }
 
   return (
