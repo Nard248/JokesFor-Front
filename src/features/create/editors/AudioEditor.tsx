@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Music, RefreshCw, X } from 'lucide-react'
 import { useUploadMedia } from '../mutations'
 import type { EditorProps } from './types'
+import { uploadErrorMessage } from './uploadError'
 
 const MAX_AUDIO = 1
 const ACCEPT = 'audio/mpeg,audio/mp4,audio/aac'
@@ -31,8 +32,10 @@ export function AudioEditor({ draft, dispatch, errors }: EditorProps) {
     try {
       const uploaded = await upload.mutateAsync({ file, kind: 'audio', onProgress: setProgress })
       dispatch({ type: 'setMedia', media: [uploaded] })
-    } catch {
-      setUploadError('Upload failed — check the file (MP3 or M4A, max 10MB) and try again.')
+    } catch (error) {
+      // Show the server's reason ("Clips must be 60 seconds or shorter.") when it
+      // gave one; the generic hint covers network errors and unknown shapes.
+      setUploadError(uploadErrorMessage(error, 'Upload failed — check the file (MP3 or M4A, max 10MB) and try again.'))
     } finally {
       setProgress(null)
       if (fileRef.current) fileRef.current.value = ''
@@ -97,7 +100,7 @@ export function AudioEditor({ draft, dispatch, errors }: EditorProps) {
             onChange={(e) => onPick(e.target.files)}
           />
           <span style={{ fontSize: 11, color: '#8B8A87' }}>MP3 or M4A · max 60s · max 10MB</span>
-          {uploadError && <span style={{ color: '#D33', fontSize: 12 }}>{uploadError}</span>}
+          {uploadError && <span role="alert" style={{ color: '#D33', fontSize: 12 }}>{uploadError}</span>}
           {errors?.media && <span style={{ color: '#D33', fontSize: 12 }}>{errors.media}</span>}
         </div>
       </div>

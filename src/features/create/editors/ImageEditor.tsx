@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { ImagePlus, X, ArrowUp, ArrowDown } from 'lucide-react'
 import { useUploadMedia } from '../mutations'
 import type { EditorProps } from './types'
+import { uploadErrorMessage } from './uploadError'
 
 const MAX_IMAGES = 6
 
@@ -19,8 +20,10 @@ export function ImageEditor({ draft, dispatch, errors }: EditorProps) {
     try {
       const asset = await upload.mutateAsync({ file, kind: 'image', onProgress: setProgress })
       dispatch({ type: 'setMedia', media: [...draft.media, asset] })
-    } catch {
-      setUploadError('Upload failed — check the file (JPEG/PNG/WebP, max 10MB) and try again.')
+    } catch (error) {
+      // Show the server's reason ("Clips must be 60 seconds or shorter.") when it
+      // gave one; the generic hint covers network errors and unknown shapes.
+      setUploadError(uploadErrorMessage(error, 'Upload failed — check the file (JPEG/PNG/WebP, max 10MB) and try again.'))
     } finally {
       setProgress(null)
       if (fileRef.current) fileRef.current.value = ''
@@ -84,7 +87,7 @@ export function ImageEditor({ draft, dispatch, errors }: EditorProps) {
             style={{ display: 'none' }}
             onChange={(e) => onPick(e.target.files)}
           />
-          {uploadError && <span style={{ color: '#D33', fontSize: 12 }}>{uploadError}</span>}
+          {uploadError && <span role="alert" style={{ color: '#D33', fontSize: 12 }}>{uploadError}</span>}
           {errors?.media && <span style={{ color: '#D33', fontSize: 12 }}>{errors.media}</span>}
         </div>
       </div>

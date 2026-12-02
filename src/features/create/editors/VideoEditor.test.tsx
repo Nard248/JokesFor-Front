@@ -88,4 +88,29 @@ describe('VideoEditor', () => {
       expect(screen.getByText(/^add video$/i)).toBeInTheDocument()
     })
   })
+
+  // SWARM-027: the server's reason replaces the generic hint.
+  it('shows the server reason when an upload is rejected', async () => {
+    uploadMediaMock.mockRejectedValueOnce({
+      response: { status: 400, data: { file: ['Clips must be 60 seconds or shorter.'] } },
+    })
+    renderEditor()
+    const file = new File(['x'], 'long.mp4', { type: 'video/mp4' })
+    fireEvent.change(screen.getByTestId('video-file-input'), { target: { files: [file] } })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Clips must be 60 seconds or shorter.')
+  })
+
+  it('falls back to the generic hint when the error body is not a readable reason', async () => {
+    uploadMediaMock.mockRejectedValueOnce({
+      response: { status: 413, data: '<html>Request Entity Too Large</html>' },
+    })
+    renderEditor()
+    const file = new File(['x'], 'big.mp4', { type: 'video/mp4' })
+    fireEvent.change(screen.getByTestId('video-file-input'), { target: { files: [file] } })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Upload failed — check the file (MP4/MOV/WebM or GIF, max 30MB) and try again.',
+    )
+  })
 })

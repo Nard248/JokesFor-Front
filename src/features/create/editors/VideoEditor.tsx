@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Clapperboard, RefreshCw, X } from 'lucide-react'
 import { useUploadMedia } from '../mutations'
 import type { EditorProps } from './types'
+import { uploadErrorMessage } from './uploadError'
 
 const MAX_VIDEO = 1
 // GIF is accepted here (not just under image): a joke's video punchline can
@@ -37,8 +38,10 @@ export function VideoEditor({ draft, dispatch, errors }: EditorProps) {
       // so this is just the semantically-consistent choice for this editor.
       const uploaded = await upload.mutateAsync({ file, kind: 'video', onProgress: setProgress })
       dispatch({ type: 'setMedia', media: [uploaded] })
-    } catch {
-      setUploadError('Upload failed — check the file (MP4/MOV/WebM or GIF, max 30MB) and try again.')
+    } catch (error) {
+      // Show the server's reason ("Clips must be 60 seconds or shorter.") when it
+      // gave one; the generic hint covers network errors and unknown shapes.
+      setUploadError(uploadErrorMessage(error, 'Upload failed — check the file (MP4/MOV/WebM or GIF, max 30MB) and try again.'))
     } finally {
       setProgress(null)
       if (fileRef.current) fileRef.current.value = ''
@@ -114,7 +117,7 @@ export function VideoEditor({ draft, dispatch, errors }: EditorProps) {
           <span style={{ fontSize: 11, color: '#8B8A87' }}>
             MP4/MOV/WebM or GIF · max 60s · max 30MB · up to 1080p
           </span>
-          {uploadError && <span style={{ color: '#D33', fontSize: 12 }}>{uploadError}</span>}
+          {uploadError && <span role="alert" style={{ color: '#D33', fontSize: 12 }}>{uploadError}</span>}
           {errors?.media && <span style={{ color: '#D33', fontSize: 12 }}>{errors.media}</span>}
         </div>
       </div>
