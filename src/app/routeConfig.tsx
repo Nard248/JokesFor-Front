@@ -3,62 +3,36 @@
  * <AppRoutes/> component) so React Fast Refresh can hot-swap components.
  */
 import { Navigate, Outlet } from 'react-router'
+import type { ComponentType } from 'react'
 import type { RouteObject } from 'react-router'
-import { Layout } from '@/components/Layout'
 import { ProtectedRoute } from './providers/ProtectedRoute'
 import { GuestOnlyRoute } from './providers/GuestOnlyRoute'
-import {
-  // Legal pages (CD5)
-  PrivacyPage,
-  TermsPage,
-  CookiePolicyPage,
-  ChildrenPrivacyPage,
-  // Marketing landing (anonymous `/`)
-  LandingPage,
-  // Redesigned (current design system + FlowAppShell)
-  SearchPage,
-  DailyJokePage,
-  LoginPage,
-  RegisterPage,
-  GoogleCallbackPage,
-  LibraryPage,
-  CollectionsPage,
-  CollectionDetailPage,
-  TrendingPage,
-  FavoritesPage,
-  ProfilePage,
-  SettingsPage,
-  BillingPage,
-  NotFoundPage,
-  FlowPage,
-  FlowCanvasPage,
-  ExplorePage,
-  // Public creator profiles
-  CreatorProfilePage,
-  // Content creation (Phase 5)
-  CreatorHubPage,
-  CreatorInsightsPage,
-  CreatorContentPage,
-  CreatorLibraryPage,
-  CreatorCommunitiesPage,
-  CommunitiesPage,
-  FormatPickerPage,
-  EditorPage,
-  SubmissionDetailPage,
-  // Legacy — preserved at /legacy/<path> mirror routes
-  HomePageLegacy,
-  TrendingPageLegacy,
-  FavoritesPageLegacy,
-  DraftsPageLegacy,
-  ProfilePageLegacy,
-  SettingsPageLegacy,
-  SubmitJokePageLegacy,
-  // Iteration 5 — new pages
-  JokeDetailPage,
-  ForgotPasswordPage,
-  PackDetailPage,
-  VerifyEmailPage,
-} from '@/pages'
+// Eager pages (PERF-001): the QR/share entry points and the 404 stay in the
+// main chunk so a first visit renders without a second round-trip. Imported by
+// file path, NOT through the `@/pages` barrel — a static import of the barrel
+// would pull every page back into the main chunk.
+import { LandingPage } from '@/pages/LandingPage'
+import { ExplorePage } from '@/pages/ExplorePage'
+import { JokeDetailPage } from '@/pages/JokeDetailPage'
+import { NotFoundPage } from '@/pages/NotFoundPage'
+
+// Every other page is code-split with react-router's route `lazy`. The router
+// keeps the current page on screen while the chunk loads, and a failed chunk
+// fetch (stale build after a deploy) is handled by RouteErrorBoundary.
+type Wrap = 'protected' | 'guest'
+
+function page<M>(
+  load: () => Promise<M>,
+  pick: (mod: M) => ComponentType,
+  wrap?: Wrap,
+): () => Promise<Pick<RouteObject, 'element' | 'Component'>> {
+  return async () => {
+    const Page = pick(await load())
+    if (wrap === 'protected') return { element: <ProtectedRoute><Page /></ProtectedRoute> }
+    if (wrap === 'guest') return { element: <GuestOnlyRoute><Page /></GuestOnlyRoute> }
+    return { Component: Page }
+  }
+}
 
 export const routes: RouteObject[] = [
   // ─────────────────────────────────────────────────────────────────────
@@ -67,70 +41,70 @@ export const routes: RouteObject[] = [
   // ─────────────────────────────────────────────────────────────────────
 
   // Legal pages (public, no auth required)
-  { path: '/privacy', element: <PrivacyPage /> },
-  { path: '/terms', element: <TermsPage /> },
-  { path: '/cookie-policy', element: <CookiePolicyPage /> },
+  { path: '/privacy', lazy: page(() => import('@/pages/legal/PrivacyPage'), (m) => m.PrivacyPage) },
+  { path: '/terms', lazy: page(() => import('@/pages/legal/TermsPage'), (m) => m.TermsPage) },
+  { path: '/cookie-policy', lazy: page(() => import('@/pages/legal/CookiePolicyPage'), (m) => m.CookiePolicyPage) },
   { path: '/cookies', element: <Navigate to="/cookie-policy" replace /> },
-  { path: '/childrens-privacy', element: <ChildrenPrivacyPage /> },
+  { path: '/childrens-privacy', lazy: page(() => import('@/pages/legal/ChildrenPrivacyPage'), (m) => m.ChildrenPrivacyPage) },
 
   // Public — anonymous marketing landing. Authenticated users hitting `/` are
   // redirected into the app (`/flow-canvas`) from inside LandingPage itself.
   { path: '/', element: <LandingPage /> },
-  { path: '/search', element: <SearchPage /> },
-  { path: '/daily', element: <DailyJokePage /> },
-  { path: '/library', element: <LibraryPage /> },
-  { path: '/trending', element: <TrendingPage /> },
+  { path: '/search', lazy: page(() => import('@/pages/SearchPage'), (m) => m.SearchPage) },
+  { path: '/daily', lazy: page(() => import('@/pages/DailyJokePage'), (m) => m.DailyJokePage) },
+  { path: '/library', lazy: page(() => import('@/pages/LibraryPage'), (m) => m.LibraryPage) },
+  { path: '/trending', lazy: page(() => import('@/pages/TrendingPage'), (m) => m.TrendingPage) },
   // Self-forming communities — public; personal affinity when signed in.
-  { path: '/communities', element: <CommunitiesPage /> },
-  { path: '/communities/:slug', element: <CommunitiesPage /> },
+  { path: '/communities', lazy: page(() => import('@/pages/CommunitiesPage'), (m) => m.CommunitiesPage) },
+  { path: '/communities/:slug', lazy: page(() => import('@/pages/CommunitiesPage'), (m) => m.CommunitiesPage) },
 
   // Authenticated
-  { path: '/favorites', element: <ProtectedRoute><FavoritesPage /></ProtectedRoute> },
-  { path: '/profile', element: <ProtectedRoute><ProfilePage /></ProtectedRoute> },
-  { path: '/settings', element: <ProtectedRoute><SettingsPage /></ProtectedRoute> },
-  { path: '/settings/billing', element: <ProtectedRoute><BillingPage /></ProtectedRoute> },
+  { path: '/favorites', lazy: page(() => import('@/pages/FavoritesPage'), (m) => m.FavoritesPage, 'protected') },
+  { path: '/profile', lazy: page(() => import('@/pages/ProfilePage'), (m) => m.ProfilePage, 'protected') },
+  { path: '/settings', lazy: page(() => import('@/pages/SettingsPage'), (m) => m.SettingsPage, 'protected') },
+  { path: '/settings/billing', lazy: page(() => import('@/pages/BillingPage'), (m) => m.BillingPage, 'protected') },
 
   // Collections — hub + per-collection detail (lists that collection's saves)
-  { path: '/collections', element: <ProtectedRoute><CollectionsPage /></ProtectedRoute> },
-  { path: '/collections/:id', element: <ProtectedRoute><CollectionDetailPage /></ProtectedRoute> },
+  { path: '/collections', lazy: page(() => import('@/pages/CollectionsPage'), (m) => m.CollectionsPage, 'protected') },
+  { path: '/collections/:id', lazy: page(() => import('@/pages/CollectionDetailPage'), (m) => m.CollectionDetailPage, 'protected') },
 
   // Content creation — /create/* (specific paths before :draftId wildcard)
-  { path: '/create', element: <ProtectedRoute><CreatorHubPage /></ProtectedRoute> },
-  { path: '/create/insights', element: <ProtectedRoute><CreatorInsightsPage /></ProtectedRoute> },
-  { path: '/create/content', element: <ProtectedRoute><CreatorContentPage /></ProtectedRoute> },
-  { path: '/create/library', element: <ProtectedRoute><CreatorLibraryPage /></ProtectedRoute> },
-  { path: '/create/communities', element: <ProtectedRoute><CreatorCommunitiesPage /></ProtectedRoute> },
-  { path: '/create/new', element: <ProtectedRoute><FormatPickerPage /></ProtectedRoute> },
-  { path: '/create/new/:formatSlug', element: <ProtectedRoute><EditorPage /></ProtectedRoute> },
-  { path: '/create/:draftId', element: <ProtectedRoute><EditorPage /></ProtectedRoute> },
-  { path: '/create/:draftId/view', element: <ProtectedRoute><SubmissionDetailPage /></ProtectedRoute> },
+  { path: '/create', lazy: page(() => import('@/pages/CreatorHubPage'), (m) => m.CreatorHubPage, 'protected') },
+  { path: '/create/insights', lazy: page(() => import('@/pages/CreatorInsightsPage'), (m) => m.CreatorInsightsPage, 'protected') },
+  { path: '/create/content', lazy: page(() => import('@/pages/CreatorContentPage'), (m) => m.CreatorContentPage, 'protected') },
+  { path: '/create/library', lazy: page(() => import('@/pages/CreatorLibraryPage'), (m) => m.CreatorLibraryPage, 'protected') },
+  { path: '/create/communities', lazy: page(() => import('@/pages/CreatorCommunitiesPage'), (m) => m.CreatorCommunitiesPage, 'protected') },
+  { path: '/create/new', lazy: page(() => import('@/pages/FormatPickerPage'), (m) => m.FormatPickerPage, 'protected') },
+  { path: '/create/new/:formatSlug', lazy: page(() => import('@/pages/EditorPage'), (m) => m.EditorPage, 'protected') },
+  { path: '/create/:draftId', lazy: page(() => import('@/pages/EditorPage'), (m) => m.EditorPage, 'protected') },
+  { path: '/create/:draftId/view', lazy: page(() => import('@/pages/SubmissionDetailPage'), (m) => m.SubmissionDetailPage, 'protected') },
 
   // Legacy submit/drafts redirects → new create routes
   { path: '/submit', element: <Navigate to="/create/new" replace /> },
   { path: '/drafts', element: <Navigate to="/create" replace /> },
 
   // Redesigned flow
-  { path: '/flow', element: <ProtectedRoute><FlowPage /></ProtectedRoute> },
-  { path: '/flow-canvas', element: <ProtectedRoute><FlowCanvasPage /></ProtectedRoute> },
+  { path: '/flow', lazy: page(() => import('@/pages/FlowPage'), (m) => m.FlowPage, 'protected') },
+  { path: '/flow-canvas', lazy: page(() => import('@/pages/FlowCanvasPage'), (m) => m.FlowCanvasPage, 'protected') },
   { path: '/explore', element: <ExplorePage /> },
 
   // Auth
-  { path: '/login', element: <GuestOnlyRoute><LoginPage /></GuestOnlyRoute> },
-  { path: '/register', element: <GuestOnlyRoute><RegisterPage /></GuestOnlyRoute> },
-  { path: '/verify-email', element: <GuestOnlyRoute><VerifyEmailPage /></GuestOnlyRoute> },
-  { path: '/auth/google/callback', element: <GoogleCallbackPage /> },
+  { path: '/login', lazy: page(() => import('@/pages/LoginPage'), (m) => m.LoginPage, 'guest') },
+  { path: '/register', lazy: page(() => import('@/pages/RegisterPage'), (m) => m.RegisterPage, 'guest') },
+  { path: '/verify-email', lazy: page(() => import('@/pages/VerifyEmailPage'), (m) => m.VerifyEmailPage, 'guest') },
+  { path: '/auth/google/callback', lazy: page(() => import('@/pages/GoogleCallbackPage'), (m) => m.GoogleCallbackPage) },
   // Forgot/reset password — single component, branches on URL.
-  { path: '/forgot-password', element: <ForgotPasswordPage /> },
-  { path: '/reset-password', element: <ForgotPasswordPage /> },
+  { path: '/forgot-password', lazy: page(() => import('@/pages/ForgotPasswordPage'), (m) => m.ForgotPasswordPage) },
+  { path: '/reset-password', lazy: page(() => import('@/pages/ForgotPasswordPage'), (m) => m.ForgotPasswordPage) },
 
   // Public creator profiles (no auth required)
-  { path: '/creators/:creatorId', element: <CreatorProfilePage /> },
+  { path: '/creators/:creatorId', lazy: page(() => import('@/pages/CreatorProfilePage'), (m) => m.CreatorProfilePage) },
 
   // Joke detail (logs JokeView server-side via ?source=)
   { path: '/jokes/:id', element: <JokeDetailPage /> },
 
   // Joke pack detail (editorial bundle)
-  { path: '/packs/:slug', element: <PackDetailPage /> },
+  { path: '/packs/:slug', lazy: page(() => import('@/pages/PackDetailPage'), (m) => m.PackDetailPage) },
 
   // Backward compat aliases
   { path: '/onboarding', element: <Navigate to="/flow" replace /> },
@@ -143,18 +117,22 @@ export const routes: RouteObject[] = [
   // ─────────────────────────────────────────────────────────────────────
   {
     path: '/legacy',
-    element: <Layout><Outlet /></Layout>,
+    // The legacy chrome is only needed by these reference routes — load it lazily too.
+    lazy: async () => {
+      const { Layout } = await import('@/components/Layout')
+      return { element: <Layout><Outlet /></Layout> }
+    },
     children: [
-      { index: true, element: <HomePageLegacy /> },
-      { path: 'trending', element: <TrendingPageLegacy /> },
-      { path: 'favorites', element: <ProtectedRoute><FavoritesPageLegacy /></ProtectedRoute> },
-      { path: 'drafts', element: <ProtectedRoute><DraftsPageLegacy /></ProtectedRoute> },
-      { path: 'profile', element: <ProtectedRoute><ProfilePageLegacy /></ProtectedRoute> },
-      { path: 'settings', element: <ProtectedRoute><SettingsPageLegacy /></ProtectedRoute> },
+      { index: true, lazy: page(() => import('@/pages/HomePageLegacy'), (m) => m.HomePageLegacy) },
+      { path: 'trending', lazy: page(() => import('@/pages/TrendingPageLegacy'), (m) => m.TrendingPageLegacy) },
+      { path: 'favorites', lazy: page(() => import('@/pages/FavoritesPageLegacy'), (m) => m.FavoritesPageLegacy, 'protected') },
+      { path: 'drafts', lazy: page(() => import('@/pages/DraftsPageLegacy'), (m) => m.DraftsPageLegacy, 'protected') },
+      { path: 'profile', lazy: page(() => import('@/pages/ProfilePageLegacy'), (m) => m.ProfilePageLegacy, 'protected') },
+      { path: 'settings', lazy: page(() => import('@/pages/SettingsPageLegacy'), (m) => m.SettingsPageLegacy, 'protected') },
     ],
   },
   // /legacy/submit — Submit had no Layout wrapper in legacy; keep that.
-  { path: '/legacy/submit', element: <ProtectedRoute><SubmitJokePageLegacy /></ProtectedRoute> },
+  { path: '/legacy/submit', lazy: page(() => import('@/pages/SubmitJokePageLegacy'), (m) => m.SubmitJokePageLegacy, 'protected') },
 
   // Catch-all
   { path: '*', element: <NotFoundPage /> },
