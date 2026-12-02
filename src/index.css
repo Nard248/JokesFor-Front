@@ -410,6 +410,16 @@ img, svg, video {
     outline: 3px solid var(--ring);
     outline-offset: 2px;
   }
+
+  /* iOS Safari zooms the page when a focused field's text is under 16px
+     (MOB-004). Phones only; desktop keeps the denser 14–15px fields. */
+  @media (max-width: 639.98px) {
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
 }
 
 /* Space reserved for the fixed cookie-consent banner while it is on screen.

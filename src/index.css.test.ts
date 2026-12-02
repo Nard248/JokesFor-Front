@@ -9,6 +9,24 @@ import { readFileSync } from 'node:fs'
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url))
 const css = read('./index.css').toString('utf8')
 
+/** Bodies of every `@media (<query>) { … }` block whose query matches. */
+function mediaBlocks(source: string, query: RegExp): string[] {
+  const blocks: string[] = []
+  const re = /@media\s*\(([^)]*)\)\s*\{/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(source))) {
+    if (!query.test(m[1])) continue
+    let depth = 1
+    let i = re.lastIndex
+    for (; i < source.length && depth > 0; i++) {
+      if (source[i] === '{') depth++
+      else if (source[i] === '}') depth--
+    }
+    blocks.push(source.slice(re.lastIndex, i - 1))
+  }
+  return blocks
+}
+
 describe('index.css global contract', () => {
   it('A11Y-003: no 50%-alpha outline colour on every element', () => {
     expect(css).not.toMatch(/outline-ring\/50/)
@@ -21,5 +39,12 @@ describe('index.css global contract', () => {
     expect(rule![2]).toMatch(/outline-offset:\s*2px/)
     // --ring stays the brand purple, so the indicator is >= 3:1 on Flow surfaces.
     expect(css).toMatch(/--ring:\s*#6A1CF6/)
+  })
+
+  it('MOB-004: phone fields are 16px inside a max-width 639px media query', () => {
+    const phone = mediaBlocks(css, /max-width:\s*639(\.98)?px/).join('\n')
+    expect(phone).toMatch(
+      /input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\),\s*select,\s*textarea\s*\{\s*font-size:\s*16px !important;/,
+    )
   })
 })
