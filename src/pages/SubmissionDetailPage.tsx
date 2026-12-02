@@ -6,7 +6,7 @@ import { JokeRenderer } from '@/components/JokeRenderer'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { AppealButton } from '@/components/AppealButton'
-import { useDraft, PublishedStats, toJokePayload, displayStatus } from '@/features/create'
+import { useDraft, useAgeRatings, PublishedStats, toJokePayload, displayStatus } from '@/features/create'
 import type { SubmissionDisplayStatus } from '@/features/create'
 import { REPORT_REASONS } from '@/lib/api'
 
@@ -45,8 +45,12 @@ export function SubmissionDetailPage() {
 
   const id = Number(draftId)
   const { data: draft, isLoading, isError } = useDraft(id)
+  const { data: ageRatings } = useAgeRatings()
   // Read once per visit: whether the appeal window is still open.
   const [openedAt] = useState(() => Date.now())
+  const ageRatingLabel = draft?.ageRating
+    ? ageRatings?.find((r) => r.slug === draft.ageRating)?.name ?? draft.ageRating
+    : null
 
   // Spec §12.1: drafts are edited, not viewed — redirect to the editor.
   // Rejected drafts remain viewable (Edit-and-resubmit CTA); pending/published
@@ -79,6 +83,20 @@ export function SubmissionDetailPage() {
             <ArrowLeft size={16} />
             Back to your jokes
           </Link>
+
+          <h1
+            style={{
+              margin: '0 0 20px',
+              fontFamily: 'var(--font-display)',
+              fontWeight: 800,
+              fontSize: 'clamp(1.75rem, 4vw, 2.25rem)',
+              lineHeight: 1.1,
+              letterSpacing: '-0.02em',
+              color: 'var(--color-flow-ink)',
+            }}
+          >
+            Your submission
+          </h1>
 
           {/* Loading state */}
           {isLoading && (
@@ -166,7 +184,7 @@ export function SubmissionDetailPage() {
                     color: '#6A1CF6',
                   }}
                 >
-                  Your submission
+                  Preview
                 </p>
                 <JokeRenderer
                   payload={toJokePayload(draft)}
@@ -217,7 +235,7 @@ export function SubmissionDetailPage() {
                         color: '#52525B',
                       }}
                     >
-                      {draft.ageRating}
+                      {ageRatingLabel}
                     </span>
                   )}
                 </div>
@@ -225,10 +243,10 @@ export function SubmissionDetailPage() {
 
               {/* Status-specific sections */}
 
-              {/* Pending: reviewer copy */}
+              {/* Pending: reviewer copy (the "since" date is in the banner above) */}
               {draft.status === 'pending' && (
                 <p style={{ fontSize: 14, color: '#92400E' }}>
-                  With our reviewers since {formatDate(draft.lastEditedAt)}. We'll notify you once it's reviewed.
+                  We'll notify you once it's reviewed.
                 </p>
               )}
 
