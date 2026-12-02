@@ -10,10 +10,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
+const { authUser, identity } = vi.hoisted(() => ({
+  authUser: { current: {} as Record<string, unknown> },
+  identity: { current: undefined as unknown },
+}))
+
 // ── Mock useAuth + useLogout ──────────────────────────────────────────────────
 vi.mock('@/features/auth', () => ({
   useAuth: () => ({
-    user: { first_name: 'Jane', username: 'janedev', email: 'jane@example.com' },
+    user: authUser.current,
     isAuthenticated: true,
     isLoading: false,
   }),
@@ -21,6 +26,11 @@ vi.mock('@/features/auth', () => ({
     mutate: vi.fn(),
     isPending: false,
   }),
+}))
+
+// ── Mock the public identity (GET /users/me/profile/) ─────────────────────────
+vi.mock('@/features/profile', () => ({
+  usePublicIdentity: () => ({ data: identity.current }),
 }))
 
 // ── Mock useNavigate ──────────────────────────────────────────────────────────
@@ -44,6 +54,8 @@ function renderMenu() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  authUser.current = { first_name: 'Jane', username: 'janedev', email: 'jane@example.com' }
+  identity.current = undefined
 })
 
 describe('ProfileMenu', () => {
@@ -65,5 +77,24 @@ describe('ProfileMenu', () => {
     renderMenu()
     // The sign-out button contains an SVG + text node; query by text content
     expect(screen.getByText(/sign out/i)).toBeInTheDocument()
+  })
+
+  it('shows the display name and @handle, not the email-shaped username (VIS-001)', () => {
+    authUser.current = { first_name: '', username: 'ani@overnight.invalid', email: 'ani@overnight.invalid' }
+    identity.current = { display_name: 'Ani', handle: 'ani_k', name: 'Ani', username: '@ani_k' }
+    renderMenu()
+    expect(screen.getByText('Ani')).toBeInTheDocument()
+    expect(screen.getByText('@ani_k')).toBeInTheDocument()
+    expect(screen.queryByText(/@ani@overnight/)).toBeNull()
+  })
+
+  it('never uses the email as the name when no display name is set', () => {
+    authUser.current = { first_name: '', username: 'ani@overnight.invalid', email: 'ani@overnight.invalid' }
+    identity.current = { display_name: '', handle: null, name: 'user_7', username: '@user7' }
+    renderMenu()
+    expect(screen.getByText('Your account')).toBeInTheDocument()
+    // The signed-in email may appear once as the account line, never as the name or a handle.
+    expect(screen.getAllByText('ani@overnight.invalid')).toHaveLength(1)
+    expect(screen.queryByText('@ani@overnight.invalid')).toBeNull()
   })
 })

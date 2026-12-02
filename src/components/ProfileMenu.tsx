@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { User as UserIcon, Settings, Bookmark, LogOut, ChevronRight, PenLine } from 'lucide-react'
 import { useAuth, useLogout } from '@/features/auth'
+import { usePublicIdentity } from '@/features/profile'
+import { displayNameOf, handleOf } from '@/lib/displayName'
 
 /**
  * ProfileMenu — dropdown shown when the user clicks their avatar in
@@ -43,10 +45,14 @@ export function ProfileMenu({ onClose }: { onClose: () => void }) {
     }
   }, [onClose])
 
-  const displayName = user?.first_name || user?.username || 'You'
+  // Display name → first name → "Your account"; never the username, which
+  // registration sets to the email address (VIS-001 / COPY-002).
+  const { data: identity } = usePublicIdentity()
+  const name = displayNameOf(user, identity, '')
+  const displayName = name || 'Your account'
   const email = user?.email ?? ''
-  const handle = user?.username ? `@${user.username}` : ''
-  const initial = displayName[0]?.toUpperCase() ?? 'U'
+  const handle = handleOf(identity)
+  const initial = name ? Array.from(name)[0].toUpperCase() : null
 
   const handleSignOut = () => {
     logout.mutate(undefined, {
@@ -94,7 +100,7 @@ export function ProfileMenu({ onClose }: { onClose: () => void }) {
             flexShrink: 0,
           }}
         >
-          {initial}
+          {initial ?? <UserIcon size={20} aria-hidden />}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div
@@ -107,6 +113,7 @@ export function ProfileMenu({ onClose }: { onClose: () => void }) {
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
             }}
+            title={displayName}
           >
             {displayName}
           </div>

@@ -14,6 +14,8 @@ import { useJokeSearch } from '@/features/jokes'
 import { useSaveJoke } from '@/features/saved-jokes'
 import { useDailyJokeHistory } from '@/features/daily-joke'
 import { useTopJokesters } from '@/features/trending'
+import { usePublicIdentity } from '@/features/profile'
+import { displayNameOf } from '@/lib/displayName'
 import { recordShare, useDwell } from '@/features/telemetry'
 import { trackReveal } from '@/lib/telemetry'
 import { timeUntilDailyReset, dailyResetLocalLabel } from '@/lib/dailyReset'
@@ -67,7 +69,10 @@ export function FlowCanvasPage() {
   const topVibe = tasteProfile?.top_vibe?.slug
   const { data: forYouJokes } = useJokeSearch(topVibe ? { vibe: topVibe, page_size: 3 } : { page_size: 3, ordering: '-created_at' })
 
-  const firstName = user?.first_name || user?.username || 'friend'
+  // Chosen display name → first name → no name. Never the username/email:
+  // registration stores the email as the username (VIS-001).
+  const { data: identity } = usePublicIdentity()
+  const greetingName = displayNameOf(user, identity, '')
 
   // Read-time on the daily-joke hero (source 'daily'). No-op until id resolves.
   const heroDwellRef = useDwell<HTMLElement>(today?.joke?.id, 'daily')
@@ -78,7 +83,7 @@ export function FlowCanvasPage() {
         <div style={{ padding: '40px 0' }}>
           {/* ── Hero strip ─────────────────────────────────────── */}
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
-            <div>
+            <div style={{ minWidth: 0, maxWidth: '100%' }}>
               <span className="eyebrow-mono">
                 {formatDateline()} · {today?.issue_label ?? 'Vol. I'}
               </span>
@@ -91,9 +96,12 @@ export function FlowCanvasPage() {
                   letterSpacing: '-0.02em',
                   lineHeight: 1.05,
                   color: '#1A1A1A',
+                  overflowWrap: 'anywhere',
                 }}
               >
-                Good {greetingTime()}, <em className="wink">{firstName}.</em>
+                {greetingName
+                  ? <>Good {greetingTime()}, <em className="wink">{greetingName}.</em></>
+                  : <>Good <em className="wink">{greetingTime()}.</em></>}
               </h2>
               <p style={{ marginTop: 6, fontSize: 18, color: '#52525B' }}>
                 Your daily joke, plus more to explore whenever you like.
