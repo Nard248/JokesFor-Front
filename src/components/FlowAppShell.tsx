@@ -28,7 +28,7 @@ import { NotificationsPanel } from './NotificationsPanel'
  *     cluster. <main> gets bottom padding so content clears the bar.
  *
  * The shell's <main> is the app's fluid content container: centered, capped at
- * CONTENT_MAX_WIDTH, with a small responsive gutter. Global horizontal-scroll
+ * CONTENT_MAX_WIDTH, with a 16–24 px responsive gutter. Global horizontal-scroll
  * protection lives in index.css (`html { overflow-x: hidden }`).
  *
  * Falls back gracefully for anonymous users: default avatar, no streak shown.
@@ -140,6 +140,8 @@ const MOBILE_TAB_PARENT: Partial<Record<ActiveKey, TabKey>> = { trending: 'explo
 
 /** Desktop cap for the fluid content container. */
 const CONTENT_MAX_WIDTH = 1200
+/** Horizontal gutter of <main>: never under 16 px (phone header padding). */
+const MAIN_GUTTER = 'clamp(16px, 2vw, 24px)'
 /** Height reserved under mobile content so nothing hides behind the tab bar. */
 const MOBILE_BOTTOM_CLEARANCE = 'calc(64px + env(safe-area-inset-bottom))'
 
@@ -501,10 +503,11 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
           marginLeft: 'auto',
           marginRight: 'auto',
           boxSizing: 'border-box',
-          // Small responsive gutter (≈0 on phones — pages still supply their own
-          // horizontal padding until the Phase-2 sweep consolidates it here).
-          paddingLeft: 'clamp(0px, 2vw, 24px)',
-          paddingRight: 'clamp(0px, 2vw, 24px)',
+          // Responsive gutter: 16 px on phones (in line with the 16 px header
+          // padding; the old 0 px floor left content 7–8 px from the edge),
+          // growing to 24 px on wide screens.
+          paddingLeft: MAIN_GUTTER,
+          paddingRight: MAIN_GUTTER,
           // Clear the fixed mobile tab bar.
           paddingBottom: isMobile ? MOBILE_BOTTOM_CLEARANCE : undefined,
         }}

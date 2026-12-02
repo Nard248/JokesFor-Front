@@ -572,3 +572,13 @@ describe('FlowAppShell — avatar initial', () => {
     expect(mockIdentityGet).not.toHaveBeenCalled()
   })
 })
+
+describe('FlowAppShell — content gutter', () => {
+  it('gives <main> a gutter of at least 16 px on phones (was clamp(0px, 2vw, 24px) → 7–8 px at 390)', () => {
+    setMobile()
+    renderShell(true)
+    const main = screen.getByRole('main')
+    expect(main.style.paddingLeft).toBe('clamp(16px, 2vw, 24px)')
+    expect(main.style.paddingRight).toBe('clamp(16px, 2vw, 24px)')
+  })
+})
