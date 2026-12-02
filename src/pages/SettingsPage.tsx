@@ -266,12 +266,9 @@ export function SettingsPage() {
 
           {/* Notifications */}
           <SettingsSection icon={<Bell size={18} />} title="Notifications" subtitle="What and when we ping you.">
-            <Toggle
-              label="Daily joke"
-              description="One push per day at your chosen ritual time."
-              checked={prefs?.notifications?.dailyJoke ?? true}
-              onChange={(v) => updateNotifications('dailyJoke', v)}
-            />
+            {/* No "Daily joke" push toggle: the web app sends no push
+                notifications, so the row promised something that never
+                arrives (UXR-015, COPY-008). Add it back with real delivery. */}
             <Toggle
               label="Trending alerts"
               description="When something blows up in the community."

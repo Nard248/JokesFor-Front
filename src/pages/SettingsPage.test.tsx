@@ -264,3 +264,12 @@ describe('SettingsPage — readable descriptions (VIS-009)', () => {
     }
   })
 })
+
+describe('SettingsPage — no push promises (UXR-015, COPY-008)', () => {
+  it('does not promise a daily push notification', () => {
+    renderPage()
+    expect(screen.queryByText(/push/i)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Daily joke' })).toBeNull()
+    expect(screen.queryByText(/ritual time/i)).toBeNull()
+  })
+})
