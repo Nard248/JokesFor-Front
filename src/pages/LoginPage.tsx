@@ -24,6 +24,14 @@ interface ApiError {
   detail?: string
 }
 
+/**
+ * dj-rest-auth answers both a wrong password and an unverified account with
+ * this one generic string (on purpose: no account-existence oracle). Show it
+ * in plain language with the recovery action instead of verbatim.
+ */
+const BAD_CREDENTIALS = /unable to log in with provided credentials/i
+const BAD_CREDENTIALS_ERROR = 'bad-credentials'
+
 interface FieldErrors {
   email?: string
   password?: string
@@ -88,11 +96,19 @@ export function LoginPage() {
         onError: (err) => {
           const axiosError = err as AxiosError<ApiError>
           const data = axiosError.response?.data
-          if (data?.non_field_errors) setError(data.non_field_errors[0])
-          else if (data?.email || data?.password)
+          if (data?.non_field_errors) {
+            const message = data.non_field_errors[0]
+            if (BAD_CREDENTIALS.test(message)) {
+              setError(BAD_CREDENTIALS_ERROR)
+              passwordRef.current?.focus()
+            } else {
+              setError(message)
+            }
+          } else if (data?.email || data?.password)
             showFieldErrors({ email: data.email?.[0], password: data.password?.[0] })
           else if (data?.detail) setError(data.detail)
-          else setError('Unable to login. Please check your credentials.')
+          else if (!axiosError.response) setError("We couldn't reach JokesFor. Check your connection and try again.")
+          else setError('Something went wrong while signing in. Try again in a moment.')
         },
       },
     )
@@ -155,7 +171,17 @@ export function LoginPage() {
               fontSize: 14,
             }}
           >
-            {error}
+            {error === BAD_CREDENTIALS_ERROR ? (
+              <>
+                That email and password don't match. Try again or{' '}
+                <Link to="/forgot-password" style={{ color: '#A02B16', fontWeight: 700, textDecoration: 'underline' }}>
+                  reset your password
+                </Link>
+                .
+              </>
+            ) : (
+              error
+            )}
           </div>
         )}
 

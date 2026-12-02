@@ -99,3 +99,45 @@ describe('LoginPage — labelled fields and field errors (A11Y-005)', () => {
     expect(screen.queryByText(/^Password:/)).toBeNull()
   })
 })
+
+describe('LoginPage — plain-language sign-in errors (COPY-005)', () => {
+  beforeEach(() => {
+    mutate.mockReset()
+  })
+
+  function submit(emailValue = 'sam@showcase.invalid', passwordValue = 'wrong-password') {
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: emailValue } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: passwordValue } })
+    fireEvent.click(screen.getByRole('button', { name: /^sign in/i }))
+  }
+
+  it('maps the dj-rest-auth credentials error to plain copy with a reset link', () => {
+    failLoginWith({ non_field_errors: ['Unable to log in with provided credentials.'] })
+    renderPage()
+    submit()
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).toBe(
+      "That email and password don't match. Try again or reset your password.",
+    )
+    expect(alert.textContent).not.toMatch(/Unable to log in/)
+    const reset = screen.getByRole('link', { name: 'reset your password' })
+    expect(reset.getAttribute('href')).toBe('/forgot-password')
+    expect(document.activeElement).toBe(screen.getByLabelText('Password'))
+  })
+
+  it('passes other non-field messages through unchanged', () => {
+    failLoginWith({ non_field_errors: ['Request was throttled.'] })
+    renderPage()
+    submit()
+    expect(screen.getByRole('alert').textContent).toBe('Request was throttled.')
+  })
+
+  it('tells the user to check the connection when there is no response', () => {
+    mutate.mockImplementation((_vars: unknown, opts: { onError: (err: unknown) => void }) =>
+      opts.onError({ message: 'Network Error' }),
+    )
+    renderPage()
+    submit()
+    expect(screen.getByRole('alert').textContent).toMatch(/couldn't reach JokesFor/)
+  })
+})
