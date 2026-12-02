@@ -622,9 +622,12 @@ export function RegisterPage() {
           </div>
         )}
 
-        <p style={{ fontSize: 12, color: '#6B7280', marginTop: 18, textAlign: 'center', maxWidth: 480 }}>
-          By signing up you agree to our <Link to="/terms" style={{ color: '#6A1CF6' }}>Terms</Link> and{' '}
-          <Link to="/privacy" style={{ color: '#6A1CF6' }}>Privacy</Link>. We never sell your data.
+        {/* A11Y-011 / VIS-009: 14px, secondary text colour, and underlined
+            links so they are not told apart by colour alone. */}
+        <p style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--color-text-secondary)', marginTop: 18, textAlign: 'center', maxWidth: 480 }}>
+          By signing up you agree to our{' '}
+          <Link to="/terms" style={{ color: '#6A1CF6', textDecoration: 'underline', textUnderlineOffset: 2 }}>Terms</Link> and{' '}
+          <Link to="/privacy" style={{ color: '#6A1CF6', textDecoration: 'underline', textUnderlineOffset: 2 }}>Privacy</Link>. We never sell your data.
         </p>
         <p style={{ textAlign: 'center', fontSize: 14, color: '#52525B', marginTop: 14 }}>
           Already in?{' '}
@@ -739,7 +742,6 @@ function RegisterRightPane() {
                   fontSize: 10,
                   letterSpacing: '0.22em',
                   textTransform: 'uppercase',
-                  opacity: 0.7,
                 }}
               >
                 {s.eyebrow}

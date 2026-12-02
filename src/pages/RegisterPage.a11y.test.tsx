@@ -293,3 +293,14 @@ test('no step promises a push, a notification or a delivery time', async () => {
   expect(container.textContent).not.toMatch(/personali[sz]e the daily joke/i)
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
 })
+
+// A11Y-011 / VIS-009: the consent line is >= 14px and its links are
+// underlined (not distinguished by colour alone).
+test('the consent line is 14px with underlined Terms and Privacy links', () => {
+  setup()
+  const terms = screen.getByRole('link', { name: 'Terms' })
+  const privacy = screen.getByRole('link', { name: 'Privacy' })
+  expect(terms.style.textDecoration).toBe('underline')
+  expect(privacy.style.textDecoration).toBe('underline')
+  expect((terms.parentElement as HTMLElement).style.fontSize).toBe('14px')
+})
