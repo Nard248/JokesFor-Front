@@ -871,7 +871,8 @@ function PasswordStrength({ value }: { value: string }) {
           <div key={i} style={{ flex: 1, height: 4, borderRadius: 2, background: c }} />
         ))}
       </div>
-      <p style={{ fontSize: 12, color: '#6B7280', marginTop: 6 }}>{strengthLabel(score)}</p>
+      {/* COPY-005: no verdict ("Weak.") until there is a password to judge. */}
+      {value && <p style={{ fontSize: 12, color: '#6B7280', marginTop: 6 }}>{strengthLabel(score)}</p>}
     </>
   )
 }

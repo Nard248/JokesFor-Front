@@ -208,3 +208,13 @@ test('the show-password toggle is 44x44 and toggles the field type', async () =>
   expect(screen.getByRole('button', { name: 'Hide password' })).toBeInTheDocument()
 })
 
+// COPY-005: no "Weak." verdict on an empty password.
+test('the strength label is hidden while the password is empty', async () => {
+  const user = userEvent.setup()
+  setup()
+  expect(screen.queryByText('Weak.')).not.toBeInTheDocument()
+  await user.type(screen.getByLabelText('Password'), 'abc')
+  expect(screen.getByText('Weak.')).toBeInTheDocument()
+  await user.clear(screen.getByLabelText('Password'))
+  expect(screen.queryByText('Weak.')).not.toBeInTheDocument()
+})
