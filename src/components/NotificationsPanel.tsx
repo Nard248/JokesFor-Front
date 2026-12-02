@@ -111,7 +111,14 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose()
+      const target = e.target as Element | null
+      if (!ref.current || ref.current.contains(target)) return
+      // The Appeal dialog is portalled to <body>, i.e. outside `ref`: a tap in
+      // it (or on its scrim) must not close the panel — that unmounted the
+      // AppealButton and its Modal, so no appeal could ever be sent (UXC-003).
+      if (target?.closest?.('[role="dialog"]')) return
+      if (document.querySelector('[aria-modal="true"]')) return
+      onClose()
     }
     function handleKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose()

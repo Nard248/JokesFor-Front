@@ -218,3 +218,63 @@ describe('NotificationsPanel', () => {
     expect(ctas.some((cta) => cta.getAttribute('data-submission-id') === '501')).toBe(true)
   })
 })
+
+// Separate suite with the real timers flushed: the panel attaches its
+// outside-click / Escape listeners on the next tick (so the opening click on
+// the bell does not immediately close it).
+describe('NotificationsPanel — dismissal', () => {
+  async function renderWithListeners(onClose: () => void) {
+    const utils = render(
+      <MemoryRouter>
+        <NotificationsPanel onClose={onClose} />
+      </MemoryRouter>,
+    )
+    await new Promise((r) => setTimeout(r, 0))
+    return utils
+  }
+
+  it('a mousedown outside the panel closes it', async () => {
+    const onClose = vi.fn()
+    await renderWithListeners(onClose)
+    fireEvent.mouseDown(document.body)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  // UXC-003 (P0): the Appeal Modal is portalled to <body>, outside the panel.
+  // Tapping its reason textarea used to close the panel — unmounting the
+  // modal — so no appeal could be sent from the bell.
+  it('a mousedown inside a portalled role=dialog does not close the panel', async () => {
+    const onClose = vi.fn()
+    await renderWithListeners(onClose)
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.setAttribute('aria-modal', 'true')
+    const textarea = document.createElement('textarea')
+    dialog.appendChild(textarea)
+    document.body.appendChild(dialog)
+    try {
+      fireEvent.mouseDown(textarea)
+      expect(onClose).not.toHaveBeenCalled()
+    } finally {
+      dialog.remove()
+    }
+  })
+
+  it('a mousedown on a modal scrim (while a modal is open) does not close the panel', async () => {
+    const onClose = vi.fn()
+    await renderWithListeners(onClose)
+    const scrim = document.createElement('div')
+    scrim.setAttribute('role', 'presentation')
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.setAttribute('aria-modal', 'true')
+    scrim.appendChild(dialog)
+    document.body.appendChild(scrim)
+    try {
+      fireEvent.mouseDown(scrim)
+      expect(onClose).not.toHaveBeenCalled()
+    } finally {
+      scrim.remove()
+    }
+  })
+})
