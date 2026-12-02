@@ -96,6 +96,16 @@ function submitErrorMessage(err: unknown): string {
   return "Couldn't submit your joke. Please try again."
 }
 
+// ── Draft label (names the draft in the delete confirmation, UXC-012) ─────────
+
+function draftLabelFor(draft: EditorDraft, formatName: string): string {
+  const excerpt = [draft.text, draft.setup, ...(draft.lines ?? []), draft.punchline]
+    .map((part) => (part ?? '').replace(/\s+/g, ' ').trim())
+    .find(Boolean)
+  if (!excerpt) return `Untitled ${formatName.toLowerCase()}`
+  return excerpt.length > 60 ? `${excerpt.slice(0, 60).trimEnd()}…` : excerpt
+}
+
 // ── EditorInner ───────────────────────────────────────────────────────────────
 // All hooks are called unconditionally here.
 
@@ -220,7 +230,14 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
     if (liveId == null) return
     track('draft_deleted', { draftId: liveId, format: draft.format })
     deleteDraft.mutate(liveId, {
-      onSuccess: () => navigate('/create'),
+      onSuccess: () => {
+        leavingRef.current = true
+        toast({ message: 'Draft deleted', variant: 'success' })
+        navigate('/create')
+      },
+      onError: () => {
+        toast({ message: "Couldn't delete the draft. Please try again.", variant: 'error' })
+      },
     })
     setShowDelete(false)
   }
@@ -395,6 +412,7 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
             open={showDelete}
             onClose={() => setShowDelete(false)}
             onConfirm={handleDelete}
+            draftLabel={draftLabelFor(draft, rule?.name ?? draft.format)}
           />
           <SubmitConfirmModal
             open={showSubmit}

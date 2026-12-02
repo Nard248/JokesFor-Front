@@ -425,3 +425,44 @@ describe('EditorPage — validation timing (UXC-008)', () => {
     })
   })
 })
+
+describe('EditorPage — delete names the draft and confirms it (UXC-012)', () => {
+  function seedDraft(text: string) {
+    const d = emptyEditorDraft('oneliner' as FormatSlug)
+    d.text = text
+    mockAutosaveReturn = {
+      draft: d,
+      dispatch: vi.fn(),
+      saveState: 'saved',
+      lastSavedAt: Date.now(),
+      hasPendingChanges: false,
+      draftId: 77,
+      retry: vi.fn(),
+      flush: vi.fn().mockResolvedValue(true),
+    }
+  }
+
+  it('names the draft by its text and toasts "Draft deleted" after deleting', async () => {
+    seedDraft('Why do bees hum? Because they forgot the words.')
+    const del = vi.spyOn(contentAdapter, 'deleteDraft').mockResolvedValue(undefined as never)
+    render(makeDataRouterWrapper('/create/new/oneliner'))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete draft' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Why do bees hum? Because they forgot the words.')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(del).toHaveBeenCalledWith(77))
+    expect(await screen.findByText('Draft deleted')).toBeInTheDocument()
+    expect(await screen.findByTestId('hub-page')).toBeInTheDocument()
+  })
+
+  it('names an empty draft "Untitled <format>"', async () => {
+    seedDraft('')
+    render(makeDataRouterWrapper('/create/new/oneliner'))
+    // Wait for the format catalog so the label uses the format's name.
+    expect((await screen.findAllByText('One-liner')).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Untitled one-liner')
+  })
+})

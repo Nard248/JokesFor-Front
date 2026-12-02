@@ -28,3 +28,12 @@ describe('DeleteDraftModal', () => {
     expect(onClose).toHaveBeenCalled()
   })
 })
+
+describe('DeleteDraftModal — names the draft (UXC-012)', () => {
+  it('shows the draft label in the confirmation', () => {
+    render(
+      <DeleteDraftModal open onClose={vi.fn()} onConfirm={vi.fn()} draftLabel="Why do bees hum?" />
+    )
+    expect(screen.getByRole('dialog')).toHaveTextContent('Why do bees hum?')
+  })
+})
