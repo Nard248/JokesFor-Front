@@ -612,3 +612,90 @@ describe('useAutosave — queued changes behind a failed PATCH', () => {
     expect(result.current.hasPendingChanges).toBe(false)
   })
 })
+
+// ── UXC-001: never PATCH age_rating:null; adopt the server default on create ──
+
+describe('useAutosave — age rating (UXC-001)', () => {
+  it('omits ageRating from the PATCH while the rating is null', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { wrapper } = makeWrapper()
+    const { result } = renderHook(
+      () => useAutosave({ draftId: 42, formatSlug: 'oneliner' }),
+      { wrapper }
+    )
+    expect(result.current.draft.ageRating).toBeNull()
+
+    await act(async () => {
+      result.current.dispatch({ type: 'setField', field: 'text', value: 'No rating yet' })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+
+    const body = (contentAdapter.patchDraft as ReturnType<typeof vi.fn>).mock.calls[0][1]
+    expect(body).toMatchObject({ text: 'No rating yet' })
+    expect('ageRating' in body).toBe(false)
+  })
+
+  it('still sends ageRating once the creator has chosen one', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { wrapper } = makeWrapper()
+    const { result } = renderHook(
+      () => useAutosave({ draftId: 42, formatSlug: 'oneliner' }),
+      { wrapper }
+    )
+    await act(async () => {
+      result.current.dispatch({ type: 'setMeta', field: 'ageRating', value: 'teen' })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+    const body = (contentAdapter.patchDraft as ReturnType<typeof vi.fn>).mock.calls[0][1]
+    expect(body).toMatchObject({ ageRating: 'teen' })
+  })
+
+  it("adopts the server's default age rating after create", async () => {
+    ;(contentAdapter.createDraft as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ...makeDraftResult(101),
+      ageRating: 'family-friendly',
+    })
+    const { wrapper } = makeWrapper()
+    const { result } = renderHook(
+      () => useAutosave({ draftId: null, formatSlug: 'oneliner' }),
+      { wrapper }
+    )
+    await act(async () => {
+      result.current.dispatch({ type: 'setField', field: 'text', value: 'Hello' })
+    })
+    await waitFor(() => expect(result.current.draftId).toBe(101))
+    expect(result.current.draft.ageRating).toBe('family-friendly')
+    // The text typed before create resolved is kept.
+    expect(result.current.draft.text).toBe('Hello')
+    await waitFor(() => expect(contentAdapter.patchDraft).toHaveBeenCalled(), { timeout: 3000 })
+    expect((contentAdapter.patchDraft as ReturnType<typeof vi.fn>).mock.calls[0][1]).toMatchObject({
+      text: 'Hello',
+      ageRating: 'family-friendly',
+    })
+  })
+
+  it('keeps a rating the creator picked before create resolved', async () => {
+    let resolveCreate!: (v: object) => void
+    ;(contentAdapter.createDraft as ReturnType<typeof vi.fn>).mockImplementation(
+      () => new Promise<object>((resolve) => { resolveCreate = resolve })
+    )
+    const { wrapper } = makeWrapper()
+    const { result } = renderHook(
+      () => useAutosave({ draftId: null, formatSlug: 'oneliner' }),
+      { wrapper }
+    )
+    await act(async () => {
+      result.current.dispatch({ type: 'setField', field: 'text', value: 'Hello' })
+      result.current.dispatch({ type: 'setMeta', field: 'ageRating', value: 'adult' })
+    })
+    await act(async () => {
+      resolveCreate({ ...makeDraftResult(101), ageRating: 'family-friendly' })
+    })
+    await waitFor(() => expect(result.current.draftId).toBe(101))
+    expect(result.current.draft.ageRating).toBe('adult')
+  })
+})

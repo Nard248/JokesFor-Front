@@ -119,6 +119,9 @@ export function useAutosave(args: {
         if (mountedRef.current) setSaveState('saving')
         try {
           const current = draftRef.current
+          // Never send age_rating: null — the server rejects it (400) and every
+          // autosave would fail. A null rating means "not chosen yet"; the
+          // server keeps its default (adopted into local state on create).
           await contentAdapter.patchDraft(id, {
             format: current.format,
             text: current.text,
@@ -129,7 +132,7 @@ export function useAutosave(args: {
             categories: current.categories,
             cultures: current.cultures,
             countries: current.countries,
-            ageRating: current.ageRating,
+            ...(current.ageRating !== null ? { ageRating: current.ageRating } : {}),
             language: current.language,
             source: current.source,
             media: current.media,
@@ -183,6 +186,13 @@ export function useAutosave(args: {
         setSaveState('debouncing')
         createDraftMutation.mutateAsync(formatSlug)
           .then((created) => {
+            // Adopt the server's default age rating while the creator has not
+            // picked one, so the radio shows what will be saved.
+            if (draftRef.current.ageRating === null && created.ageRating) {
+              const adopt: EditorAction = { type: 'setMeta', field: 'ageRating', value: created.ageRating }
+              draftRef.current = editorReducer(draftRef.current, adopt)
+              dispatchRaw(adopt)
+            }
             draftIdRef.current = created.id
             setDraftId(created.id)
             track('draft_created', { format: formatSlug })
