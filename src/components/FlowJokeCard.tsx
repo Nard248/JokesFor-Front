@@ -47,6 +47,9 @@ interface FlowJokeCardProps {
   source?: TelemetrySource
 }
 
+/** Formats whose payoff starts hidden behind a tap-to-reveal. */
+const REVEAL_FORMATS = new Set<string>(['setup', 'image', 'video', 'audio'])
+
 export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeCardProps) {
   const skin = SKIN[joke.fmt] ?? SKIN.setup
   const [saved, setSaved] = useState(false)
@@ -65,8 +68,28 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
   // can overflow, so leave scroll tracking on (no-op when content fits).
   useDwell<HTMLElement>(telemetryId, source ?? 'other', { ref: impressionRef })
 
+  // Taps on the body that still reveal or advance something must not follow an
+  // enclosing detail <Link>: setup/media cards need one reveal tap, knock-knock
+  // cards one tap per hidden line. Once everything is shown, a tap navigates.
+  const [payoffShown, setPayoffShown] = useState(() => locked || !REVEAL_FORMATS.has(joke.fmt))
+  const [knockTapsLeft, setKnockTapsLeft] = useState(() =>
+    !locked && joke.fmt === 'knock' ? Math.max((joke.lines?.length ?? 0) - 1, 0) : 0,
+  )
+
+  const handleBodyClickCapture = (e: React.MouseEvent) => {
+    if (joke.fmt === 'knock') {
+      if (knockTapsLeft > 0) {
+        e.preventDefault()
+        setKnockTapsLeft((n) => n - 1)
+      }
+      return
+    }
+    if (!payoffShown) e.preventDefault()
+  }
+
   const handleSave = (e: React.MouseEvent) => {
-    // Don't let a tap on Save bubble to an enclosing detail Link.
+    // A tap on Save must neither bubble to nor trigger an enclosing detail Link.
+    e.preventDefault()
     e.stopPropagation()
     if (saved) return // save-only here; unsave lives in the Library
     // Previews/mock cards carry string ids — there is no real joke to save.
@@ -76,11 +99,13 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
   }
 
   const handleReveal = () => {
+    if (joke.fmt !== 'knock') setPayoffShown(true)
     if (locked || numericId === undefined) return
     if (isAuthenticated && source) trackReveal(numericId, source)
   }
 
   const handleShare = (e: React.MouseEvent) => {
+    e.preventDefault()
     e.stopPropagation()
     const text = joke.setup && joke.punch ? `${joke.setup} ${joke.punch}` : joke.text ?? ''
     const url = numericId !== undefined ? jokeShareUrl(numericId) : ''
@@ -140,7 +165,9 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
           badge carries its own lang). Renders nothing for plain English jokes. */}
       <JokeProvenanceBadges provenance={joke.provenance} style={{ marginTop: 10 }} />
 
-      {/* Body: format-specific — delegates to JokeRenderer (interactive reader defaults). */}
+      {/* Body: format-specific — delegates to JokeRenderer (interactive reader defaults).
+          The capture handler keeps reveal/advance taps from following a parent Link. */}
+      <div onClickCapture={handleBodyClickCapture}>
       <JokeRenderer
         payload={{
           format: joke.fmt,
@@ -156,6 +183,7 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
         locked={locked}
         watchMeta={telemetryId !== undefined && source ? { jokeId: telemetryId, source } : undefined}
       />
+      </div>
 
       {/* Reaction row: only for real jokes with numeric IDs (skip previews/mocks). */}
       {typeof joke.id === 'number' && (
@@ -274,6 +302,8 @@ function ReactionRow({ jokeId, isAnti, divider }: { jokeId: number; isAnti: bool
             key={r.slug}
             type="button"
             onClick={(e) => {
+              // Never follow an enclosing detail Link from a reaction tap.
+              e.preventDefault()
               e.stopPropagation()
               handleReact(r.slug)
             }}

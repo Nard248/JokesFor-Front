@@ -1,0 +1,131 @@
+/**
+ * Regression (UXR-002 / QA-008 / SWARM-004): Explore, Search and "More like
+ * this" wrap FlowJokeCard in a detail <Link>. Tapping a card control (react,
+ * Save, Share) or the reveal/advance zone used to follow that Link and throw
+ * the reader off the list. Here the real card renders inside a real Link.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent } from '@testing-library/react'
+import { MemoryRouter, Routes, Route, Link, useLocation } from 'react-router'
+import type { FlowJokeData } from './FlowJokeCard'
+
+const isAuthenticatedMock = vi.fn<() => boolean>(() => true)
+vi.mock('@/features/auth', () => ({
+  useAuth: () => ({ isAuthenticated: isAuthenticatedMock(), user: null }),
+}))
+
+const reactMutate = vi.fn()
+vi.mock('@/features/reactions', () => ({
+  useReactions: () => ({ data: undefined }),
+  useReactToJoke: () => ({ mutate: reactMutate }),
+}))
+
+const saveMutate = vi.fn()
+vi.mock('@/features/saved-jokes', () => ({
+  useSaveJoke: () => ({ mutate: saveMutate }),
+}))
+
+vi.mock('@/features/telemetry', () => ({
+  useImpression: () => ({ current: null }),
+  useDwell: () => ({ current: null }),
+  recordShare: vi.fn(),
+}))
+vi.mock('@/lib/telemetry', () => ({ trackReveal: vi.fn() }))
+
+import { FlowJokeCard } from './FlowJokeCard'
+
+const setupJoke: FlowJokeData = {
+  id: 42,
+  fmt: 'setup',
+  setup: 'Why did the scarecrow win an award?',
+  punch: 'He was outstanding in his field.',
+}
+
+const knockJoke: FlowJokeData = {
+  id: 43,
+  fmt: 'knock',
+  lines: ['Knock knock.', "Who's there?", 'Lettuce.', 'Lettuce who?', "Lettuce in, it's cold!"],
+}
+
+const onelinerJoke: FlowJokeData = { id: 44, fmt: 'oneliner', text: 'I used to be a banker but I lost interest.' }
+
+function Where() {
+  const loc = useLocation()
+  return <output data-testid="where">{loc.pathname}</output>
+}
+
+function renderInLink(joke: FlowJokeData) {
+  return render(
+    <MemoryRouter initialEntries={['/explore']}>
+      <Routes>
+        <Route
+          path="/explore"
+          element={
+            <Link to={`/jokes/${joke.id}?source=explore`}>
+              <FlowJokeCard joke={joke} source="explore" />
+            </Link>
+          }
+        />
+        <Route path="/jokes/:id" element={<p>Detail page</p>} />
+      </Routes>
+      <Where />
+    </MemoryRouter>,
+  )
+}
+
+const where = () => screen.getByTestId('where').textContent
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  isAuthenticatedMock.mockReturnValue(true)
+})
+
+describe('FlowJokeCard inside a detail Link — controls never navigate', () => {
+  it.each(['LOL', 'Dying', 'Hmm', 'Eyeroll'])('reacting with %s keeps the location', (name) => {
+    renderInLink(setupJoke)
+    // fireEvent returns false when the click's default (the native <a> follow) was cancelled.
+    expect(fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${name}`) }))).toBe(false)
+    expect(where()).toBe('/explore')
+    expect(reactMutate).toHaveBeenCalled()
+  })
+
+  it('Save keeps the location', () => {
+    renderInLink(setupJoke)
+    expect(fireEvent.click(screen.getByRole('button', { name: 'Save' }))).toBe(false)
+    expect(where()).toBe('/explore')
+    expect(saveMutate).toHaveBeenCalled()
+  })
+
+  it('Share keeps the location', () => {
+    renderInLink(setupJoke)
+    expect(fireEvent.click(screen.getByRole('button', { name: 'Share joke' }))).toBe(false)
+    expect(where()).toBe('/explore')
+  })
+
+  it('the first body tap on a setup joke reveals without navigating; the next tap opens the joke', () => {
+    renderInLink(setupJoke)
+    fireEvent.click(screen.getByText('Why did the scarecrow win an award?'))
+    expect(where()).toBe('/explore')
+    expect(screen.queryByText(/tap to reveal punchline/i)).toBeNull()
+
+    fireEvent.click(screen.getByText('Why did the scarecrow win an award?'))
+    expect(where()).toBe('/jokes/42')
+  })
+
+  it('knock-knock taps advance line by line without navigating, then open the joke', () => {
+    renderInLink(knockJoke)
+    for (let step = 1; step < knockJoke.lines!.length; step++) {
+      fireEvent.click(screen.getByText('Knock knock.'))
+      expect(where()).toBe('/explore')
+    }
+    expect(screen.getByText("Lettuce in, it's cold!")).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Knock knock.'))
+    expect(where()).toBe('/jokes/43')
+  })
+
+  it('a non-interactive format keeps its tap-to-open behaviour', () => {
+    renderInLink(onelinerJoke)
+    fireEvent.click(screen.getByText('I used to be a banker but I lost interest.'))
+    expect(where()).toBe('/jokes/44')
+  })
+})
