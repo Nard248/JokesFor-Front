@@ -63,7 +63,7 @@ export function ExplorePage() {
     return p
   }, [fmts, themes, cats, selection])
 
-  const { data, isLoading, isError, isFetching, jokes, loadMore } = usePagedJokes(params)
+  const { data, isLoading, isError, isFetching, jokes, loadMore, loadMoreFailed, refetch } = usePagedJokes(params)
   const totalCount = data?.count ?? 0
   // No count until the first page answers: a "0 jokes" while loading reads as
   // an empty catalogue (VIS-007).
@@ -307,7 +307,7 @@ export function ExplorePage() {
           {isLoading ? (
             <ResultsSkeleton cols={masonryCols} />
           ) : isError ? (
-            <ErrorState />
+            <ErrorState retrying={isFetching} onRetry={() => { void refetch() }} />
           ) : jokes.length > 0 ? (
             <>
             <div style={{ marginTop: 24, columnCount: masonryCols, columnGap: 18 }}>
@@ -324,8 +324,15 @@ export function ExplorePage() {
                 )
               })}
             </div>
-            {hasMore && (
-              <div style={{ marginTop: 28, display: 'flex', justifyContent: 'center' }}>
+            {/* Always mounted so the failure is announced when it appears. */}
+            <p
+              role="status"
+              style={{ marginTop: loadMoreFailed ? 28 : 0, fontSize: 16, color: '#52525B', textAlign: 'center' }}
+            >
+              {loadMoreFailed ? "Couldn't load more jokes. Check your connection and try again." : ''}
+            </p>
+            {(hasMore || loadMoreFailed) && (
+              <div style={{ marginTop: loadMoreFailed ? 12 : 28, display: 'flex', justifyContent: 'center' }}>
                 <button
                   type="button"
                   className="btn-flow-ghost"
@@ -333,7 +340,9 @@ export function ExplorePage() {
                   disabled={isFetching}
                   onClick={loadMore}
                 >
-                  {isFetching ? 'Loading…' : `Load more · ${jokes.length.toLocaleString()} of ${totalCount.toLocaleString()}`}
+                  {loadMoreFailed
+                    ? (isFetching ? 'Trying again…' : 'Try again')
+                    : isFetching ? 'Loading…' : `Load more · ${jokes.length.toLocaleString()} of ${totalCount.toLocaleString()}`}
                 </button>
               </div>
             )}
@@ -483,9 +492,10 @@ function ResultsSkeleton({ cols = 3 }: { cols?: number }) {
   )
 }
 
-function ErrorState() {
+function ErrorState({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
   return (
     <div
+      role="alert"
       style={{
         marginTop: 24,
         padding: '48px 32px',
@@ -498,7 +508,16 @@ function ErrorState() {
       <div style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 28, color: '#1A1A1A', letterSpacing: '-0.02em' }}>
         Couldn't load jokes.
       </div>
-      <p style={{ marginTop: 8, fontSize: 16, color: '#52525B' }}>Check your connection and try again in a moment.</p>
+      <p style={{ marginTop: 8, fontSize: 16, color: '#52525B' }}>Check your connection, then try again.</p>
+      <button
+        type="button"
+        className="btn-flow-primary"
+        style={{ marginTop: 18, height: 44 }}
+        disabled={retrying}
+        onClick={onRetry}
+      >
+        {retrying ? 'Trying again…' : 'Try again'}
+      </button>
     </div>
   )
 }

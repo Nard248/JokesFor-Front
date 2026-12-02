@@ -332,6 +332,51 @@ describe('ExplorePage — real backend search', () => {
   })
 })
 
+describe('ExplorePage — failures (PERF-005, UXR-017)', () => {
+  it('shows an error with a working Try again when the first page fails', () => {
+    const refetch = vi.fn()
+    mockUseJokeSearch.mockReturnValue({ data: undefined, isLoading: false, isError: true, isFetching: false, refetch })
+    renderPage()
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent("Couldn't load jokes.")
+    expect(screen.queryByText(/No jokes match/)).toBeNull()
+    expect(screen.queryByText(/\b0 jokes?\b/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows an error, not "No jokes match", when the first page is paused offline', () => {
+    mockUseJokeSearch.mockReturnValue({ data: undefined, isLoading: false, isError: false, isFetching: false, isPaused: true, refetch: vi.fn() })
+    renderPage()
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load jokes.")
+    expect(screen.queryByText(/No jokes match/)).toBeNull()
+  })
+
+  it('says "Couldn\'t load more" in a status line and retries the same page', () => {
+    const p1 = {
+      data: { count: 3, next: 'x', previous: null, results: [makeJoke(11), makeJoke(12)] },
+      isLoading: false, isError: false, isFetching: false,
+    }
+    const refetch = vi.fn()
+    const failed = { data: undefined, isLoading: false, isError: true, isFetching: false, refetch }
+    mockUseJokeSearch.mockImplementation((p: JokeSearchParams) => ((p.page ?? 1) >= 2 ? failed : p1))
+    renderPage()
+    // (The test's own <output> URL probe is also a status region.)
+    const loadStatus = () => screen.getAllByRole('status').find((el) => el.tagName === 'P')!
+    expect(loadStatus()).toHaveTextContent('')
+
+    fireEvent.click(screen.getByRole('button', { name: /load more/i }))
+    expect(loadStatus()).toHaveTextContent("Couldn't load more jokes.")
+    // The jokes already loaded stay on screen.
+    expect(screen.getByText('joke-11')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+    expect(lastParams().page).toBe(2)
+  })
+})
+
 describe('ExplorePage — phone layout (UXR-019)', () => {
   it('folds the filter rows behind a closed "Filters" disclosure on a phone', () => {
     viewport.isMobile = true

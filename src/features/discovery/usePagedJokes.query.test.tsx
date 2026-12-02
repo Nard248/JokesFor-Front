@@ -34,4 +34,31 @@ describe('usePagedJokes with the real query layer', () => {
     await waitFor(() => expect(result.current.jokes.map((joke) => joke.id)).toEqual([1, 2, 3]))
     expect(result.current.isFetching).toBe(false)
   })
+
+  it('reports a failed page two as loadMoreFailed and retries the same page', async () => {
+    let failPageTwo = true
+    search.mockClear()
+    search.mockImplementation((params) => {
+      if (params.page === 2) {
+        return failPageTwo
+          ? Promise.reject(new Error('Network Error'))
+          : Promise.resolve({ count: 3, next: null, previous: 'x', results: [{ id: 3 }] as Joke[] })
+      }
+      return Promise.resolve({ count: 3, next: 'x', previous: null, results: [{ id: 1 }, { id: 2 }] as Joke[] })
+    })
+    const { result } = renderHook(() => usePagedJokes({ language: 'fr' }), { wrapper })
+    await waitFor(() => expect(result.current.jokes).toHaveLength(2))
+
+    act(() => result.current.loadMore())
+    await waitFor(() => expect(result.current.loadMoreFailed).toBe(true))
+    expect(result.current.isError).toBe(false)
+    expect(result.current.jokes.map((joke) => joke.id)).toEqual([1, 2])
+
+    failPageTwo = false
+    act(() => result.current.loadMore())
+    await waitFor(() => expect(result.current.jokes.map((joke) => joke.id)).toEqual([1, 2, 3]))
+    expect(result.current.loadMoreFailed).toBe(false)
+    expect(result.current.page).toBe(2)
+    expect(search.mock.calls.filter(([params]) => params.page === 2)).toHaveLength(2)
+  })
 })

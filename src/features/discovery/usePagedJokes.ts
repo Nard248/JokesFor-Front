@@ -29,19 +29,26 @@ export function usePagedJokes(filters: JokeSearchParams) {
     setLoaded(current)
   }
   const accumulated = current.jokes.length > 0
-  const laterPageFailed = query.isError && accumulated
+  // The current page has no data and cannot get it: it failed, or it is
+  // paused because the device is offline (TanStack pauses instead of failing).
+  const pageUnavailable = !response && (Boolean(query.isError) || Boolean(query.isPaused))
+  // A later page that never arrived. The accumulated list stays; the caller
+  // shows "Couldn't load more" and "Load more" retries this same page rather
+  // than skipping ahead to the next one.
+  const loadMoreFailed = accumulated && pageUnavailable
   return {
     ...query,
     data: current.response,
     // Only the first page of a scope shows as loading; a later page reports
     // progress through isFetching while the accumulated list stays visible.
     isLoading: query.isLoading && !accumulated,
-    // A failed later page keeps the accumulated list; "Load more" retries it.
-    isError: query.isError && !accumulated,
+    // Nothing to show at all: the first page failed or is stuck offline.
+    isError: !accumulated && (Boolean(query.isError) || pageUnavailable),
+    loadMoreFailed,
     jokes: current.jokes,
     page,
     loadMore: () => {
-      if (laterPageFailed) void query.refetch()
+      if (loadMoreFailed) void query.refetch()
       else setCursor({ scope, page: page + 1 })
     },
   }
