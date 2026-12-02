@@ -124,6 +124,10 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
       // it (or on its scrim) must not close the panel — that unmounted the
       // AppealButton and its Modal, so no appeal could ever be sent (UXC-003).
       if (target?.closest?.('[role="dialog"]')) return
+      // A scrim tap closes only that dialog. The scrim's own handler has
+      // already removed the dialog by the time this listener runs, so the
+      // aria-modal check below misses it; the marker survives detachment.
+      if (target?.closest?.('[data-modal-scrim]')) return
       if (document.querySelector('[aria-modal="true"]')) return
       onClose()
     }

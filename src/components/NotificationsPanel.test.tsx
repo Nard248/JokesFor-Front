@@ -352,4 +352,24 @@ describe('NotificationsPanel — dismissal', () => {
       scrim.remove()
     }
   })
+
+  it('a scrim tap that already closed its modal does not also close the panel', async () => {
+    const onClose = vi.fn()
+    await renderWithListeners(onClose)
+    // Real sequence: the Modal scrim's own mousedown handler closes (removes)
+    // the dialog before the event reaches the panel's document listener.
+    const scrim = document.createElement('div')
+    scrim.setAttribute('data-modal-scrim', '')
+    scrim.addEventListener('mousedown', () => {
+      scrim.innerHTML = ''
+    })
+    scrim.appendChild(Object.assign(document.createElement('div'), { role: 'dialog' }))
+    document.body.appendChild(scrim)
+    try {
+      fireEvent.mouseDown(scrim)
+      expect(onClose).not.toHaveBeenCalled()
+    } finally {
+      scrim.remove()
+    }
+  })
 })
