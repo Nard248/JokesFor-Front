@@ -392,6 +392,9 @@ export function JokeRenderer({
             <img
               src={first?.poster_url ?? undefined}
               alt={payload.setup ? `${payload.setup} — video preview` : 'video preview'}
+              // PERF-006: the poster often sits far below the fold in a feed.
+              loading="lazy"
+              decoding="async"
               draggable={false}
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             />

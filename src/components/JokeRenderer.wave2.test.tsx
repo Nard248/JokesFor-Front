@@ -73,6 +73,13 @@ describe('video joke rendering', () => {
     expect(screen.queryByTestId('video-player')).not.toBeInTheDocument()
   })
 
+  it('unrevealed poster is lazy-loaded and decoded async (PERF-006)', () => {
+    render(<JokeRenderer payload={videoPayload()} />)
+    const poster = screen.getByRole('img')
+    expect(poster).toHaveAttribute('loading', 'lazy')
+    expect(poster).toHaveAttribute('decoding', 'async')
+  })
+
   it('reveal: renders <video controls playsinline> in the same aspect box, fires onReveal once, shows the duration chip', () => {
     const onReveal = vi.fn()
     render(<JokeRenderer payload={videoPayload()} onReveal={onReveal} />)
