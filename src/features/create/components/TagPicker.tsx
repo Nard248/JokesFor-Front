@@ -90,7 +90,6 @@ export function TagPicker({ label, options, selected, onChange }: TagPickerProps
           border: '1.5px solid #E9E8E7',
           fontSize: 14,
           color: '#1A1A1A',
-          outline: 'none',
           background: '#FFFFFF',
           boxSizing: 'border-box',
         }}

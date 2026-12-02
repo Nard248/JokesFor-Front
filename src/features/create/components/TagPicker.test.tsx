@@ -72,3 +72,10 @@ describe('TagPicker', () => {
     expect(chips.length).toBeGreaterThanOrEqual(1)
   })
 })
+
+describe('TagPicker focus (A11Y-004)', () => {
+  it('the filter input does not suppress the focus outline', () => {
+    render(<TagPicker label="Themes" options={options} selected={[]} onChange={vi.fn()} />)
+    expect(screen.getByRole('textbox').style.outline).toBe('')
+  })
+})
