@@ -3,10 +3,20 @@ import type { AxiosError, InternalAxiosRequestConfig } from 'axios'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'
 
+/**
+ * Default request timeout (PERF-004). Without one, a stalled request (captive
+ * portal, hung cold start) leaves a skeleton on screen forever; with it the
+ * request rejects with ECONNABORTED and the page's error/retry state renders.
+ * Uploads (FormData bodies) and blob downloads are exempt — see the request
+ * interceptor below.
+ */
+export const API_TIMEOUT_MS = 15_000
+
 // Create main API instance
 export const api = axios.create({
   baseURL: API_URL,
   withCredentials: true, // Send httpOnly cookies with requests
+  timeout: API_TIMEOUT_MS,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -130,6 +140,16 @@ api.interceptors.request.use(
     // required for any cookie-only mutation.
     if (isMutating(config.method) && csrfToken) {
       config.headers[CSRF_HEADER] = csrfToken
+    }
+    // Uploads (image/audio/video) can legitimately take longer than the
+    // default timeout on a phone connection — never abort a FormData body.
+    // Same for file downloads (GDPR data export zip, content CSV export):
+    // they are built synchronously server-side and may exceed 15 s.
+    if (
+      (typeof FormData !== 'undefined' && config.data instanceof FormData) ||
+      config.responseType === 'blob'
+    ) {
+      config.timeout = 0
     }
     return config
   },
