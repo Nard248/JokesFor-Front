@@ -146,6 +146,22 @@ describe('NotificationsPanel', () => {
       expect(onClose).toHaveBeenCalled()
     })
 
+    it('quotes the rejected submission so several rejections can be told apart (SWARM-019)', () => {
+      notifications = [
+        {
+          id: 17, verb: 'joke_rejected', read: false, created_at: 'x', actor: null, joke: null,
+          data: { submission_id: 502, rejection_reason: 'Too similar.', preview: 'My calendar asked for a break…' },
+        },
+      ]
+      render(
+        <MemoryRouter>
+          <NotificationsPanel onClose={() => {}} />
+        </MemoryRouter>,
+      )
+      expect(screen.getByTestId('notification-quote').textContent).toContain('My calendar asked for a break…')
+      expect(screen.getByText('Too similar.')).toBeInTheDocument()
+    })
+
     it('without submission_id: falls back to the review-and-appeal link (older notices, no id to appeal directly from the inbox)', () => {
       notifications = [
         {

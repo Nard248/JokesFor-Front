@@ -84,11 +84,14 @@ function mapNotification(n: NotificationDTO): PanelItem {
     case 'joke_rejected': {
       const reason = typeof data.rejection_reason === 'string' ? data.rejection_reason : ''
       const submissionId = typeof data.submission_id === 'number' ? data.submission_id : undefined
+      const preview = typeof data.preview === 'string' ? data.preview.trim() : ''
       return {
         icon: <ShieldAlert size={15} />,
         title: 'Your submission was rejected',
         sub: reason || 'It did not meet our guidelines.',
         tone: 'amber',
+        // Name the entry (SWARM-019): newer notices carry its first words.
+        quote: preview || undefined,
         appeal: submissionId !== undefined ? { kind: 'submission', submissionId } : { kind: 'review' },
         // Open the rejected submission itself (reason + appeal live there) so
         // authors with several entries can tell which one it was (UXC-011).
