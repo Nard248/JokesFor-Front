@@ -395,10 +395,20 @@ img, svg, video {
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
   body {
     @apply bg-background text-foreground;
+  }
+
+  /* Keyboard focus indicator (A11Y-003). A solid 3px brand ring (>= 3:1 on
+     every Flow surface) replaces the old 50%-alpha outline colour, which
+     measured 2.1–2.5:1. In the base layer on purpose: components that draw
+     their own indicator (Tailwind ring utilities, page <style> blocks) still
+     win, and inline `outline: none` still opts a control out. */
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
   }
 }
 
