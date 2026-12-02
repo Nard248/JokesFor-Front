@@ -172,3 +172,17 @@ describe('home loading states (VIS-007)', () => {
     expect(screen.getByRole('button', { name: /^Share$/ })).toBeEnabled()
   })
 })
+
+describe('joke of the day layering (VIS-018)', () => {
+  it('paints the joke above the decorative glow', () => {
+    m.today = { data: { joke: { id: 7, text: 'A rather long joke of the day.', format: { slug: 'oneliner', name: 'One-liner' } } } }
+    renderHome()
+    const glow = screen.getByTestId('jotd-glow')
+    const content = screen.getByTestId('jotd-content')
+    expect(glow.style.zIndex).toBe('0')
+    expect(glow.style.pointerEvents).toBe('none')
+    expect(content.style.position).toBe('relative')
+    expect(content.style.zIndex).toBe('1')
+    expect(content.textContent).toContain('A rather long joke of the day.')
+  })
+})

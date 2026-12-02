@@ -149,6 +149,7 @@ export function FlowCanvasPage() {
             >
               <div
                 aria-hidden
+                data-testid="jotd-glow"
                 style={{
                   position: 'absolute',
                   top: -60,
@@ -157,6 +158,8 @@ export function FlowCanvasPage() {
                   height: 240,
                   borderRadius: '50%',
                   background: 'radial-gradient(circle, #F2E9FF, transparent 70%)',
+                  zIndex: 0,
+                  pointerEvents: 'none',
                 }}
               />
               <header lang="en"
@@ -178,6 +181,8 @@ export function FlowCanvasPage() {
                   {(today?.joke?.categories?.[0]?.name ?? today?.joke?.tones?.[0]?.name) || ''}
                 </span>
               </header>
+              {/* Content sits above the decorative glow (VIS-018). */}
+              <div data-testid="jotd-content" style={{ position: 'relative', zIndex: 1 }}>
               {todayError && (todayUnmatched
                 ? <p role="status" style={{ marginTop: 24 }}>No daily joke is available for this selection. Adjust the joke languages above or <Link to="/explore">explore the collection</Link>.</p>
                 : <p role="status" style={{ marginTop: 24 }}>Today's joke could not be loaded. Try again later or <Link to="/explore">explore the collection</Link>.</p>)}
@@ -190,6 +195,7 @@ export function FlowCanvasPage() {
                   if (today?.joke?.id) trackReveal(today.joke.id, 'daily')
                 }}
               />}
+              </div>
               <footer lang="en"
                 style={{
                   marginTop: 32,
