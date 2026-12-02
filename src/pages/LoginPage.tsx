@@ -177,7 +177,7 @@ export function LoginPage() {
             label="Password"
             extra={
               <Link
-                to="#"
+                to="/forgot-password"
                 style={{
                   fontFamily: 'var(--font-mono)',
                   fontSize: 11,
@@ -187,7 +187,7 @@ export function LoginPage() {
                   textDecoration: 'none',
                 }}
               >
-                Forgot
+                Forgot password?
               </Link>
             }
           >

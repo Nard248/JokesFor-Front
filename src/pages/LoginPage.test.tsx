@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { render, screen, fireEvent } from '@testing-library/react'
+import { MemoryRouter, Routes, Route } from 'react-router'
 
 vi.mock('@/features/auth', () => ({
   useLogin: () => ({ mutate: vi.fn(), isPending: false }),
@@ -34,5 +34,22 @@ describe('LoginPage — no fabricated stats', () => {
     renderPage()
     expect(screen.getByText('Keep your streak alive.')).toBeTruthy()
     expect(screen.getByText('Sign in to pick up where you left off.')).toBeTruthy()
+  })
+})
+
+describe('LoginPage — forgot password link (UXR-008)', () => {
+  it('points to /forgot-password and navigates there', () => {
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/forgot-password" element={<div>forgot-password-page</div>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const link = screen.getByRole('link', { name: /forgot password/i })
+    expect(link.getAttribute('href')).toBe('/forgot-password')
+    fireEvent.click(link)
+    expect(screen.getByText('forgot-password-page')).toBeTruthy()
   })
 })
