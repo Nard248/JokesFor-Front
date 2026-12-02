@@ -10,7 +10,7 @@
  */
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 // ── Router: keep everything real except useNavigate ──────────────────────────
@@ -171,5 +171,28 @@ describe('SettingsPage — no dead theme picker (VIS-010, QA-017)', () => {
     expect(screen.queryByRole('heading', { name: /appearance/i })).toBeNull()
     expect(screen.queryByRole('button', { name: /^dark$/i })).toBeNull()
     expect(screen.queryByRole('button', { name: /^system$/i })).toBeNull()
+  })
+})
+
+describe('SettingsPage — honest sign out (COPY-013)', () => {
+  it('never promises to sign out everywhere', () => {
+    renderPage()
+    expect(screen.queryByText(/everywhere/i)).toBeNull()
+  })
+
+  it('labels the row "Sign out" with a this-browser description, outside the danger zone', () => {
+    renderPage()
+    const row = screen.getByTestId('sign-out-row')
+    expect(within(row).getByText('Signs you out on this browser.')).toBeInTheDocument()
+    const danger = screen.getByRole('heading', { name: /danger zone/i }).closest('section') as HTMLElement
+    expect(danger.contains(row)).toBe(false)
+    expect(within(danger).queryByRole('button', { name: /sign out/i })).toBeNull()
+  })
+
+  it('signs out this session and lands on the home page', () => {
+    renderPage()
+    fireEvent.click(within(screen.getByTestId('sign-out-row')).getByRole('button', { name: /sign out/i }))
+    expect(mockLogoutMutate).toHaveBeenCalledTimes(1)
+    expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true })
   })
 })

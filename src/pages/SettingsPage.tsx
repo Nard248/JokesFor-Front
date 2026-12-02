@@ -30,10 +30,11 @@ function firstApiError(err: unknown, fallback: string): string {
  * SettingsPage — redesigned for iteration 4.
  *
  * Sections (each in its own card):
- *   1. Account (read-only display from useAuth)
+ *   1. Account (read-only identity, change password, sign out)
  *   2. Notifications (toggle switches)
  *   3. Privacy (toggle switches)
- *   4. Danger zone (logout, delete account)
+ *   4. Danger zone (delete account). Sign out lives in Account: it is not
+ *      destructive and only ends this browser's session.
  *
  * There is no Appearance section: no dark theme exists yet, so a Light/Dark/
  * System picker would be a dead control (VIS-010). Bring it back together
@@ -198,6 +199,37 @@ export function SettingsPage() {
                 Change password
               </button>
             </div>
+            {/* Signs out this browser only. A real "Sign out of all devices"
+                row needs the backend logout-all endpoint (D-12) and is added
+                separately; never relabel this one as "everywhere". */}
+            <div
+              data-testid="sign-out-row"
+              style={{
+                marginTop: 18,
+                padding: 18,
+                background: '#FBFAF7',
+                border: '1px solid #E9E8E7',
+                borderRadius: 14,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 14,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ flex: 1, minWidth: 200 }}>
+                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>Sign out</div>
+                <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>Signs you out on this browser.</div>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={logout.isPending}
+                className="btn-flow-ghost"
+                style={{ height: btnH, fontSize: 13 }}
+              >
+                <LogOut size={14} /> {logout.isPending ? 'Signing out…' : 'Sign out'}
+              </button>
+            </div>
           </SettingsSection>
 
           {/* Public identity */}
@@ -322,33 +354,6 @@ export function SettingsPage() {
           <SettingsSection icon={<AlertTriangle size={18} />} title="Danger zone" subtitle="Irreversible actions." accent="danger">
             <div
               style={{
-                padding: 18,
-                background: '#FBFAF7',
-                border: '1px solid #E9E8E7',
-                borderRadius: 14,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 14,
-                flexWrap: 'wrap',
-              }}
-            >
-              <div style={{ flex: 1, minWidth: 200 }}>
-                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>Sign out everywhere</div>
-                <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>Ends your session on this device.</div>
-              </div>
-              <button
-                type="button"
-                onClick={handleLogout}
-                disabled={logout.isPending}
-                className="btn-flow-ghost"
-                style={{ height: btnH, fontSize: 13 }}
-              >
-                <LogOut size={14} /> {logout.isPending ? 'Signing out…' : 'Sign out'}
-              </button>
-            </div>
-            <div
-              style={{
-                marginTop: 12,
                 padding: 18,
                 background: 'rgba(214, 67, 43, 0.08)',
                 border: '1px solid rgba(214, 67, 43, 0.2)',
