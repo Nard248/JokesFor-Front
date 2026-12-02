@@ -178,3 +178,11 @@ describe('LoginPage — page heading and title (A11Y-014)', () => {
     await waitFor(() => expect(document.title).toBe('Sign in · JokesFor'))
   })
 })
+
+describe('LoginPage — format count matches the product (COPY-004)', () => {
+  it('says nine formats, not six', () => {
+    renderPage()
+    expect(screen.queryByText(/six formats/i)).toBeNull()
+    expect(screen.getByText('Nine formats')).toBeTruthy()
+  })
+})

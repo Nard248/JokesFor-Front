@@ -500,7 +500,7 @@ function BrandPanel() {
           flexWrap: 'wrap',
         }}
       >
-        <span>Six formats</span>
+        <span>Nine formats</span>
         <span aria-hidden="true">·</span>
         <span>A new joke every day</span>
       </div>
