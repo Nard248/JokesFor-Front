@@ -150,7 +150,7 @@ export function CreatorHubPage() {
                   style={{
                     fontSize: 11,
                     fontWeight: 700,
-                    background: isActive ? '#AC8EFF' : '#E9E8E7',
+                    background: isActive ? '#6A1CF6' : '#E9E8E7',
                     color: isActive ? '#fff' : '#52525B',
                     padding: '1px 6px',
                     borderRadius: 999,
