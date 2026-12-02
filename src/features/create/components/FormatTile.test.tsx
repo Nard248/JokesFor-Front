@@ -47,4 +47,11 @@ describe('FormatTile', () => {
     fireEvent.keyDown(screen.getByRole('button'), { key: ' ' })
     expect(onClick).toHaveBeenCalledTimes(1)
   })
+
+  // VIS-009: the description and example are read on phones — at least 14px.
+  it('renders the description and example at 14px', () => {
+    render(<FormatTile format={mockFormat} example="Why did the chicken cross the road?" onClick={vi.fn()} />)
+    expect(screen.getByText('A single punchy line.')).toHaveStyle({ fontSize: '14px' })
+    expect(screen.getByText('Why did the chicken cross the road?')).toHaveStyle({ fontSize: '14px' })
+  })
 })

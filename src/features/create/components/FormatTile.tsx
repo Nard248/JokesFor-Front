@@ -72,14 +72,14 @@ export function FormatTile({ format, example, onClick }: FormatTileProps) {
           <div style={{ fontWeight: 700, fontSize: 15, color: '#1A1A1A', fontFamily: 'var(--font-display)' }}>
             {format.name}
           </div>
-          <div style={{ fontSize: 13, color: '#52525B', marginTop: 1 }}>
+          <div style={{ fontSize: 14, color: '#52525B', marginTop: 1 }}>
             {format.description}
           </div>
         </div>
       </div>
       <div
         style={{
-          fontSize: 13,
+          fontSize: 14,
           color: '#6B7280',
           fontStyle: 'italic',
           lineHeight: 1.4,
