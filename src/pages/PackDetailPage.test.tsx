@@ -171,3 +171,14 @@ describe('PackDetailPage numbering (COPY-017)', () => {
     expect(badge.style.background).toBe('rgb(26, 26, 26)')
   })
 })
+
+describe('PackDetailPage back link (MOB-006)', () => {
+  it('has a 44px touch hit area and goes back', () => {
+    mockUsePack.mockReturnValue({ data: makePack(), isLoading: false, isError: false })
+    renderPage()
+    const back = screen.getByRole('button', { name: 'Back' })
+    expect(back).toHaveClass('tap44')
+    fireEvent.click(back)
+    expect(navigateSpy).toHaveBeenCalledWith(-1)
+  })
+})

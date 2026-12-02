@@ -104,6 +104,8 @@ export function PackDetailPage() {
           <button
             type="button"
             onClick={() => navigate(-1)}
+            // Visually a small text link; .tap44 grows the hit area to 44px on touch.
+            className="tap44"
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 700,
