@@ -17,7 +17,7 @@ import type {
 const PERIODS: { id: InsightsPeriod; label: string }[] = [
   { id: 'month', label: 'Month' },
   { id: 'week', label: 'Week' },
-  { id: 'all', label: 'All Time' },
+  { id: 'all', label: 'All time' },
 ]
 
 // Friendly display for reaction slugs (mirrors FlowJokeCard's REACTIONS).
@@ -524,7 +524,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
               fontFamily: 'var(--font-sans)',
             }}
           >
-            28-Day Reach
+            28-day reach
           </div>
           <Sparkline data={overview.daily_reach_28d} />
         </section>
@@ -551,7 +551,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
               fontFamily: 'var(--font-sans)',
             }}
           >
-            28-Day Follower Growth
+            28-day follower growth
           </div>
           <Sparkline data={overview.follower_growth_28d} />
         </section>
@@ -602,7 +602,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
               letterSpacing: '-0.01em',
             }}
           >
-            Top Jokes
+            Top jokes
           </h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {top_jokes.map((joke, idx) => (
@@ -694,7 +694,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
             letterSpacing: '-0.01em',
           }}
         >
-          Audience Taste
+          Audience taste
         </h2>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {audience.top_themes.length > 0 && (

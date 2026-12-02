@@ -534,3 +534,13 @@ describe('Creator insight contrast (A11Y-010)', () => {
     expect(screen.getByText('1').style.color).toBe('var(--primary)')
   })
 })
+
+describe('Creator insight sentence case (VIS-017)', () => {
+  it('uses sentence case for the period pill and section titles', () => {
+    render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
+    expect(screen.getByRole('button', { name: 'All time' })).toBeInTheDocument()
+    expect(screen.getByText('Top jokes')).toBeInTheDocument()
+    expect(screen.getByText('Audience taste')).toBeInTheDocument()
+    expect(screen.getByText('28-day reach')).toBeInTheDocument()
+  })
+})
