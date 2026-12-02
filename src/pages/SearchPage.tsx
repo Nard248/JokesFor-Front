@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { Search as SearchIcon, X } from 'lucide-react'
 import { FlowAppShell } from '@/components/FlowAppShell'
@@ -33,6 +33,8 @@ export function SearchPage() {
   const selection = useBrowseSelection()
   const { isMobile, isTablet } = useBreakpoint()
   const columns = isMobile ? 1 : isTablet ? 2 : 3
+  const inputRef = useRef<HTMLInputElement>(null)
+  const resultsHeadingRef = useRef<HTMLDivElement>(null)
   const committedQuery = (searchParams.get('q') ?? '').trim()
   // Keep raw typing through our own URL commits. A genuine navigation restores
   // the committed query and discards the previous entry's unfinished draft.
@@ -118,6 +120,13 @@ export function SearchPage() {
   function submit(event: FormEvent) {
     event.preventDefault()
     commitQuery(input, false)
+    // On a phone the keyboard and the intro hide the results, so pressing
+    // Search changed nothing visible: close the keyboard and bring the
+    // result count into view.
+    if (isMobile) {
+      inputRef.current?.blur()
+      resultsHeadingRef.current?.scrollIntoView?.({ block: 'start' })
+    }
   }
 
   return (
@@ -134,6 +143,7 @@ export function SearchPage() {
               <div className="joke-search-input-wrap">
                 <SearchIcon size={22} aria-hidden="true" />
                 <input
+                  ref={inputRef}
                   id="joke-search-input"
                   type="search"
                   name="q"
@@ -162,7 +172,7 @@ export function SearchPage() {
           </details>
 
           <section className="joke-search-results" aria-label="Search results" aria-busy={search.isFetching}>
-            <div className="joke-search-result-heading">
+            <div className="joke-search-result-heading" ref={resultsHeadingRef}>
               <p role="status" aria-live="polite">
                 {search.isPending ? 'Searching…' : search.isError && !search.data ? 'Search unavailable' : `${totalCount.toLocaleString()} match${totalCount === 1 ? '' : 'es'}`}
                 {search.isFetching && !search.isPending && !search.isFetchingNextPage && <span> · Updating…</span>}

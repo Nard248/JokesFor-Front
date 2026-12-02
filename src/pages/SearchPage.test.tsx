@@ -209,6 +209,44 @@ describe('unified search page', () => {
     expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Search jokes')
   })
 
+  it('on phones, closes the keyboard and scrolls the result count into view on submit', async () => {
+    Object.assign(breakpoint, { isMobile: true, isTablet: false, isDesktop: false })
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    try {
+      renderPage()
+      await screen.findByText('joke-21')
+      const input = screen.getByRole('searchbox')
+      input.focus()
+      fireEvent.change(input, { target: { value: 'coffee' } })
+      fireEvent.submit(screen.getByRole('search'))
+      expect(input).not.toHaveFocus()
+      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
+      expect(scrollIntoView.mock.contexts[0]).toBe(document.querySelector('.joke-search-result-heading'))
+      expect(screen.getByTestId('location')).toHaveTextContent('q=coffee')
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
+
+  it('keeps focus in the field and does not scroll on wider screens', async () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    try {
+      renderPage()
+      await screen.findByText('joke-21')
+      const input = screen.getByRole('searchbox')
+      input.focus()
+      fireEvent.change(input, { target: { value: 'coffee' } })
+      fireEvent.submit(screen.getByRole('search'))
+      expect(input).toHaveFocus()
+      expect(scrollIntoView).not.toHaveBeenCalled()
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
+
   it('shows server query validation and lets the reader retry a failed request', async () => {
     vi.mocked(jokesAdapter.search).mockRejectedValueOnce({ response: { status: 400, data: { q: ['Use at most 32 search terms.'] } } }).mockResolvedValue(page([90]))
     renderPage(['/search?q=too+many'])
