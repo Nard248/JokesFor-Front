@@ -120,3 +120,17 @@ describe('/cookies redirect', () => {
     expect(screen.getByText(DRAFT_NOTICE)).toBeInTheDocument()
   })
 })
+
+describe('Cookie policy is factually accurate about session storage (COPY-014 / SWARM-015)', () => {
+  it('describes the session as HttpOnly cookies, not a localStorage token', async () => {
+    renderAt('/cookie-policy')
+    await screen.findByText('Cookie Policy')
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/HttpOnly cookies/)
+    expect(text).not.toMatch(/localStorage to store your session/i)
+    // localStorage is still named, but only for the consent choice.
+    const localStorageSentences = text.split(/(?<=\.)\s*/).filter((t) => /localStorage/.test(t))
+    expect(localStorageSentences.length).toBeGreaterThan(0)
+    localStorageSentences.forEach((t) => expect(t).not.toMatch(/session|token/i))
+  })
+})

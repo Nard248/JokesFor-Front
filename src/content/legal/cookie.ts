@@ -15,7 +15,9 @@ const cookie: LegalDoc = {
     {
       heading: 'Essential Storage',
       body: [
-        'We use browser localStorage to store your session authentication token and your cookie consent choice.',
+        'Your sign-in session is kept in secure, HttpOnly cookies set by our server. Scripts running on the page cannot read them.',
+        'While you are signed in, the open tab also keeps a short-lived access token (valid for 15 minutes), a security (CSRF) token and basic account details in sessionStorage. Your browser clears these when you close the tab.',
+        'We store your cookie consent choice in your browser\'s localStorage.',
         'These are strictly necessary for the service to function — without them you cannot stay logged in or have your consent preference remembered.',
         'We do not require your consent to use these essential items.',
       ],
@@ -39,7 +41,7 @@ const cookie: LegalDoc = {
     {
       heading: 'How to Change Your Consent',
       body: [
-        'You can change your cookie consent choice at any time by clearing your browser\'s localStorage for this site.',
+        'You can change your analytics choice at any time in Settings ("Analytics in this browser") while signed in, or by clearing your browser\'s localStorage for this site.',
         'After clearing, the consent banner will appear again on your next visit.',
         'You can also manage cookies via your browser settings. Note that blocking all cookies may prevent the service from working correctly.',
       ],
