@@ -34,7 +34,9 @@ export function RadioGroup({ name, value, onChange, options, label, className }:
             />
             <span className="flex flex-col">
               <span className="font-medium text-[#2E2F2F]">{opt.label}</span>
-              {opt.description && <span className="text-sm text-[#6B7280]">{opt.description}</span>}
+              {/* Secondary text token (#52525B): the muted #6B7280 fell to 4.4:1 on
+                  the selected card's #F7F0FF tint (axe color-contrast). */}
+              {opt.description && <span className="text-sm text-[var(--color-text-secondary)]">{opt.description}</span>}
             </span>
           </label>
         )
