@@ -123,7 +123,8 @@ export function DialogueLine({
             style={{
               marginLeft: 'auto',
               fontSize: 11,
-              color: isNearLimit ? '#D97706' : '#9CA3AF',
+              // Tokens with >= 4.5:1 on the line's purple tint (axe color-contrast).
+              color: isNearLimit ? 'var(--color-amber-dark)' : 'var(--color-text-secondary)',
               textAlign: 'right',
             }}
           >

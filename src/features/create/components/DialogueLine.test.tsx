@@ -98,4 +98,13 @@ describe('DialogueLine', () => {
       expect(screen.getByRole('button', { name })).toHaveStyle({ width: '44px', height: '44px' })
     }
   })
+
+  // The counter sits on the purple tint; #9CA3AF there was ~2.3:1 (axe serious).
+  it('renders the char counter in contrast-safe token colours', () => {
+    const { unmount } = render(<DialogueLine {...makeProps({ value: 'Hello' })} />)
+    expect(screen.getByText('5 / 200')).toHaveStyle({ color: 'var(--color-text-secondary)' })
+    unmount()
+    render(<DialogueLine {...makeProps({ value: 'x'.repeat(190) })} />)
+    expect(screen.getByText('190 / 200')).toHaveStyle({ color: 'var(--color-amber-dark)' })
+  })
 })
