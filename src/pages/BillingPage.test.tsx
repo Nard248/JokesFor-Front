@@ -502,3 +502,12 @@ describe('billing button hierarchy (VIS-011, SWARM-035)', () => {
     expect(container.querySelectorAll('.btn-flow-primary').length).toBeLessThanOrEqual(1)
   })
 })
+
+describe('billing copy (VIS-017)', () => {
+  beforeEach(setupDefaults)
+  it('uses sentence case for the page eyebrow', () => {
+    render(<BillingPage />, { wrapper: makeWrapper() })
+    expect(screen.getByText('Billing & plans')).toBeInTheDocument()
+    expect(screen.queryByText('Billing & Plans')).toBeNull()
+  })
+})

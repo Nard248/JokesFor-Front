@@ -165,7 +165,7 @@ export function BillingPage() {
         <div style={{ padding: '40px 0', maxWidth: 960, margin: '0 auto' }}>
           {/* Hero */}
           <div>
-            <span className="eyebrow-mono">Billing &amp; Plans</span>
+            <span className="eyebrow-mono">Billing &amp; plans</span>
             <h2
               style={{
                 marginTop: 8,

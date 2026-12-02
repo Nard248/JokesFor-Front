@@ -273,3 +273,11 @@ describe('SettingsPage — no push promises (UXR-015, COPY-008)', () => {
     expect(screen.queryByText(/ritual time/i)).toBeNull()
   })
 })
+
+describe('SettingsPage — sentence case (VIS-017)', () => {
+  it('titles the billing section "Billing & plans"', () => {
+    renderPage()
+    expect(screen.getByText('Billing & plans')).toBeInTheDocument()
+    expect(screen.queryByText('Billing & Plans')).toBeNull()
+  })
+})
