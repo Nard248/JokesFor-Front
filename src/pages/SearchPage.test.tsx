@@ -16,6 +16,8 @@ vi.mock('@/components/flowJokeData', () => ({
   jokeToFlowData: (joke: Joke) => joke,
 }))
 vi.mock('@/lib/api-adapter', () => ({ jokesAdapter: { search: vi.fn() } }))
+const breakpoint = { isMobile: false, isTablet: false, isDesktop: true }
+vi.mock('@/hooks/useBreakpoint', () => ({ useBreakpoint: () => breakpoint }))
 vi.mock('@/features/create/queries', () => ({
   useFormats: () => ({ data: [{ slug: 'oneliner', name: 'One-liner' }], isError: false }),
   useTones: () => ({ data: [{ slug: 'dad', name: 'Dad' }], isError: false }),
@@ -35,6 +37,7 @@ function renderPage(entries = ['/search']) {
 }
 beforeEach(() => {
   vi.clearAllMocks()
+  Object.assign(breakpoint, { isMobile: false, isTablet: false, isDesktop: true })
   vi.mocked(jokesAdapter.search).mockResolvedValue(page([21, 22]))
 })
 afterEach(() => { vi.useRealTimers() })
@@ -195,6 +198,15 @@ describe('unified search page', () => {
     await screen.findByText('joke-21')
     expect(screen.getByText(`${(1454).toLocaleString()} matches`)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: `Load more · 2 of ${(1454).toLocaleString()}` })).toBeInTheDocument()
+  })
+
+  it('uses a short placeholder on phones and the full hint on wider screens', () => {
+    const { unmount } = renderPage()
+    expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Try coffee, dad jokes, or a few words you remember')
+    unmount()
+    Object.assign(breakpoint, { isMobile: true, isTablet: false, isDesktop: false })
+    renderPage()
+    expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Search jokes')
   })
 
   it('shows server query validation and lets the reader retry a failed request', async () => {

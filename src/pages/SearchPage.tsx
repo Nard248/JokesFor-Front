@@ -140,7 +140,7 @@ export function SearchPage() {
                   value={input}
                   onChange={(event) => setDraft({ key: location.key, value: event.target.value, pendingSearch: null })}
                   maxLength={200}
-                  placeholder="Try coffee, dad jokes, or a few words you remember"
+                  placeholder={isMobile ? 'Search jokes' : 'Try coffee, dad jokes, or a few words you remember'}
                   aria-describedby="joke-search-help"
                   autoComplete="off"
                 />
