@@ -1,7 +1,7 @@
 import { DiscoveryPicker } from '@/features/discovery/DiscoveryPicker'
-import { useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { Bell, Plus, Home, Compass, Search, Bookmark, User, LogIn, type LucideIcon } from 'lucide-react'
+import { Bell, Plus, Home, Compass, Search, Bookmark, User, LogIn, ChevronDown, type LucideIcon } from 'lucide-react'
 import { useAuth } from '@/features/auth'
 import { useStreak } from '@/features/streak'
 import { useUnseenSubmissionChange } from '@/features/create/store'
@@ -140,12 +140,115 @@ const CONTENT_MAX_WIDTH = 1200
 /** Height reserved under mobile content so nothing hides behind the tab bar. */
 const MOBILE_BOTTOM_CLEARANCE = 'calc(64px + env(safe-area-inset-bottom))'
 
-type OpenMenu = 'profile' | 'notifications' | null
+type OpenMenu = 'profile' | 'notifications' | 'more' | null
+
+/** Below this width the full top nav (8 items for a signed-in account) wrapped
+ *  to two rows (119 px header at 1024–1280), so the secondary destinations fold
+ *  into a "More" menu. */
+const NAV_FOLD_BELOW = 1366
+const FOLDED_NAV_KEYS: ReadonlySet<FlowNavKey> = new Set<FlowNavKey>(['communities', 'trending', 'daily'])
+/** Narrow tablets (640–799) cannot fit the logo wordmark, five links and the
+ *  action cluster in one row: the wordmark becomes screen-reader-only and
+ *  Studio (also reachable from the "+" button) folds into More as well. */
+const NARROW_NAV_BELOW = 800
+const NARROW_FOLDED_NAV_KEYS: ReadonlySet<FlowNavKey> = new Set<FlowNavKey>([...FOLDED_NAV_KEYS, 'studio'])
+
+type NavItem = readonly [FlowNavKey, string, string]
+
+function navLinkStyle(isCurrent: boolean, compact: boolean): React.CSSProperties {
+  return {
+    color: isCurrent ? '#1A1A1A' : '#52525B',
+    fontFamily: 'var(--font-display)',
+    fontWeight: 600,
+    fontSize: compact ? 13 : 14,
+    textDecoration: 'none',
+    padding: compact ? '6px 10px' : '8px 14px',
+    borderRadius: 9999,
+    background: isCurrent ? '#fff' : 'transparent',
+    border: isCurrent ? '1px solid #E9E8E7' : '1px solid transparent',
+    whiteSpace: 'nowrap',
+  }
+}
+
+/** "More" disclosure for the folded nav items: a button + a list of links.
+ *  Closes on outside click, Escape (focus returns to the button) or a pick. */
+function MoreNavMenu({ items, current, open, compact, onToggle, onClose }: {
+  items: ReadonlyArray<NavItem>
+  current: ActiveKey | null
+  open: boolean
+  compact: boolean
+  onToggle: () => void
+  onClose: () => void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const panelId = useId()
+  const holdsCurrent = items.some(([key]) => key === current)
+
+  useEffect(() => {
+    if (!open) return
+    function handleClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose()
+    }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        onClose()
+        buttonRef.current?.focus()
+      }
+    }
+    document.addEventListener('mousedown', handleClick)
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('mousedown', handleClick)
+      document.removeEventListener('keydown', handleKey)
+    }
+  }, [open, onClose])
+
+  return (
+    <div ref={ref} style={{ position: 'relative', flexShrink: 0 }}>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={onToggle}
+        style={{ ...navLinkStyle(holdsCurrent, compact), display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}
+      >
+        More
+        <ChevronDown size={14} aria-hidden="true" />
+      </button>
+      {open && (
+        <ul
+          id={panelId}
+          className="dropdown-enter"
+          style={{
+            position: 'absolute', top: 'calc(100% + 8px)', left: 0, zIndex: 50, minWidth: 180,
+            margin: 0, padding: 6, listStyle: 'none', background: '#fff', border: '1px solid #E9E8E7',
+            borderRadius: 14, boxShadow: '0 16px 40px rgba(15, 14, 18, 0.14)',
+          }}
+        >
+          {items.map(([key, label, to]) => (
+            <li key={key}>
+              <Link
+                to={to}
+                aria-current={current === key ? 'page' : undefined}
+                onClick={onClose}
+                style={{ ...navLinkStyle(current === key, false), display: 'flex', alignItems: 'center', minHeight: 44, borderRadius: 10 }}
+              >
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
 
 export function FlowAppShell({ active, children, hideStreak, showContentSelection }: FlowAppShellProps) {
   const showPicker = showContentSelection ?? (active !== undefined && SCOPED_SURFACES.has(active))
   const { user, isAuthenticated } = useAuth()
-  const { isMobile, isTablet, isDesktop } = useBreakpoint()
+  const { isMobile, isTablet, isDesktop, width } = useBreakpoint()
   // Real streak data — only fetched if authenticated (hook handles unauth gracefully).
   const { data: streak } = useStreak()
   const streakDays = streak?.current_count ?? 0
@@ -168,6 +271,7 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null)
   const toggle = (which: Exclude<OpenMenu, null>) =>
     setOpenMenu((prev) => (prev === which ? null : which))
+  const closeMenu = () => setOpenMenu(null)
 
   const showStreak = !hideStreak && isAuthenticated && streakDays > 0 && isDesktop
 
@@ -178,12 +282,17 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
     ...BOTTOM_TABS_BASE.map((tab) => (tab.key === 'today' && !isAuthenticated ? { ...tab, to: ANON_TODAY_HREF } : tab)),
     isAuthenticated ? PROFILE_TAB : SIGNIN_TAB,
   ]
-  const navItems: ReadonlyArray<readonly [FlowNavKey, string, string]> = isAuthenticated
+  const navItems: ReadonlyArray<NavItem> = isAuthenticated
     ? [...NAV_ITEMS, STUDIO_ITEM]
     : NAV_ITEMS.filter(([key]) => key !== 'daily').map(([key, label, to]) =>
         key === 'today' ? ([key, label, ANON_TODAY_HREF] as const) : ([key, label, to] as const),
       )
   const currentNav: ActiveKey | null = !isAuthenticated && current === 'daily' ? 'today' : current
+  const foldNav = !isMobile && width < NAV_FOLD_BELOW
+  const narrowNav = !isMobile && width < NARROW_NAV_BELOW
+  const folded = narrowNav ? NARROW_FOLDED_NAV_KEYS : FOLDED_NAV_KEYS
+  const inlineNavItems = foldNav ? navItems.filter(([key]) => !folded.has(key)) : navItems
+  const moreNavItems = foldNav ? navItems.filter(([key]) => folded.has(key)) : []
   const currentTab: TabKey | null = current === null ? null : (MOBILE_TAB_PARENT[current] ?? current)
   const tabIsActive = (tab: BottomTab): boolean => tab.key === currentTab
 
@@ -210,7 +319,10 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
             style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: '#1A1A1A' }}
           >
             <img src="/Logos/appicon_purple.svg" alt="" style={{ width: 32, height: 32, borderRadius: 8 }} />
-            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 18, letterSpacing: '-0.01em' }}>
+            <span
+              className={narrowNav ? 'sr-only' : undefined}
+              style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 18, letterSpacing: '-0.01em' }}
+            >
               JokesFor
             </span>
           </Link>
@@ -218,33 +330,32 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
           {!isMobile && (
             <nav
               aria-label="Main"
-              style={{ display: 'flex', alignItems: 'center', gap: isTablet ? 2 : 4, flexWrap: 'wrap' }}
+              style={{ display: 'flex', alignItems: 'center', gap: isTablet ? 2 : 4, flexWrap: 'nowrap', minWidth: 0 }}
             >
-              {navItems.map(([key, label, to]) => (
+              {inlineNavItems.map(([key, label, to]) => (
                 <Link
                   key={key}
                   to={to}
                   aria-current={currentNav === key ? 'page' : undefined}
-                  style={{
-                    color: currentNav === key ? '#1A1A1A' : '#52525B',
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 600,
-                    fontSize: isTablet ? 13 : 14,
-                    textDecoration: 'none',
-                    padding: isTablet ? '6px 10px' : '8px 14px',
-                    borderRadius: 9999,
-                    background: currentNav === key ? '#fff' : 'transparent',
-                    border: currentNav === key ? '1px solid #E9E8E7' : '1px solid transparent',
-                    whiteSpace: 'nowrap',
-                  }}
+                  style={navLinkStyle(currentNav === key, isTablet)}
                 >
                   {label}
                 </Link>
               ))}
+              {moreNavItems.length > 0 && (
+                <MoreNavMenu
+                  items={moreNavItems}
+                  current={currentNav}
+                  open={openMenu === 'more'}
+                  compact={isTablet}
+                  onToggle={() => toggle('more')}
+                  onClose={closeMenu}
+                />
+              )}
             </nav>
           )}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 14, flexShrink: 0 }}>
           {showStreak && (
             <span className="streak-chip streak-chip-enter">
               <span className="dot">🔥</span>

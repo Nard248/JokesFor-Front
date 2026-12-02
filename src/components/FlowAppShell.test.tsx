@@ -9,7 +9,7 @@
  *  - Wrapped in MemoryRouter because FlowAppShell uses <Link> and useLocation.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 // ── Mock useAuth ─────────────────────────────────────────────────────────────
@@ -23,13 +23,16 @@ vi.mock('@/features/streak', () => ({
   useStreak: () => ({ data: null }),
 }))
 
-// ── Mock useBreakpoint (default: desktop) so we can flip mobile/desktop per test ─
-const mockUseBreakpoint = vi.fn(() => ({ isMobile: false, isTablet: false, isDesktop: true, width: 1280 }))
+// ── Mock useBreakpoint (default: wide desktop) so we can flip mobile/desktop per test ─
+// Wide desktop (≥1366) shows every nav item inline; setLaptop() is the 1024–1365
+// band where the secondary items fold into "More".
+const mockUseBreakpoint = vi.fn(() => ({ isMobile: false, isTablet: false, isDesktop: true, width: 1440 }))
 vi.mock('@/hooks/useBreakpoint', () => ({
   useBreakpoint: () => mockUseBreakpoint(),
   BREAKPOINTS: { mobile: 640, desktop: 1024 },
 }))
-const setDesktop = () => mockUseBreakpoint.mockReturnValue({ isMobile: false, isTablet: false, isDesktop: true, width: 1280 })
+const setDesktop = () => mockUseBreakpoint.mockReturnValue({ isMobile: false, isTablet: false, isDesktop: true, width: 1440 })
+const setLaptop = () => mockUseBreakpoint.mockReturnValue({ isMobile: false, isTablet: false, isDesktop: true, width: 1280 })
 const setTablet = () => mockUseBreakpoint.mockReturnValue({ isMobile: false, isTablet: true, isDesktop: false, width: 768 })
 const setMobile = () => mockUseBreakpoint.mockReturnValue({ isMobile: true, isTablet: false, isDesktop: false, width: 375 })
 
@@ -412,5 +415,82 @@ describe('FlowAppShell — anonymous Today', () => {
       </MemoryRouter>
     )
     expect(screen.getByRole('link', { name: 'Today' }).getAttribute('href')).toBe('/flow-canvas')
+  })
+})
+
+describe('FlowAppShell — narrow desktop/tablet nav folds into More (no wrapped header)', () => {
+  function renderAt(path: string) {
+    mockUseAuth.mockReturnValue({
+      user: { first_name: 'Test', username: 'testuser', email: 'test@example.com' },
+      isAuthenticated: true,
+      isLoading: false,
+    })
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <FlowAppShell>
+          <div>content</div>
+        </FlowAppShell>
+      </MemoryRouter>
+    )
+  }
+  const main = () => screen.getByRole('navigation', { name: 'Main' })
+
+  const setWideTablet = () => mockUseBreakpoint.mockReturnValue({ isMobile: false, isTablet: true, isDesktop: false, width: 900 })
+  it.each([['laptop 1280', setLaptop], ['tablet 900', setWideTablet]])(
+    '%s: Communities, Trending and Daily move into a closed More menu; the nav never wraps',
+    (_label, setSize) => {
+      setSize()
+      renderAt('/explore')
+      expect(main().style.flexWrap).toBe('nowrap')
+      for (const name of ['Today', 'Explore', 'Search', 'Library', 'Studio']) {
+        expect(screen.getByRole('link', { name })).toBeInTheDocument()
+      }
+      for (const name of ['Communities', 'Trending', 'Daily']) {
+        expect(screen.queryByRole('link', { name })).toBeNull()
+      }
+      const more = screen.getByRole('button', { name: 'More' })
+      expect(more).toHaveAttribute('aria-expanded', 'false')
+      fireEvent.click(more)
+      expect(more).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByRole('link', { name: 'Trending' }).getAttribute('href')).toBe('/trending')
+      expect(screen.getByRole('link', { name: 'Communities' }).getAttribute('href')).toBe('/communities')
+      expect(screen.getByRole('link', { name: 'Daily' }).getAttribute('href')).toBe('/daily')
+    },
+  )
+
+  it('Escape closes the More menu and returns focus to the button', () => {
+    setLaptop()
+    renderAt('/explore')
+    const more = screen.getByRole('button', { name: 'More' })
+    fireEvent.click(more)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('link', { name: 'Trending' })).toBeNull()
+    expect(document.activeElement).toBe(more)
+  })
+
+  it('on a folded section the current link sits inside More (still exactly one current item)', () => {
+    setLaptop()
+    renderAt('/trending')
+    expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    const current = Array.from(document.querySelectorAll('[aria-current="page"]')).map((el) => el.textContent)
+    expect(current).toEqual(['Trending'])
+  })
+
+  it('narrow tablet (<800): Studio also folds into More and the wordmark stays only as an accessible name', () => {
+    mockUseBreakpoint.mockReturnValue({ isMobile: false, isTablet: true, isDesktop: false, width: 700 })
+    renderAt('/create')
+    expect(screen.queryByRole('link', { name: 'Studio' })).toBeNull()
+    expect(screen.getByText('JokesFor')).toHaveClass('sr-only')
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    expect(screen.getByRole('link', { name: 'Studio' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('wide desktop (≥1366) shows every item inline and no More button', () => {
+    setDesktop()
+    renderAt('/explore')
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Communities' })).toBeInTheDocument()
   })
 })
