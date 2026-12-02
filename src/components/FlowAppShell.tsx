@@ -55,7 +55,9 @@ const NAV_ITEMS: ReadonlyArray<readonly [FlowNavKey, string, string]> = [
   ['search', 'Search', '/search'],
   ['trending', 'Trending', '/trending'],
   ['daily', 'Daily', '/daily'],
-  ['favorites', 'Favorites', '/favorites'],
+  // No Favorites item: nothing in the app adds a favourite (Save goes to the
+  // Library), so it was a permanently empty destination. /favorites still
+  // resolves and lights Library.
   ['library', 'Library', '/library'],
 ]
 /** Creator Studio — shown to signed-in accounts (anyone can start creating). */

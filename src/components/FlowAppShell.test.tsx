@@ -96,14 +96,21 @@ describe('FlowAppShell', () => {
     expect(screen.getByText('content')).toBeInTheDocument()
   })
 
-  it('exposes nav links for Trending, Daily and Favorites (reachable from the canonical shell)', () => {
+  it('exposes nav links for Trending and Daily (reachable from the canonical shell)', () => {
     renderShell(true)
     expect(screen.getByRole('link', { name: 'Trending' }).getAttribute('href')).toBe('/trending')
     expect(screen.getByRole('link', { name: 'Daily' }).getAttribute('href')).toBe('/daily')
-    expect(screen.getByRole('link', { name: 'Favorites' }).getAttribute('href')).toBe('/favorites')
     // Existing entries still present.
     expect(screen.getByRole('link', { name: 'Explore' }).getAttribute('href')).toBe('/explore')
     expect(screen.getByRole('link', { name: 'Library' }).getAttribute('href')).toBe('/library')
+  })
+
+  it('has no Favorites nav item (Save goes to the Library; Favorites was a permanent dead end)', () => {
+    renderShell(true)
+    expect(screen.queryByRole('link', { name: 'Favorites' })).toBeNull()
+    setMobile()
+    renderShell(true)
+    expect(screen.queryByRole('link', { name: 'Favorites' })).toBeNull()
   })
 
   it('active is optional — renders without active prop and no nav item is highlighted', () => {
