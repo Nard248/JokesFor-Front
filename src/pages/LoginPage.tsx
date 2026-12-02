@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router'
 import { ArrowRight, Loader2, Flame } from 'lucide-react'
 import type { AxiosError } from 'axios'
@@ -24,6 +24,11 @@ interface ApiError {
   detail?: string
 }
 
+interface FieldErrors {
+  email?: string
+  password?: string
+}
+
 export function LoginPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -33,8 +38,23 @@ export function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+
+  const emailId = useId()
+  const passwordId = useId()
+  const formErrorId = useId()
+  const emailRef = useRef<HTMLInputElement>(null)
+  const passwordRef = useRef<HTMLInputElement>(null)
 
   const loginMutation = useLogin()
+
+  const showFieldErrors = (next: FieldErrors) => {
+    setFieldErrors(next)
+    // Move focus to the first invalid field so keyboard and screen-reader
+    // users land on what needs fixing instead of on <body>.
+    if (next.email) emailRef.current?.focus()
+    else if (next.password) passwordRef.current?.focus()
+  }
 
   const handleGoogleSignIn = () => {
     setError(null)
@@ -52,6 +72,15 @@ export function LoginPage() {
     e.preventDefault()
     setError(null)
 
+    const missing: FieldErrors = {}
+    if (!email.trim()) missing.email = 'Enter your email address.'
+    if (!password) missing.password = 'Enter your password.'
+    if (missing.email || missing.password) {
+      showFieldErrors(missing)
+      return
+    }
+    setFieldErrors({})
+
     loginMutation.mutate(
       { email, password },
       {
@@ -60,8 +89,8 @@ export function LoginPage() {
           const axiosError = err as AxiosError<ApiError>
           const data = axiosError.response?.data
           if (data?.non_field_errors) setError(data.non_field_errors[0])
-          else if (data?.email) setError(`Email: ${data.email[0]}`)
-          else if (data?.password) setError(`Password: ${data.password[0]}`)
+          else if (data?.email || data?.password)
+            showFieldErrors({ email: data.email?.[0], password: data.password?.[0] })
           else if (data?.detail) setError(data.detail)
           else setError('Unable to login. Please check your credentials.')
         },
@@ -114,6 +143,7 @@ export function LoginPage() {
 
         {error && (
           <div
+            id={formErrorId}
             role="alert"
             style={{
               marginTop: 24,
@@ -169,12 +199,28 @@ export function LoginPage() {
             <div style={{ flex: 1, height: 1, background: '#E9E8E7' }} />
           </div>
 
-          <FormField label="Email">
-            <FlowInput value={email} onChange={setEmail} placeholder="you@studio.com" type="email" autoComplete="email" autoFocus />
+          <FormField label="Email" htmlFor={emailId} error={fieldErrors.email}>
+            <FlowInput
+              id={emailId}
+              inputRef={emailRef}
+              value={email}
+              onChange={(v) => {
+                setEmail(v)
+                if (fieldErrors.email) setFieldErrors((f) => ({ ...f, email: undefined }))
+              }}
+              placeholder="you@studio.com"
+              type="email"
+              autoComplete="email"
+              autoFocus
+              error={fieldErrors.email}
+              describedBy={error ? formErrorId : undefined}
+            />
           </FormField>
 
           <FormField
             label="Password"
+            htmlFor={passwordId}
+            error={fieldErrors.password}
             extra={
               <Link
                 to="/forgot-password"
@@ -191,7 +237,20 @@ export function LoginPage() {
               </Link>
             }
           >
-            <FlowInput value={password} onChange={setPassword} placeholder="•••••••••" type="password" autoComplete="current-password" />
+            <FlowInput
+              id={passwordId}
+              inputRef={passwordRef}
+              value={password}
+              onChange={(v) => {
+                setPassword(v)
+                if (fieldErrors.password) setFieldErrors((f) => ({ ...f, password: undefined }))
+              }}
+              placeholder="•••••••••"
+              type="password"
+              autoComplete="current-password"
+              error={fieldErrors.password}
+              describedBy={error ? formErrorId : undefined}
+            />
           </FormField>
 
           <button
@@ -421,10 +480,16 @@ function BrandPanel() {
 
 function FormField({
   label,
+  htmlFor,
+  error,
   extra,
   children,
 }: {
   label: string
+  /** id of the input this label names (from useId) — gives the field an accessible name. */
+  htmlFor: string
+  /** Field-level error, rendered under the input with id `${htmlFor}-error`. */
+  error?: string
   extra?: React.ReactNode
   children: React.ReactNode
 }) {
@@ -432,6 +497,7 @@ function FormField({
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
         <label
+          htmlFor={htmlFor}
           style={{
             fontFamily: 'var(--font-display)',
             fontWeight: 700,
@@ -446,11 +512,22 @@ function FormField({
         {extra}
       </div>
       {children}
+      {error && (
+        <p id={`${htmlFor}-error`} style={{ margin: '6px 0 0', fontSize: 13, color: '#A02B16' }}>
+          {error}
+        </p>
+      )}
     </div>
   )
 }
 
 interface FlowInputProps {
+  id: string
+  inputRef?: React.Ref<HTMLInputElement>
+  /** When set, the input is marked invalid and described by its `${id}-error` message. */
+  error?: string
+  /** Extra element id that describes the input (e.g. the form-level error). */
+  describedBy?: string
   value: string
   onChange: (v: string) => void
   placeholder?: string
@@ -459,9 +536,25 @@ interface FlowInputProps {
   autoFocus?: boolean
 }
 
-function FlowInput({ value, onChange, placeholder, type = 'text', autoComplete, autoFocus }: FlowInputProps) {
+function FlowInput({
+  id,
+  inputRef,
+  error,
+  describedBy,
+  value,
+  onChange,
+  placeholder,
+  type = 'text',
+  autoComplete,
+  autoFocus,
+}: FlowInputProps) {
+  const describedByIds = [error ? `${id}-error` : null, describedBy].filter(Boolean).join(' ')
   return (
     <input
+      id={id}
+      ref={inputRef}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={describedByIds || undefined}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
@@ -495,6 +588,7 @@ function LoginStyles() {
         outline: none; transition: box-shadow 0.12s ease, border-color 0.12s ease;
       }
       .flow-input:focus { border-color: #6A1CF6; box-shadow: 0 0 0 4px #F2E9FF; }
+      .flow-input[aria-invalid="true"] { border-color: #A02B16; }
       .btn-flow-primary {
         height: 48px; padding: 0 24px; border: 0; border-radius: 9999px;
         font-family: var(--font-sans); font-weight: 700; font-size: 15px;

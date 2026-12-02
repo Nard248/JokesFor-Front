@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ArrowRight, Mail, Check, ArrowLeft } from 'lucide-react'
 import type { AxiosError } from 'axios'
@@ -67,6 +67,8 @@ function RequestResetForm() {
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
   const reset = usePasswordReset()
+  const emailId = useId()
+  const errorId = useId()
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -174,6 +176,7 @@ function RequestResetForm() {
 
       {error && (
         <div
+          id={errorId}
           role="alert"
           style={{
             marginTop: 16,
@@ -192,6 +195,7 @@ function RequestResetForm() {
       <form onSubmit={handleSubmit} style={{ marginTop: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div>
           <label
+            htmlFor={emailId}
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 700,
@@ -204,8 +208,11 @@ function RequestResetForm() {
             Email
           </label>
           <div style={{ position: 'relative' }}>
-            <Mail size={16} color="#52525B" style={{ position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)' }} />
+            <Mail size={16} color="#52525B" aria-hidden="true" style={{ position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)' }} />
             <input
+              id={emailId}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? errorId : undefined}
               type="email"
               required
               value={email}
@@ -257,6 +264,8 @@ function ResetPasswordForm({ uid, token }: { uid: string; token: string }) {
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
   const confirmReset = usePasswordResetConfirm()
+  const passwordId = useId()
+  const confirmId = useId()
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -384,8 +393,11 @@ function ResetPasswordForm({ uid, token }: { uid: string; token: string }) {
 
       <form onSubmit={handleSubmit} style={{ marginTop: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div>
-          <label className="forgot-label">New password</label>
+          <label className="forgot-label" htmlFor={passwordId}>
+            New password
+          </label>
           <input
+            id={passwordId}
             type="password"
             required
             value={password}
@@ -398,8 +410,11 @@ function ResetPasswordForm({ uid, token }: { uid: string; token: string }) {
         </div>
 
         <div>
-          <label className="forgot-label">Confirm password</label>
+          <label className="forgot-label" htmlFor={confirmId}>
+            Confirm password
+          </label>
           <input
+            id={confirmId}
             type="password"
             required
             value={confirm}
@@ -439,6 +454,7 @@ function FormStyles() {
         outline: none; transition: box-shadow 0.12s ease, border-color 0.12s ease;
       }
       .forgot-input:focus { border-color: #6A1CF6; box-shadow: 0 0 0 4px #F2E9FF; }
+      .forgot-input[aria-invalid="true"] { border-color: #A02B16; }
       .btn-flow-primary {
         height: 48px; padding: 0 24px; border: 0; border-radius: 9999px;
         font-family: var(--font-sans); font-weight: 700; font-size: 15px;
