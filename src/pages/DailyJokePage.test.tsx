@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { HelmetProvider } from 'react-helmet-async'
 
@@ -112,11 +112,16 @@ describe('DailyJokePage — history', () => {
     expect(screen.queryByText(/this selection/)).toBeNull()
   })
 
-  it('uses selection-specific copy only when a selection filters an empty history', () => {
+  // English-only MVP (owner decision 2026-12-03, decisions.md conflict 7): the
+  // empty-history copy is neutral in every mode and never points at a language
+  // picker, even when a stored selection still narrows the history.
+  it('uses neutral copy for an empty history even when a selection is stored', () => {
     mockUseHistory.mockReturnValue({ data: [], isLoading: false, isError: false })
     useDiscoveryStore.getState().setSelection({ ...EMPTY_SELECTION, language: 'fr' })
     renderPage()
-    expect(screen.getByText(/No history for this selection yet/)).toBeDefined()
+    expect(screen.getByText(/No history yet/)).toBeDefined()
+    expect(screen.queryByText(/this selection/)).toBeNull()
+    expect(screen.queryByText(/joke languages/)).toBeNull()
   })
 
   it('uses neutral copy for an empty, unfiltered history', () => {
@@ -130,6 +135,47 @@ describe('DailyJokePage — history', () => {
     mockUseHistory.mockReturnValue({ data: undefined, isLoading: false, isError: true })
     renderPage()
     expect(screen.getByText(/History could not be loaded/)).toBeDefined()
+  })
+})
+
+describe('DailyJokePage — truthful personalization copy (COPY-003)', () => {
+  it('does not claim "Picked for you" to a signed-out reader', () => {
+    mockUseAuth.mockReturnValue({ isAuthenticated: false })
+    renderPage()
+    expect(screen.queryByText(/picked for you/i)).toBeNull()
+    expect(screen.getByText('One per morning. Fresh.')).toBeDefined()
+  })
+
+  it('says "Picked for you" to a signed-in reader (their daily pick is personalized)', () => {
+    renderPage()
+    expect(screen.getByText(/picked for you/i)).toBeDefined()
+  })
+
+  it('has no hand-picked claim in the page description', async () => {
+    mockUseAuth.mockReturnValue({ isAuthenticated: false })
+    renderPage()
+    await waitFor(() => {
+      const meta = document.head.querySelector('meta[name="description"]')
+      expect(meta?.getAttribute('content')).toMatch(/fresh joke every day/i)
+    })
+    expect(document.head.querySelector('meta[name="description"]')?.getAttribute('content')).not.toMatch(/hand-picked/i)
+  })
+})
+
+describe('DailyJokePage — empty today state (English-only MVP)', () => {
+  it('shows neutral copy and an Explore link when no daily joke exists', () => {
+    mockUseAuth.mockReturnValue({ isAuthenticated: false })
+    mockUseTodaysJoke.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: { response: { status: 404 } },
+      refetch: vi.fn(),
+    })
+    renderPage()
+    expect(screen.getByText('No daily joke yet.')).toBeDefined()
+    expect(screen.getByText('Explore the collection.')).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Explore jokes' }).getAttribute('href')).toBe('/explore')
+    expect(screen.queryByText(/language|country|culture/i)).toBeNull()
   })
 })
 
