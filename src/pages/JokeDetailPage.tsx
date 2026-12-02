@@ -244,6 +244,13 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
   const flowData = converted ? { ...converted, provenance: undefined } : null
   const provenance = jokeProvenance(joke)
 
+  // The page's h1 is the setup or first line. Bodies drawn by the nested card
+  // (media, knock-knock) and long stories get a visually hidden h1 instead. A
+  // locked joke's `text` may carry the withheld payoff, so it never feeds it.
+  const formatName = typeof joke.format === 'object' && joke.format?.name ? joke.format.name : null
+  const heading = joke.setup || (formatName ? `${formatName} joke` : 'A joke on JokesFor')
+  const textIsHeading = !!joke.text && joke.text.length <= 160
+
   const themes = joke.themes ?? joke.context_tags ?? []
   const categories = joke.categories ?? joke.tones ?? []
 
@@ -354,7 +361,12 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
         {/* Body */}
         {locked ? (
           (joke.media?.length ?? 0) > 0 ? (
-            flowData ? <FlowJokeCard joke={flowData} big source={source} hideActions /> : null
+            flowData ? (
+              <>
+                <h1 className="sr-only">{heading}</h1>
+                <FlowJokeCard joke={flowData} big source={source} hideActions />
+              </>
+            ) : null
           ) : (
           <div data-testid="detail-locked">
             {joke.setup && (
@@ -362,7 +374,7 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
                 <span lang="en" className="eyebrow-mono" style={{ color: '#6A1CF6' }}>
                   Setup
                 </span>
-                <div
+                <h1
                   style={{
                     fontFamily: 'var(--font-display)',
                     fontWeight: 600,
@@ -373,9 +385,10 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
                   }}
                 >
                   {joke.setup}
-                </div>
+                </h1>
               </>
             )}
+            {!joke.setup && <h1 className="sr-only">{heading}</h1>}
             <span lang="en" className="eyebrow-mono" style={{ color: '#6A1CF6', marginTop: 24, display: 'block' }}>
               Punchline
             </span>
@@ -400,13 +413,18 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
           </div>
           )
         ) : (joke.media?.length ?? 0) > 0 ? (
-          flowData ? <FlowJokeCard joke={flowData} big source={source} hideActions /> : null
+          flowData ? (
+            <>
+              <h1 className="sr-only">{heading}</h1>
+              <FlowJokeCard joke={flowData} big source={source} hideActions />
+            </>
+          ) : null
         ) : joke.setup && joke.punchline ? (
           <>
             <span lang="en" className="eyebrow-mono" style={{ color: '#6A1CF6' }}>
               Setup
             </span>
-            <div
+            <h1
               style={{
                 fontFamily: 'var(--font-display)',
                 fontWeight: 600,
@@ -417,7 +435,7 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
               }}
             >
               {joke.setup}
-            </div>
+            </h1>
             <span lang="en" className="eyebrow-mono" style={{ color: '#6A1CF6', marginTop: 24, display: 'block' }}>
               Punchline
             </span>
@@ -436,9 +454,12 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
             </div>
           </>
         ) : joke.lines && joke.lines.length > 0 && flowData ? (
-          <FlowJokeCard joke={flowData} big hideActions />
-        ) : (
-          <div
+          <>
+            <h1 className="sr-only">{heading}</h1>
+            <FlowJokeCard joke={flowData} big hideActions />
+          </>
+        ) : textIsHeading ? (
+          <h1
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 900,
@@ -449,7 +470,23 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
             }}
           >
             {joke.text}
-          </div>
+          </h1>
+        ) : (
+          <>
+            <h1 className="sr-only">{truncate(joke.text ?? heading, 60)}</h1>
+            <div
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontWeight: 900,
+                fontSize: 'clamp(1.75rem, 4vw, 3rem)',
+                letterSpacing: '-0.02em',
+                color: '#1A1A1A',
+                lineHeight: 1.1,
+              }}
+            >
+              {joke.text}
+            </div>
+          </>
         )}
 
         {/* Action row */}

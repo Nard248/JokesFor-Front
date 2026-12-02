@@ -277,3 +277,37 @@ describe('JokeDetailPage — one set of actions (UXR-022)', () => {
     expect(screen.getAllByRole('button', { name: /LOL/ })).toHaveLength(1)
   })
 })
+
+describe('JokeDetailPage — one h1 per joke page (A11Y-014)', () => {
+  it('the setup is the h1', async () => {
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Why did the scarecrow win an award?' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+  })
+
+  it('a one-liner is its own h1', async () => {
+    getJokeMock.mockResolvedValue({
+      data: { ...JOKE, setup: null, punchline: null, text: 'I used to be a banker but I lost interest.', format: { id: 1, name: 'One-liner', slug: 'oneliner' } },
+    })
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: 'I used to be a banker but I lost interest.' })).toBeInTheDocument()
+  })
+
+  it('a knock-knock page names its format in the h1', async () => {
+    getJokeMock.mockResolvedValue({
+      data: { ...JOKE, setup: null, punchline: null, text: 'Knock knock.', format: { id: 5, name: 'Knock-knock', slug: 'knock' }, lines: ['Knock knock.', "Who's there?"] },
+    })
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Knock-knock joke' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+  })
+
+  it('a locked joke without a setup never puts its text in the h1', async () => {
+    getJokeMock.mockResolvedValue({
+      data: { ...JOKE, setup: null, punchline: null, is_locked: true, text: 'Withheld payoff text', format: { id: 7, name: 'Story', slug: 'story' } },
+    })
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Story joke' })).toBeInTheDocument()
+    expect(screen.queryByText(/withheld payoff/i)).toBeNull()
+  })
+})
