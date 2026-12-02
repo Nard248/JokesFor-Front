@@ -977,7 +977,7 @@ function TopJokestersAndSpecial({
   isMobile?: boolean
 }) {
   // Backend returns either {results: [...]} or [...] directly. Normalize.
-  type Row = { name: string; username?: string; punchlineCount?: number; punchline_count?: number; rank?: number; top_vibes?: { slug: string; label: string; icon: string }[] }
+  type Row = { id?: number; name: string; username?: string; punchlineCount?: number; punchline_count?: number; rank?: number; top_vibes?: { slug: string; label: string; icon: string }[] }
   let realList: Row[] = []
   if (Array.isArray(realJokesters)) {
     realList = realJokesters as Row[]
@@ -995,6 +995,7 @@ function TopJokestersAndSpecial({
 
   // Real leaderboard only — no fabricated fallback list.
   const jokesters = realList.slice(0, 5).map((j, i) => ({
+    id: j.id,
     rank: j.rank ?? i + 1,
     name: j.name,
     handle: j.username ? `@${j.username}` : '',
@@ -1046,8 +1047,9 @@ function TopJokestersAndSpecial({
         </div>
         <div style={{ marginTop: 18, display: 'flex', flexDirection: 'column' }}>
           {jokesters.map((j, i) => (
-            <div
+            <JokesterRowShell
               key={j.rank}
+              creatorId={j.id}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -1112,7 +1114,7 @@ function TopJokestersAndSpecial({
                   punchlines
                 </div>
               </div>
-            </div>
+            </JokesterRowShell>
           ))}
         </div>
       </div>
@@ -1237,6 +1239,16 @@ function TopJokestersAndSpecial({
       </div>
       )}
     </div>
+  )
+}
+
+/** A leaderboard row: a link to the creator's profile when we know their id (UXR-014). */
+function JokesterRowShell({ creatorId, style, children }: { creatorId?: number; style: React.CSSProperties; children: React.ReactNode }) {
+  if (creatorId == null) return <div style={style}>{children}</div>
+  return (
+    <Link to={`/creators/${creatorId}`} style={{ ...style, color: 'inherit', textDecoration: 'none' }}>
+      {children}
+    </Link>
   )
 }
 

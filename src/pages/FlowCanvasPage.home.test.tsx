@@ -15,6 +15,7 @@ const m = vi.hoisted(() => ({
   roll: vi.fn(),
   featuredPack: undefined as unknown,
   inProgress: undefined as unknown,
+  jokesters: undefined as unknown,
 }))
 
 vi.mock('@/features/auth', () => ({ useAuth: () => ({ user: m.user }) }))
@@ -27,7 +28,7 @@ vi.mock('@/features/packs', () => ({ useFeaturedPack: () => ({ data: m.featuredP
 vi.mock('@/features/jokes', () => ({ useJokeSearch: () => ({}) }))
 vi.mock('@/features/saved-jokes', () => ({ useSaveJoke: () => ({ mutate: vi.fn() }) }))
 vi.mock('@/features/daily-joke', () => ({ useDailyJokeHistory: () => ({}) }))
-vi.mock('@/features/trending', () => ({ useTopJokesters: () => ({}) }))
+vi.mock('@/features/trending', () => ({ useTopJokesters: () => ({ data: m.jokesters }) }))
 
 import { FlowCanvasPage } from './FlowCanvasPage'
 
@@ -58,6 +59,7 @@ beforeEach(() => {
   m.roll = vi.fn()
   m.featuredPack = undefined
   m.inProgress = undefined
+  m.jokesters = undefined
 })
 
 describe('home greeting (VIS-001)', () => {
@@ -106,5 +108,18 @@ describe('home quick actions (QA-009, COPY-007)', () => {
     for (const label of [/yesterday/i, /^skip$/i, /save list/i, /taste profile/i]) {
       expect(screen.queryByRole('button', { name: label })).toBeNull()
     }
+  })
+})
+
+describe('top jokesters (UXR-014)', () => {
+  it('each row links to the creator profile', () => {
+    // Shape the trending adapter returns (topJokesterFromDTO).
+    m.jokesters = [
+      { id: 3450, name: 'Maya Okafor', punchlineCount: 12, rank: 1 },
+      { id: 3451, name: 'Theo Lark', punchlineCount: 4, rank: 2 },
+    ]
+    renderHome()
+    expect(screen.getByRole('link', { name: /maya okafor/i })).toHaveAttribute('href', '/creators/3450')
+    expect(screen.getByRole('link', { name: /theo lark/i })).toHaveAttribute('href', '/creators/3451')
   })
 })
