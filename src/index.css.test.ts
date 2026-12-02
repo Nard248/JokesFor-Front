@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url))
 const css = read('./index.css').toString('utf8')
 const html = read('../index.html').toString('utf8')
+const ogPng = read('../public/og-default.png')
 
 /** Bodies of every `@media (<query>) { … }` block whose query matches. */
 function mediaBlocks(source: string, query: RegExp): string[] {
@@ -114,5 +115,20 @@ describe('index.html static head', () => {
     expect(fontLinks[0]).toMatch(/rel="preload" as="style"/)
     expect(fontLinks[0]).toMatch(/onload="this\.onload=null;this\.rel='stylesheet'"/)
     expect(html).toMatch(/<noscript><link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com\/css2/)
+  })
+
+  it('SWARM-026: og:image and twitter:image are the 1200x630 PNG, not the SVG banner', () => {
+    expect(html).not.toMatch(/banner_purple\.svg/)
+    expect(html).toMatch(/<meta property="og:image" content="https:\/\/jokesforfront\.web\.app\/og-default\.png" \/>/)
+    expect(html).toMatch(/<meta name="twitter:image" content="https:\/\/jokesforfront\.web\.app\/og-default\.png" \/>/)
+    expect(html).toMatch(/<meta property="og:image:width" content="1200" \/>/)
+    expect(html).toMatch(/<meta property="og:image:height" content="630" \/>/)
+  })
+
+  it('SWARM-026: public/og-default.png really is a 1200x630 PNG', () => {
+    // PNG signature, then the IHDR chunk: width and height are big-endian u32 at 16 and 20.
+    expect(ogPng.subarray(1, 4).toString('latin1')).toBe('PNG')
+    expect(ogPng.readUInt32BE(16)).toBe(1200)
+    expect(ogPng.readUInt32BE(20)).toBe(630)
   })
 })
