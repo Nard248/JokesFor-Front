@@ -92,6 +92,41 @@ test('Tab with focus outside the panel moves focus to the first control in the d
   expect(screen.getByText('First')).toHaveFocus()
 })
 
+// WebKit's default Tab skips buttons, so leaving Tab to the browser jumped
+// from the last field straight out of the dialog. The trap moves focus itself.
+test('Tab is moved by the trap itself, not left to the browser tab order', () => {
+  render(
+    <Modal open onClose={() => {}} title="t" footer={<button>Cancel</button>}>
+      <textarea aria-label="Reason" />
+    </Modal>,
+  )
+  const reason = screen.getByLabelText('Reason')
+  reason.focus()
+  const notPrevented = fireEvent.keyDown(reason, { key: 'Tab' })
+  expect(notPrevented).toBe(false)
+  expect(screen.getByText('Cancel')).toHaveFocus()
+})
+
+test('a radio group is a single Tab stop (its checked radio)', async () => {
+  const user = userEvent.setup()
+  render(
+    <Modal open onClose={() => {}} title="t" footer={<button>Cancel</button>}>
+      <input type="radio" name="reason" value="a" aria-label="A" />
+      <input type="radio" name="reason" value="b" aria-label="B" defaultChecked />
+      <input type="radio" name="reason" value="c" aria-label="C" />
+      <textarea aria-label="Details" />
+    </Modal>,
+  )
+  // Initial focus lands on the group's stop: the checked radio.
+  expect(screen.getByLabelText('B')).toHaveFocus()
+  await user.tab()
+  expect(screen.getByLabelText('Details')).toHaveFocus()
+  await user.tab()
+  expect(screen.getByText('Cancel')).toHaveFocus()
+  await user.tab()
+  expect(screen.getByLabelText('B')).toHaveFocus()
+})
+
 // A11Y-012: Escape inside a modal opened from a popover (notifications panel)
 // must close only the modal — the popover's document listener never sees it.
 test('Escape is handled by the modal and does not reach a document keydown listener', async () => {

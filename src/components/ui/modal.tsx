@@ -18,7 +18,17 @@ function getFocusable(container: HTMLElement): HTMLElement[] {
       !el.closest('[hidden], [inert]'),
   )
   const rendered = enabled.filter((el) => el.getClientRects().length > 0)
-  return rendered.length > 0 ? rendered : enabled
+  const list = rendered.length > 0 ? rendered : enabled
+  // A named radio group is one Tab stop (its checked radio, else its first);
+  // arrow keys move within it natively.
+  return list.filter((el) => {
+    if (!(el instanceof HTMLInputElement) || el.type !== 'radio' || !el.name) return true
+    const group = list.filter(
+      (o): o is HTMLInputElement => o instanceof HTMLInputElement && o.type === 'radio' && o.name === el.name,
+    )
+    const checked = group.find((o) => o.checked)
+    return checked ? el === checked : el === group[0]
+  })
 }
 
 export interface ModalProps {
@@ -113,19 +123,25 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
 function trapFocus(e: KeyboardEvent, container: HTMLElement | null) {
   if (!container) return
   const focusable = getFocusable(container)
-  if (focusable.length === 0) { e.preventDefault(); return }
-  const first = focusable[0]
-  const last = focusable[focusable.length - 1]
+  // Tab is always moved by hand inside an open modal. Leaving it to the
+  // browser leaks focus wherever its tab order differs from ours: WebKit's
+  // default Tab skips buttons, so from the last field it jumped straight out
+  // of the dialog to <body> (A11Y-002).
+  e.preventDefault()
+  if (focusable.length === 0) return
   const active = document.activeElement
-  // Focus somewhere outside the panel (e.g. on BODY after a control inside
-  // was disabled or removed): pull it back in instead of letting Tab walk
-  // the page behind the scrim.
-  if (!active || !container.contains(active)) {
-    e.preventDefault()
-    ;(e.shiftKey ? last : first).focus()
-    return
+  const index = active ? focusable.indexOf(active as HTMLElement) : -1
+  let next: number
+  if (index === -1) {
+    // Focus is outside the panel, or on an element inside it that is not a
+    // Tab stop (a radio other than its group's stop, the panel itself).
+    const inside = active && container.contains(active)
+    const after = inside ? focusable.findIndex((el) => active.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) : -1
+    if (!inside) next = e.shiftKey ? focusable.length - 1 : 0
+    else if (e.shiftKey) next = after === -1 ? focusable.length - 1 : (after - 1 + focusable.length) % focusable.length
+    else next = after === -1 ? 0 : after
+  } else {
+    next = (index + (e.shiftKey ? -1 : 1) + focusable.length) % focusable.length
   }
-  if (focusable.length === 1) { e.preventDefault(); first.focus(); return }
-  if (e.shiftKey && active === first) { e.preventDefault(); last.focus() }
-  else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus() }
+  focusable[next].focus()
 }
