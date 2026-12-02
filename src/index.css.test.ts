@@ -77,4 +77,13 @@ describe('index.css global contract', () => {
     expect(css).toMatch(/--color-danger-bg:\s*rgba\(214, 67, 43, 0\.08\);/)
     expect(css).toMatch(/--color-success:\s*#1E7A34;/)
   })
+
+  it('VIS-009: the AI / provenance meta tag is at least 12px', () => {
+    const rule = css.match(/\n\.tag-flow\.meta\s*\{([^}]*)\}/)
+    expect(rule).not.toBeNull()
+    const size = Number(rule![1].match(/font-size:\s*(\d+)px/)?.[1])
+    expect(size).toBeGreaterThanOrEqual(12)
+    const lang = css.match(/\.tag-flow\.meta \[lang\]\s*\{([^}]*)\}/)
+    expect(Number(lang![1].match(/font-size:\s*(\d+)px/)?.[1])).toBeGreaterThanOrEqual(12)
+  })
 })

@@ -209,8 +209,12 @@ img, svg, video {
   border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
   font-weight: 500;
   gap: 5px;
+  /* The AI-generated disclosure lives here: 12px is the floor for metadata
+     that has to be read on a phone (VIS-009). */
+  font-size: 12px;
+  letter-spacing: 0.12em;
 }
-.tag-flow.meta [lang] { letter-spacing: normal; text-transform: none; font-size: 11px; }
+.tag-flow.meta [lang] { letter-spacing: normal; text-transform: none; font-size: 12px; }
 
 /* Streak chip — lime daily-ritual gamification chip with flame dot. */
 .streak-chip {
