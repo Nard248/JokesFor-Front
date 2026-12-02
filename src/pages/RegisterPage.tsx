@@ -477,16 +477,26 @@ export function RegisterPage() {
                   placeholder="At least 8 characters"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="new-password"
+                  // Room for the 44px toggle so typed text never runs under it.
+                  style={{ paddingRight: 48 }}
                 />
+                {/* 44x44 touch target (MOB-005); the icon stays 16px. */}
                 <button
                   type="button"
                   onClick={() => setShowPassword((s) => !s)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   style={{
                     position: 'absolute',
-                    right: 14,
+                    right: 2,
                     top: '50%',
                     transform: 'translateY(-50%)',
+                    width: 44,
+                    height: 44,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: 0,
+                    borderRadius: 10,
                     background: 'none',
                     border: 'none',
                     color: '#52525B',

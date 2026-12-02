@@ -192,3 +192,19 @@ test('each step-2 question is a named group', async () => {
   expect(pronouns).toContainElement(screen.getByRole('button', { name: 'they/them' }))
   expect(screen.getByRole('group', { name: /where will you tell/i })).toBeInTheDocument()
 })
+
+// MOB-005: the show-password toggle is a 44x44 target and the input leaves
+// room for it.
+test('the show-password toggle is 44x44 and toggles the field type', async () => {
+  const user = userEvent.setup()
+  setup()
+  const toggle = screen.getByRole('button', { name: 'Show password' })
+  expect(toggle.style.width).toBe('44px')
+  expect(toggle.style.height).toBe('44px')
+  const password = screen.getByLabelText('Password')
+  expect(password.style.paddingRight).toBe('48px')
+  await user.click(toggle)
+  expect(password).toHaveAttribute('type', 'text')
+  expect(screen.getByRole('button', { name: 'Hide password' })).toBeInTheDocument()
+})
+
