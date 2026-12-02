@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Taxon } from '../types'
 import { Chip } from '@/components/ui/chip'
+import { useBreakpoint } from '@/hooks/useBreakpoint'
 
 interface TagPickerProps {
   label: string
@@ -11,12 +12,20 @@ interface TagPickerProps {
 
 export function TagPicker({ label, options, selected, onChange }: TagPickerProps) {
   const [filter, setFilter] = useState('')
+  const { isMobile } = useBreakpoint()
+  // Mobile: optional pickers start collapsed unless something is selected
+  // (MOB-011). `null` = follow the selection; once the writer opens/closes
+  // the section or picks a tag, their state wins so it never snaps shut
+  // mid-edit (e.g. after removing the last tag).
+  const [openOverride, setOpenOverride] = useState<boolean | null>(null)
+  const open = openOverride ?? selected.length > 0
 
   const filteredOptions = options.filter((opt) =>
     opt.name.toLowerCase().includes(filter.toLowerCase())
   )
 
   function toggle(slug: string) {
+    setOpenOverride(open)
     if (selected.includes(slug)) {
       onChange(selected.filter((s) => s !== slug))
     } else {
@@ -25,15 +34,14 @@ export function TagPicker({ label, options, selected, onChange }: TagPickerProps
   }
 
   function remove(slug: string) {
+    setOpenOverride(open)
     onChange(selected.filter((s) => s !== slug))
   }
 
   const selectedTaxons = options.filter((opt) => selected.includes(opt.slug))
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <label style={{ fontWeight: 600, fontSize: 14, color: '#1A1A1A' }}>{label}</label>
-
+  const body = (
+    <>
       {selectedTaxons.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {selectedTaxons.map((opt) => (
@@ -109,6 +117,42 @@ export function TagPicker({ label, options, selected, onChange }: TagPickerProps
           )
         })}
       </div>
+    </>
+  )
+
+  if (isMobile) {
+    return (
+      <details
+        open={open}
+        onToggle={(e) => setOpenOverride(e.currentTarget.open)}
+        style={{ borderBottom: '1px solid var(--color-border-light)', paddingBottom: open ? 12 : 0 }}
+      >
+        <summary
+          // Default display (list-item) keeps the native disclosure marker.
+          style={{
+            minHeight: 44,
+            padding: '12px 0',
+            boxSizing: 'border-box',
+            cursor: 'pointer',
+            fontWeight: 600,
+            fontSize: 14,
+            color: 'var(--color-flow-ink)',
+          }}
+        >
+          {label}{' '}
+          <span style={{ fontWeight: 400, color: 'var(--color-text-muted)' }}>
+            · optional{selected.length > 0 ? ` · ${selected.length} selected` : ''}
+          </span>
+        </summary>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 4 }}>{body}</div>
+      </details>
+    )
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <label style={{ fontWeight: 600, fontSize: 14, color: '#1A1A1A' }}>{label}</label>
+      {body}
     </div>
   )
 }
