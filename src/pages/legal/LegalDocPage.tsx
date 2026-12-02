@@ -45,7 +45,7 @@ export function LegalDocPage({ doc, path }: Props) {
       <h1 style={{ fontSize: 'clamp(24px, 4vw, 36px)', fontWeight: 800, marginBottom: 8 }}>
         {doc.title}
       </h1>
-      <p style={{ color: '#6B7280', fontSize: 14, marginBottom: 40 }}>
+      <p style={{ color: 'var(--color-text-secondary)', fontSize: 14, marginBottom: 40 }}>
         Last updated: {doc.lastUpdated}
       </p>
 

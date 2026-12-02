@@ -134,3 +134,11 @@ describe('Cookie policy is factually accurate about session storage (COPY-014 / 
     localStorageSentences.forEach((t) => expect(t).not.toMatch(/session|token/i))
   })
 })
+
+describe('Legal page contrast (A11Y-011)', () => {
+  it('"Last updated" uses the secondary-text token (contrast >= 4.5:1, A11Y-011)', async () => {
+    renderAt('/cookie-policy')
+    const updated = await screen.findByText(/Last updated:/)
+    expect(updated.getAttribute('style')).toContain('color: var(--color-text-secondary)')
+  })
+})
