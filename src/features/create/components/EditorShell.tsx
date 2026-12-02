@@ -37,16 +37,19 @@ export function EditorShell({
           gap: 12,
         }}
       >
-        <span
+        {/* The page's main heading (A11Y-014): same look, real h1. */}
+        <h1
           style={{
+            margin: 0,
             fontFamily: 'var(--font-display)',
             fontWeight: 700,
             fontSize: 16,
+            lineHeight: 1.4,
             color: '#1A1A1A',
           }}
         >
           {formatLabel}
-        </span>
+        </h1>
         <Button
           variant="pill-outline"
           size="sm"

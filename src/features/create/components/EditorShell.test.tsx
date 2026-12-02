@@ -78,3 +78,10 @@ describe('EditorShell', () => {
     expect(previewPane.className).toContain('md:block')
   })
 })
+
+describe('EditorShell heading', () => {
+  it('renders the format label as the page h1 (A11Y-014)', () => {
+    render(<EditorShell {...makeProps()} />)
+    expect(screen.getByRole('heading', { level: 1, name: 'One-liner' })).toBeInTheDocument()
+  })
+})
