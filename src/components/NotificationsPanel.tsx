@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { Bell, Check, Sparkles, UserPlus, ShieldAlert, Users } from 'lucide-react'
 import { useNotifications, useMarkAllRead } from '@/features/notifications'
@@ -35,6 +35,18 @@ function prettify(value: string): string {
     .split(/[-_]/)
     .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
     .join(' ')
+}
+
+/** Text links inside a notice ("View submission", "Review & appeal"): small
+ *  type, but a 44px-tall touch target (3.2). */
+const PANEL_ACTION_STYLE: CSSProperties = {
+  fontSize: 12,
+  fontWeight: 700,
+  color: '#6A1CF6',
+  textDecoration: 'none',
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: 44,
 }
 
 function formatDeadline(iso: string): string | null {
@@ -238,6 +250,9 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
             display: 'inline-flex',
             alignItems: 'center',
             gap: 4,
+            // 44px touch target (3.2); the text stays small.
+            minHeight: 44,
+            padding: '0 4px',
             opacity: items.length === 0 ? 0.5 : 1,
           }}
           aria-label="Mark all read"
@@ -302,18 +317,18 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
                   <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2, lineHeight: 1.4 }}>{it.sub}</div>
                 )}
                 {it.link && (
-                  <div style={{ marginTop: 6 }}>
+                  <div>
                     <Link
                       to={it.link.to}
                       onClick={onClose}
-                      style={{ fontSize: 12, fontWeight: 700, color: '#6A1CF6', textDecoration: 'none' }}
+                      style={PANEL_ACTION_STYLE}
                     >
                       {it.link.label}
                     </Link>
                   </div>
                 )}
                 {it.appeal && (
-                  <div style={{ marginTop: 6 }}>
+                  <div>
                     {it.appeal.kind === 'joke' && (
                       <AppealButton jokeId={it.appeal.jokeId} label="Appeal" compact />
                     )}
@@ -321,10 +336,7 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
                       <AppealButton submissionId={it.appeal.submissionId} label="Appeal" compact />
                     )}
                     {it.appeal.kind === 'review' && (
-                      <Link
-                        to="/create"
-                        style={{ fontSize: 12, fontWeight: 700, color: '#6A1CF6', textDecoration: 'none' }}
-                      >
+                      <Link to="/create" style={PANEL_ACTION_STYLE}>
                         Review &amp; appeal
                       </Link>
                     )}

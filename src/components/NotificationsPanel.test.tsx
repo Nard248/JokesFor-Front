@@ -139,6 +139,9 @@ describe('NotificationsPanel', () => {
       )
       const link = screen.getByRole('link', { name: 'View submission' })
       expect(link.getAttribute('href')).toBe('/create/501/view')
+      // 3.2 target size: the 12px text link is a 44px-tall touch target.
+      expect(link.style.minHeight).toBe('44px')
+      expect(screen.getByRole('button', { name: 'Mark all read' }).style.minHeight).toBe('44px')
       fireEvent.click(link)
       expect(onClose).toHaveBeenCalled()
     })

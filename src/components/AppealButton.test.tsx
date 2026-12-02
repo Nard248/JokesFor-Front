@@ -152,4 +152,13 @@ describe('AppealButton', () => {
       'Could not submit your appeal. Please try again.',
     )
   })
+
+  it('trigger and pending state are 44px touch targets, also when compact (3.2)', () => {
+    const { unmount } = render(<AppealButton submissionId={42} label="Appeal" compact />)
+    expect(screen.getByTestId('appeal-button').style.minHeight).toBe('44px')
+    unmount()
+    myAppeals = [appeal({ target_type: 'submission', target_id: 42 })]
+    render(<AppealButton submissionId={42} label="Appeal" compact />)
+    expect(screen.getByTestId('appeal-pending').style.minHeight).toBe('44px')
+  })
 })
