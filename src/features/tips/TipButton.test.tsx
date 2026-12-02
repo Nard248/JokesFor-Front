@@ -1,5 +1,5 @@
 import React from 'react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -42,9 +42,43 @@ function makeWrapper() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // The existing behaviour below is the flag-on behaviour; the flag-off
+  // default is covered in its own describe block.
+  vi.stubEnv('VITE_TIPS_ENABLED', 'true')
   mockUseAuthStore.mockImplementation((selector: (state: { isAuthenticated: boolean }) => unknown) =>
     selector({ isAuthenticated: true }),
   )
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
+
+describe('TipButton flag (UXR-021, COPY-012)', () => {
+  it('renders nothing when VITE_TIPS_ENABLED is unset (the default)', () => {
+    vi.stubEnv('VITE_TIPS_ENABLED', undefined)
+    const { container } = render(<TipButton creatorId={7} isFollowing={false} />, { wrapper: makeWrapper() })
+    expect(container.firstChild).toBeNull()
+    expect(screen.queryByTestId('tip-button')).toBeNull()
+    expect(screen.queryByTestId('tip-button-dormant')).toBeNull()
+  })
+
+  it('renders nothing for any value other than the string "true"', () => {
+    for (const value of ['false', '1', 'TRUE', '']) {
+      vi.stubEnv('VITE_TIPS_ENABLED', value)
+      const { container, unmount } = render(<TipButton creatorId={7} isFollowing={true} />, { wrapper: makeWrapper() })
+      expect(container.firstChild).toBeNull()
+      unmount()
+    }
+  })
+
+  it('never offers an amount picker or starts checkout when off', () => {
+    vi.stubEnv('VITE_TIPS_ENABLED', 'false')
+    render(<TipButton creatorId={7} isFollowing={false} />, { wrapper: makeWrapper() })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText(/Send a tip/)).toBeNull()
+    expect(mockCheckoutMutate).not.toHaveBeenCalled()
+  })
 })
 
 describe('TipButton', () => {
@@ -136,6 +170,8 @@ describe('TipButton', () => {
       const dormantBtn = screen.getByTestId('tip-button-dormant') as HTMLButtonElement
       expect(dormantBtn.disabled).toBe(true)
       expect(dormantBtn.textContent).toContain('coming soon')
+      // The pill stays on one line.
+      expect(dormantBtn.style.whiteSpace).toBe('nowrap')
       // Modal closed — no broken checkout left open.
       expect(screen.queryByRole('dialog')).toBeNull()
       expect(mockToast).toHaveBeenCalledWith(

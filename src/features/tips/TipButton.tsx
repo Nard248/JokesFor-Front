@@ -19,7 +19,16 @@ interface TipButtonProps {
   jokeId?: number
 }
 
-/** "Tip creator" button + fixed-tier picker modal. Dormant-aware: a 503 from
+/** Tips stay hidden until creator payouts exist (owner rule: collecting
+ * funds for creators without a payout rail is a money-transmission
+ * exposure). Build with VITE_TIPS_ENABLED=true to show the button again.
+ * Read at render time so tests can flip it with vi.stubEnv. */
+function tipsEnabled(): boolean {
+  return import.meta.env.VITE_TIPS_ENABLED === 'true'
+}
+
+/** "Tip creator" button + fixed-tier picker modal. Renders nothing unless
+ * VITE_TIPS_ENABLED is 'true' (off by default). Dormant-aware: a 503 from
  * the checkout POST (billing not configured yet) flips the button into a
  * disabled "coming soon" state instead of ever leaving a broken checkout. */
 export function TipButton({ creatorId, isFollowing, jokeId }: TipButtonProps) {
@@ -31,6 +40,8 @@ export function TipButton({ creatorId, isFollowing, jokeId }: TipButtonProps) {
   const [open, setOpen] = useState(false)
   const [dormant, setDormant] = useState(false)
 
+  // Tips are off unless explicitly enabled at build time.
+  if (!tipsEnabled()) return null
   // Self-view or anon-without-known-follow-state → hide, same as Follow/Block.
   if (isFollowing === null) return null
 
@@ -80,6 +91,10 @@ export function TipButton({ creatorId, isFollowing, jokeId }: TipButtonProps) {
     fontWeight: 700,
     fontSize: 14,
     fontFamily: 'var(--font-sans)',
+    // Keep the pill on one line ("Tips coming soon" wrapped to 3 lines in the
+    // profile header's action row).
+    whiteSpace: 'nowrap' as const,
+    flexShrink: 0,
   }
 
   if (dormant) {
