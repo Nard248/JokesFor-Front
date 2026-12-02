@@ -210,3 +210,26 @@ describe('media joke of the day (A11Y-001)', () => {
     expect(document.querySelector('.punch-blur.is-revealed')).not.toBeNull()
   })
 })
+
+describe('streak rail cells (A11Y-009)', () => {
+  it('labels each day with its date and status and marks frozen days with an icon', () => {
+    m.streak = {
+      data: {
+        current_count: 2, longest_count: 3, streak_at_risk_today: false,
+        last_14_days: [
+          { date: '2026-12-01', status: 'read' },
+          { date: '2026-12-02', status: 'frozen' },
+          { date: '2026-12-03', status: 'pending' },
+        ],
+      },
+    }
+    renderHome()
+    const group = screen.getByRole('group', { name: 'Last 3 days' })
+    expect(group).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Dec 1: read' })).toBeInTheDocument()
+    const frozen = screen.getByRole('img', { name: 'Dec 2: frozen (streak freeze used)' })
+    // Non-colour cue: the frozen day carries a (decorative) snowflake glyph.
+    expect(frozen.querySelector('svg')).not.toBeNull()
+    expect(screen.getByRole('img', { name: 'Dec 3: not read yet' }).querySelector('svg')).toBeNull()
+  })
+})

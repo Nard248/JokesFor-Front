@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Bookmark, BookmarkCheck, Share2, Dice5, Sparkles, ArrowRight, Music } from 'lucide-react'
+import { Bookmark, BookmarkCheck, Share2, Dice5, Sparkles, ArrowRight, Music, Snowflake } from 'lucide-react'
 import { useAuth } from '@/features/auth'
 import { FlowJokeCard } from '@/components/FlowJokeCard'
 import { jokeToFlowData } from '@/components/flowJokeData'
@@ -715,18 +715,31 @@ function StreakRail({ days, streakState, loading }: { days: number; streakState:
         {days} <span style={{ fontSize: 20 }}>{days === 1 ? 'day' : 'days'}</span>
       </div>
       )}
-      <div style={{ marginTop: 14, display: 'grid', gridTemplateColumns: `repeat(${cells.length}, 1fr)`, gap: 3 }}>
+      {/* Each day is a labelled image ("Dec 2: read"); frozen days also carry a
+          snowflake so the state is not conveyed by colour alone (A11Y-009). */}
+      <div
+        role="group"
+        aria-label={`Last ${cells.length} days`}
+        style={{ marginTop: 14, display: 'grid', gridTemplateColumns: `repeat(${cells.length}, 1fr)`, gap: 3 }}
+      >
         {cells.map((cell, i) => (
           <div
             key={i}
+            role="img"
+            aria-label={streakCellLabel(cell)}
+            data-status={cell.status}
             style={{
               height: 14,
               borderRadius: 3,
               background: cellColor(cell.status),
               border: cellBorder(cell.status),
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
-            aria-label={cell.status}
-          />
+          >
+            {cell.status === 'frozen' && <Snowflake size={10} color="var(--color-lime)" aria-hidden />}
+          </div>
         ))}
       </div>
       <div style={{ marginTop: 14, fontSize: 13, fontFamily: 'var(--font-display)', fontWeight: 600 }}>
@@ -1603,6 +1616,23 @@ function greetingTime() {
   if (h < 12) return 'morning'
   if (h < 18) return 'afternoon'
   return 'evening'
+}
+
+const STREAK_STATUS_LABEL: Record<string, string> = {
+  read: 'read',
+  frozen: 'frozen (streak freeze used)',
+  missed: 'missed',
+  pending: 'not read yet',
+}
+
+/** Screen-reader label for one streak-rail day, e.g. "Dec 2: read". */
+function streakCellLabel(cell: { date?: string; status: string }): string {
+  const status = STREAK_STATUS_LABEL[cell.status] ?? cell.status
+  if (!cell.date) return status
+  // A bare YYYY-MM-DD is a calendar day: parse it as local midnight, not UTC.
+  const d = new Date(`${cell.date}T00:00:00`)
+  if (Number.isNaN(d.getTime())) return status
+  return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}: ${status}`
 }
 
 /** "1 day" / "3 days". */
