@@ -6,6 +6,9 @@ vi.mock('@/features/moderation', () => ({
   useReportJoke: () => ({ mutate: mockReportMutate, isPending: false, isError: false }),
 }))
 
+const mockToast = vi.fn()
+vi.mock('@/components/ui/toast', () => ({ useToast: () => ({ toast: mockToast }) }))
+
 const mockUseAuthStore = vi.fn()
 vi.mock('@/features/auth/store', () => ({
   useAuthStore: (selector: (s: { isAuthenticated: boolean }) => unknown) => mockUseAuthStore(selector),
@@ -61,5 +64,20 @@ describe('ReportJokeButton', () => {
     fireEvent.click(screen.getByTestId('report-joke-button'))
     const field = screen.getByLabelText("What's wrong? (optional)")
     expect(field.tagName).toBe('TEXTAREA')
+  })
+
+  // SWARM-033: closing the dialog was the only feedback.
+  it('shows a success toast once the report is received', () => {
+    mockReportMutate.mockImplementation((_data, opts) => opts?.onSuccess?.())
+    render(<ReportJokeButton jokeId={5} />)
+    fireEvent.click(screen.getByTestId('report-joke-button'))
+    fireEvent.click(screen.getByText('Spam'))
+    fireEvent.click(screen.getByTestId('report-submit'))
+    expect(mockToast).toHaveBeenCalledTimes(1)
+    expect(mockToast.mock.calls[0][0]).toMatchObject({
+      message: 'Report received — our moderators will review it.',
+      variant: 'success',
+    })
+    expect(screen.queryByText('Report this joke')).toBeNull()
   })
 })

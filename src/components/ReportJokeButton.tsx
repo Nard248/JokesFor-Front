@@ -5,6 +5,7 @@ import { Modal } from '@/components/ui/modal'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
+import { useToast } from '@/components/ui/toast'
 import { useReportJoke } from '@/features/moderation'
 import { useAuthStore } from '@/features/auth/store'
 import { REPORT_REASONS, type ReportReason } from '@/lib/api'
@@ -14,6 +15,7 @@ export function ReportJokeButton({ jokeId }: { jokeId: number }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const navigate = useNavigate()
   const report = useReportJoke()
+  const { toast } = useToast()
   const detailsId = useId()
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState<ReportReason | null>(null)
@@ -32,7 +34,14 @@ export function ReportJokeButton({ jokeId }: { jokeId: number }) {
     if (!reason) return
     report.mutate(
       { joke: jokeId, reason, description: description.trim() || undefined },
-      { onSuccess: () => { setDone(true); setOpen(false) } },
+      {
+        onSuccess: () => {
+          setDone(true)
+          setOpen(false)
+          // The dialog closing was the only feedback before (SWARM-033).
+          toast({ message: 'Report received — our moderators will review it.', variant: 'success' })
+        },
+      },
     )
   }
 
