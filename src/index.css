@@ -438,6 +438,21 @@ html {
   scroll-padding-bottom: var(--consent-h, 0px);
 }
 
+/* Keep keyboard focus clear of the sticky header and, on phones, the fixed
+   bottom tab bar (MOB-010, WCAG 2.4.11). Tabbing scrolls the focused control
+   into view inside this padding instead of underneath the chrome. */
+@media (min-width: 640px) {
+  html {
+    scroll-padding-top: 104px;
+  }
+}
+@media (max-width: 639.98px) {
+  html {
+    scroll-padding-top: 72px;
+    scroll-padding-bottom: calc(var(--consent-h, 0px) + 72px);
+  }
+}
+
 /* Touch-target expander.
    Docs/RESPONSIVE.md requires >= 44px targets on mobile (Apple's HIG says 44pt,
    which also matters for the planned iOS port). Several controls are visually

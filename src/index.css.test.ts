@@ -47,4 +47,12 @@ describe('index.css global contract', () => {
       /input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\),\s*select,\s*textarea\s*\{\s*font-size:\s*16px !important;/,
     )
   })
+
+  it('MOB-010: scroll padding clears the sticky header and the phone tab bar', () => {
+    const wide = mediaBlocks(css, /min-width:\s*640px/).join('\n')
+    expect(wide).toMatch(/scroll-padding-top:\s*104px/)
+    const phone = mediaBlocks(css, /max-width:\s*639(\.98)?px/).join('\n')
+    expect(phone).toMatch(/scroll-padding-top:\s*72px/)
+    expect(phone).toMatch(/scroll-padding-bottom:\s*calc\(var\(--consent-h, 0px\) \+ 72px\)/)
+  })
 })
