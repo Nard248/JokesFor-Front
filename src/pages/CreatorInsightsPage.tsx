@@ -48,6 +48,17 @@ function titleCase(s: string): string {
     .join(' ')
 }
 
+/**
+ * The API reports the peak hour as a UTC hour (0-23). Show it as a time in the
+ * viewer's own time zone, e.g. 20 UTC -> "00:00" in Yerevan. Half-hour zones
+ * keep their minutes ("01:30"), which is why this formats a Date and does not
+ * just add an offset to the hour.
+ */
+function localPeakTime(utcHour: number, now: Date = new Date()): string {
+  const at = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), utcHour))
+  return at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+}
+
 function fmt(n: number): string {
   return n.toLocaleString()
 }
@@ -443,7 +454,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
           <KpiCard label="Share initiations" value={fmt(overview.shares)} />
           <KpiCard label="Followers" value={fmt(overview.followers)} />
           {overview.peak_read_hour !== null && (
-            <KpiCard label="Peak Hour" value={`${overview.peak_read_hour}:00`} />
+            <KpiCard label="Peak hour (your time)" value={localPeakTime(overview.peak_read_hour)} />
           )}
         </div>
       </section>

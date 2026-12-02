@@ -1,5 +1,5 @@
 import React from 'react'
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -488,5 +488,27 @@ describe('Creator insight layout and notes (VIS-004 / SWARM-032 / UXC-014 / COPY
     render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
     expect(screen.getByText(/9 reading-time reports/)).toBeInTheDocument()
     expect(screen.queryByText(/dwell samples/)).not.toBeInTheDocument()
+  })
+})
+
+describe('Creator insight peak hour (COPY-017)', () => {
+  // vi.stubEnv writes process.env.TZ, which Node's Date honours immediately.
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('converts the UTC peak hour to the viewer\'s local time and says so', () => {
+    vi.stubEnv('TZ', 'Asia/Yerevan') // UTC+4, no DST
+    withData({ overview: { ...MOCK_DATA.overview, peak_read_hour: 20 } })
+    render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
+    expect(screen.queryByText('Peak Hour')).not.toBeInTheDocument()
+    expect(kpiValue('Peak hour (your time)')).toMatch(/^00[:.]00$/)
+  })
+
+  it('keeps the minutes for half-hour time zones', () => {
+    vi.stubEnv('TZ', 'Asia/Kolkata') // UTC+5:30
+    withData({ overview: { ...MOCK_DATA.overview, peak_read_hour: 20 } })
+    render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
+    expect(kpiValue('Peak hour (your time)')).toMatch(/^01[:.]30$/)
   })
 })
