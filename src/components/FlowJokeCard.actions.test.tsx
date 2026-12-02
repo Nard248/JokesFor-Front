@@ -54,6 +54,13 @@ const knockJoke: FlowJokeData = {
   lines: ['Knock knock.', "Who's there?", 'Lettuce.', 'Lettuce who?', "Lettuce in, it's cold!"],
 }
 
+const videoJoke: FlowJokeData = {
+  id: 45,
+  fmt: 'video',
+  setup: 'A dog skateboarding',
+  media: [{ kind: 'video', url: 'https://cdn.example.com/dog.mp4', poster_url: 'https://cdn.example.com/dog.jpg', width: 1280, height: 720 }],
+}
+
 const onelinerJoke: FlowJokeData = { id: 44, fmt: 'oneliner', text: 'I used to be a banker but I lost interest.' }
 
 function Where() {
@@ -134,6 +141,17 @@ describe('FlowJokeCard inside a detail Link — controls never navigate', () => 
     expect(screen.getByText("Lettuce in, it's cold!")).toBeInTheDocument()
     fireEvent.click(screen.getByText('Knock knock.'))
     expect(where()).toBe('/jokes/43')
+  })
+
+  it('a tap on a revealed video player plays it instead of opening the joke', () => {
+    renderInLink(videoJoke)
+    fireEvent.click(screen.getByText('A dog skateboarding'))
+    const player = screen.getByTestId('video-player')
+    expect(fireEvent.click(player)).toBe(false)
+    expect(where()).toBe('/explore')
+    // The rest of the revealed card still opens the joke.
+    fireEvent.click(screen.getByText('A dog skateboarding'))
+    expect(where()).toBe('/jokes/45')
   })
 
   it('a non-interactive format keeps its tap-to-open behaviour', () => {

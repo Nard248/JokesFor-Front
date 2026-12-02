@@ -105,6 +105,13 @@ export function FlowJokeCard({ joke, big = false, className, source, hideActions
     if (!payoffShown) e.preventDefault()
   }
 
+  // A revealed audio/video player is a control: a tap on it plays or pauses,
+  // it must not follow a parent Link (React Router and the native <a> both
+  // skip a default-prevented click). Verified in WebKit: playback still starts.
+  const handleBodyClick = (e: React.MouseEvent) => {
+    if (e.target instanceof Element && e.target.closest('video, audio')) e.preventDefault()
+  }
+
   const handleSave = (e: React.MouseEvent) => {
     // A tap on Save must neither bubble to nor trigger an enclosing detail Link.
     e.preventDefault()
@@ -229,7 +236,7 @@ export function FlowJokeCard({ joke, big = false, className, source, hideActions
 
       {/* Body: format-specific — delegates to JokeRenderer (interactive reader defaults).
           The capture handler keeps reveal/advance taps from following a parent Link. */}
-      <div onClickCapture={handleBodyClickCapture}>
+      <div onClickCapture={handleBodyClickCapture} onClick={handleBodyClick}>
       <JokeRenderer
         payload={{
           format: joke.fmt,
