@@ -174,6 +174,22 @@ describe('ExplorePage — real backend search', () => {
     expect(lastParams().joke_format).toBe('video,image')
   })
 
+  it('styles a selected chip with the D-16 passing selected state (WCAG 1.4.11)', () => {
+    renderPage()
+    const chip = screen.getByRole('button', { name: 'Knock-knock' })
+    expect(chip).toHaveAttribute('aria-pressed', 'false')
+    expect(chip.querySelector('svg')).toBeNull()
+    fireEvent.click(chip)
+    const selected = screen.getByRole('button', { name: 'Knock-knock' })
+    expect(selected).toHaveAttribute('aria-pressed', 'true')
+    expect(selected.style.background).toBe('rgb(242, 233, 255)')
+    expect(selected.style.border).toBe('1px solid rgb(106, 28, 246)')
+    expect(selected.style.color).toBe('rgb(77, 19, 182)')
+    // State is not conveyed by colour alone: a check icon appears.
+    expect(selected.querySelector('svg')).not.toBeNull()
+    expect(selected.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+  })
+
   it('keeps every format chip usable when /formats/ fails', () => {
     mockUseFormats.mockReturnValue({ data: undefined, isLoading: false, isError: true })
     renderPage()

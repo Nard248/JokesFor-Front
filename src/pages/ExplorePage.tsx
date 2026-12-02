@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Search as SearchIcon, Dice5, Users } from 'lucide-react'
+import { Search as SearchIcon, Check, Dice5, Users } from 'lucide-react'
 import { FlowJokeCard } from '@/components/FlowJokeCard'
 import { jokeToFlowData } from '@/components/flowJokeData'
 import { type FlowJokeFormat, FLOW_FORMAT_TO_BACKEND_SLUG, FORMAT_LABEL } from '@/components/jokeFormats'
@@ -173,7 +173,6 @@ export function ExplorePage() {
                   key={f.id}
                   active={fmts.includes(f.id)}
                   onClick={() => toggleFilter('joke_format', f.id)}
-                  color="#1A1A1A"
                   isMobile={isMobile}
                 >
                   {f.label}
@@ -186,7 +185,6 @@ export function ExplorePage() {
                   key={t.id}
                   active={themes.includes(t.id)}
                   onClick={() => toggleFilter('context_tags', t.id)}
-                  color="#6A1CF6"
                   isMobile={isMobile}
                 >
                   {t.label}
@@ -199,7 +197,6 @@ export function ExplorePage() {
                   key={c.id}
                   active={cats.includes(c.id)}
                   onClick={() => toggleFilter('tones', c.id)}
-                  color="#CAFD00"
                   isMobile={isMobile}
                 >
                   {c.label}
@@ -364,13 +361,16 @@ function FilterRow({ label, sub, eyebrowColor, topBorder, isMobile, children }: 
 interface ChipFilterProps {
   active: boolean
   onClick: () => void
-  color: string
   isMobile?: boolean
   children: React.ReactNode
 }
 
-function ChipFilter({ active, onClick, color, isMobile, children }: ChipFilterProps) {
-  const fg = active ? (color === '#CAFD00' ? '#3A4A00' : '#fff') : '#1A1A1A'
+/**
+ * Multi-select filter chip. Selected state follows decisions.md D-16: tint
+ * background, #6A1CF6 border (5.75:1 on the tint, WCAG 1.4.11), deep-purple
+ * text and a check icon, so the state never relies on colour alone.
+ */
+function ChipFilter({ active, onClick, isMobile, children }: ChipFilterProps) {
   return (
     <button
       type="button"
@@ -378,18 +378,22 @@ function ChipFilter({ active, onClick, color, isMobile, children }: ChipFilterPr
       aria-pressed={active}
       style={{
         cursor: 'pointer',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 6,
         height: isMobile ? 44 : 34,
         padding: isMobile ? '0 16px' : '0 14px',
-        fontSize: 13,
+        fontSize: 14,
         whiteSpace: 'nowrap',
-        background: active ? color : '#fff',
-        color: fg,
-        border: `1px solid ${active ? color : '#E9E8E7'}`,
+        background: active ? '#F2E9FF' : '#fff',
+        color: active ? '#4D13B6' : '#1A1A1A',
+        border: `1px solid ${active ? '#6A1CF6' : '#E9E8E7'}`,
         borderRadius: 9999,
         fontFamily: 'inherit',
         fontWeight: 600,
       }}
     >
+      {active && <Check size={14} strokeWidth={3} aria-hidden="true" />}
       {children}
     </button>
   )
