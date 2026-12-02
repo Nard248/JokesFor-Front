@@ -59,4 +59,25 @@ describe('DraftCard', () => {
     fireEvent.keyDown(screen.getByRole('button'), { key: 'Enter' })
     expect(onClick).toHaveBeenCalledTimes(1)
   })
+
+  it('shows a "Removed" badge for a published joke that was taken down (UXC-004)', () => {
+    const removed: ContentDraft = {
+      ...baseDraft,
+      status: 'published',
+      publishedJokeId: 11479,
+      isRemoved: true,
+      removedAt: '2026-12-02T10:00:00Z',
+      removalReason: 'harassment',
+      appealDeadline: '2026-12-16T10:00:00Z',
+    }
+    render(<DraftCard draft={removed} onClick={vi.fn()} />)
+    expect(screen.getByLabelText('Status: removed')).toHaveTextContent('Removed')
+    expect(screen.queryByText('Published')).not.toBeInTheDocument()
+  })
+
+  it('a live published joke still shows "Published"', () => {
+    const live: ContentDraft = { ...baseDraft, status: 'published', publishedJokeId: 7, isRemoved: false }
+    render(<DraftCard draft={live} onClick={vi.fn()} />)
+    expect(screen.getByLabelText('Status: published')).toHaveTextContent('Published')
+  })
 })

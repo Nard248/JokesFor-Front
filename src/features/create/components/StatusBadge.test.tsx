@@ -27,3 +27,11 @@ describe('StatusBadge', () => {
     expect(screen.getByLabelText('Status: rejected')).toBeInTheDocument()
   })
 })
+
+describe('StatusBadge removed variant (UXC-004)', () => {
+  it('renders "Removed" for a taken-down joke', () => {
+    render(<StatusBadge status="removed" />)
+    expect(screen.getByText('Removed')).toBeInTheDocument()
+    expect(screen.getByLabelText('Status: removed')).toBeInTheDocument()
+  })
+})

@@ -75,6 +75,21 @@ const PUBLISHED_DRAFT = baseDraft({
   likes: 42,
   stats: { saves: 15, reactions: 38, reports: 0 },
 })
+const DAY = 24 * 60 * 60 * 1000
+const removedDraft = (removedDaysAgo: number) => {
+  const removedAt = new Date(Date.now() - removedDaysAgo * DAY)
+  return baseDraft({
+    id: 42,
+    status: 'published',
+    likes: 3,
+    stats: { saves: 1, reactions: 3, reports: 2 },
+    publishedJokeId: 11479,
+    isRemoved: true,
+    removedAt: removedAt.toISOString(),
+    removalReason: 'harassment',
+    appealDeadline: new Date(removedAt.getTime() + 14 * DAY).toISOString(),
+  })
+}
 const REJECTED_DRAFT = baseDraft({
   id: 42,
   status: 'rejected',
@@ -255,6 +270,48 @@ describe('SubmissionDetailPage', () => {
 
       expect(screen.getByTestId('appeal-button')).toBeDefined()
       expect(screen.getByText('Appeal this decision')).toBeDefined()
+    })
+  })
+
+  describe('removed (taken down) joke (UXC-004)', () => {
+    it('shows the Removed banner with reason, deadline and an Appeal button for the joke', () => {
+      const draft = removedDraft(1)
+      mockUseDraft.mockReturnValue({ data: draft, isLoading: false, isError: false })
+      const Wrapper = makeWrapper()
+      render(<SubmissionDetailPage />, { wrapper: Wrapper })
+
+      expect(screen.getByText('Removed')).toBeInTheDocument()
+      expect(screen.queryByText('Published')).not.toBeInTheDocument()
+      const notice = screen.getByTestId('removed-notice')
+      expect(notice).toHaveTextContent('Reason: Harassment')
+      const deadline = new Date(draft.appealDeadline!).toLocaleDateString('en-US', {
+        year: 'numeric', month: 'long', day: 'numeric',
+      })
+      expect(notice).toHaveTextContent(`you can appeal until ${deadline}`)
+      expect(screen.getByTestId('appeal-button')).toHaveTextContent('Appeal this removal')
+      // Live-joke affordances are hidden for a removed joke.
+      expect(screen.queryByRole('button', { name: /new joke/i })).not.toBeInTheDocument()
+    })
+
+    it('hides the Appeal button once the 14-day window has closed', () => {
+      mockUseDraft.mockReturnValue({ data: removedDraft(20), isLoading: false, isError: false })
+      const Wrapper = makeWrapper()
+      render(<SubmissionDetailPage />, { wrapper: Wrapper })
+
+      expect(screen.getByTestId('removed-notice')).toHaveTextContent(/appeal window closed on/i)
+      expect(screen.queryByTestId('appeal-button')).not.toBeInTheDocument()
+    })
+
+    it('a live published joke shows no removal notice', () => {
+      mockUseDraft.mockReturnValue({
+        data: baseDraft({ status: 'published', publishedJokeId: 7, isRemoved: false }),
+        isLoading: false,
+        isError: false,
+      })
+      const Wrapper = makeWrapper()
+      render(<SubmissionDetailPage />, { wrapper: Wrapper })
+      expect(screen.queryByTestId('removed-notice')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /new joke/i })).toBeInTheDocument()
     })
   })
 })

@@ -1,14 +1,16 @@
-import type { SubmissionStatus } from '../types'
+import type { SubmissionDisplayStatus } from '../types'
 
 interface StatusBadgeProps {
-  status: SubmissionStatus
+  status: SubmissionDisplayStatus
 }
 
-const STATUS_CONFIG: Record<SubmissionStatus, { label: string; bg: string; color: string }> = {
+const STATUS_CONFIG: Record<SubmissionDisplayStatus, { label: string; bg: string; color: string }> = {
   draft:     { label: 'Draft',     bg: '#F3F4F6', color: '#52525B' },
   pending:   { label: 'Pending',   bg: '#FEF3C7', color: '#92400E' },
   published: { label: 'Published', bg: '#CAFD00', color: '#3A4A00' },
   rejected:  { label: 'Rejected',  bg: '#FEE2E2', color: '#991B1B' },
+  // A published joke a moderator took down (derived from is_removed).
+  removed:   { label: 'Removed',   bg: '#FEE2E2', color: '#991B1B' },
 }
 
 export function StatusBadge({ status }: StatusBadgeProps) {

@@ -1,4 +1,5 @@
 import type { ContentDraft } from '../types'
+import { displayStatus } from '../types'
 import { FormatIcon } from '@/features/create/editors/FormatIconComponent'
 import { StatusBadge } from './StatusBadge'
 
@@ -53,7 +54,7 @@ export function DraftCard({ draft, onClick }: DraftCardProps) {
           <span style={{ color: '#6A1CF6', display: 'inline-flex', alignItems: 'center' }}>
               <FormatIcon slug={draft.format} size={16} />
             </span>
-          <StatusBadge status={draft.status} />
+          <StatusBadge status={displayStatus(draft)} />
         </div>
         <span style={{ fontSize: 12, color: '#52525B' }}>{relativeTime}</span>
       </div>

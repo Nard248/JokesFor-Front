@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router'
 import { ArrowLeft, Plus } from 'lucide-react'
 import { FlowAppShell } from '@/components/FlowAppShell'
@@ -6,16 +6,25 @@ import { JokeRenderer } from '@/components/JokeRenderer'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { AppealButton } from '@/components/AppealButton'
-import { useDraft, PublishedStats, toJokePayload } from '@/features/create'
-import type { SubmissionStatus } from '@/features/create'
+import { useDraft, PublishedStats, toJokePayload, displayStatus } from '@/features/create'
+import type { SubmissionDisplayStatus } from '@/features/create'
+import { REPORT_REASONS } from '@/lib/api'
 
 // ── Status banner config ─────────────────────────────────────────────────────
 
-const BANNER_CONFIG: Record<SubmissionStatus, { label: string; bg: string; border: string; color: string }> = {
+const BANNER_CONFIG: Record<SubmissionDisplayStatus, { label: string; bg: string; border: string; color: string }> = {
   draft:     { label: 'Draft',     bg: '#F3F4F6', border: '#E9E8E7', color: '#52525B' },
   pending:   { label: 'Pending',   bg: '#FEF3C7', border: '#FDE68A', color: '#92400E' },
   published: { label: 'Published', bg: '#ECFDF5', border: '#A7F3D0', color: '#065F46' },
   rejected:  { label: 'Rejected',  bg: '#FEF2F2', border: '#FEE2E2', color: '#991B1B' },
+  // A published joke a moderator took down (submission status stays 'published').
+  removed:   { label: 'Removed',   bg: '#FEF2F2', border: '#FEE2E2', color: '#991B1B' },
+}
+
+/** Statement-of-reasons slug from the takedown notice → the label readers pick when reporting. */
+function removalReasonLabel(reason: string | null | undefined): string | null {
+  if (!reason) return null
+  return REPORT_REASONS.find((r) => r.value === reason)?.label ?? reason
 }
 
 function formatDate(isoString: string): string {
@@ -36,6 +45,8 @@ export function SubmissionDetailPage() {
 
   const id = Number(draftId)
   const { data: draft, isLoading, isError } = useDraft(id)
+  // Read once per visit: whether the appeal window is still open.
+  const [openedAt] = useState(() => Date.now())
 
   // Spec §12.1: drafts are edited, not viewed — redirect to the editor.
   // Rejected drafts remain viewable (Edit-and-resubmit CTA); pending/published
@@ -103,7 +114,7 @@ export function SubmissionDetailPage() {
             <>
               {/* Status banner */}
               {(() => {
-                const cfg = BANNER_CONFIG[draft.status]
+                const cfg = BANNER_CONFIG[displayStatus(draft)]
                 return (
                   <div
                     style={{
@@ -124,6 +135,11 @@ export function SubmissionDetailPage() {
                     {draft.status === 'pending' && (
                       <span style={{ fontWeight: 400, fontSize: 13 }}>
                         — With our reviewers since {formatDate(draft.lastEditedAt)}
+                      </span>
+                    )}
+                    {draft.isRemoved && draft.removedAt && (
+                      <span style={{ fontWeight: 400, fontSize: 13 }}>
+                        — Taken down on {formatDate(draft.removedAt)}
                       </span>
                     )}
                   </div>
@@ -216,8 +232,58 @@ export function SubmissionDetailPage() {
                 </p>
               )}
 
+              {/* Removed (taken down after publishing): reason, deadline, appeal */}
+              {draft.isRemoved && (() => {
+                const reason = removalReasonLabel(draft.removalReason)
+                const deadline = draft.appealDeadline ?? null
+                const jokeId = draft.publishedJokeId ?? null
+                const windowOpen = deadline != null && new Date(deadline).getTime() > openedAt
+                return (
+                  <div
+                    data-testid="removed-notice"
+                    style={{
+                      padding: '18px 20px',
+                      borderRadius: 14,
+                      background: '#FEF2F2',
+                      border: '1px solid #FEE2E2',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 10,
+                      color: '#991B1B',
+                      fontSize: 14,
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    <p style={{ margin: 0 }}>
+                      A moderator took this joke down, so readers can no longer see it.
+                    </p>
+                    {reason && (
+                      <p style={{ margin: 0 }}>
+                        <strong>Reason:</strong> {reason}
+                      </p>
+                    )}
+                    {windowOpen && deadline && jokeId != null ? (
+                      <>
+                        <p style={{ margin: 0 }}>
+                          If you think this was a mistake, you can appeal until {formatDate(deadline)}.
+                        </p>
+                        <div>
+                          <AppealButton jokeId={jokeId} label="Appeal this removal" />
+                        </div>
+                      </>
+                    ) : (
+                      <p style={{ margin: 0 }}>
+                        {deadline
+                          ? `The 14-day appeal window closed on ${formatDate(deadline)}.`
+                          : 'This removal is not eligible for appeal.'}
+                      </p>
+                    )}
+                  </div>
+                )
+              })()}
+
               {/* Published: stats + new joke button */}
-              {draft.status === 'published' && (
+              {draft.status === 'published' && !draft.isRemoved && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                   <PublishedStats stats={draft.stats} />
                   {/* View public link — omitted until published joke id is available in ContentDraft */}

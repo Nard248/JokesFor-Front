@@ -81,6 +81,11 @@ export function fromDTO(d: ContentDraftDTO): ContentDraft {
     // the autosave engine discards the PATCH result and relies on the detail
     // GET (via query invalidation) to refresh media instead.
     media: d.media ?? [],
+    publishedJokeId: d.published_joke_id ?? null,
+    isRemoved: d.is_removed ?? false,
+    removedAt: d.removed_at ?? null,
+    removalReason: d.removal_reason ?? null,
+    appealDeadline: d.appeal_deadline ?? null,
   }
 }
 
