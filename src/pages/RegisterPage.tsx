@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router'
 import { ArrowLeft, ArrowRight, Eye, EyeOff } from 'lucide-react'
 import type { AxiosError } from 'axios'
@@ -56,6 +56,26 @@ const TODAY_ISO = new Date().toISOString().slice(0, 10)
 // Same COPPA copy the backend/email path returns for an under-13 rejection.
 const UNDER_13_MSG = 'You must be at least 13 years old to use Jokes For.'
 
+// Step-1 fields in DOM order: the first invalid one receives focus on submit.
+type FieldKey = 'firstName' | 'handle' | 'email' | 'dob' | 'password'
+type FieldErrors = Partial<Record<FieldKey, string>>
+const FIELD_ORDER: FieldKey[] = ['firstName', 'handle', 'email', 'dob', 'password']
+type FocusTarget = FieldKey | 'alert'
+
+// Full-page redirect (Google OAuth). Kept outside the component so the React
+// compiler's immutability rule does not treat it as a render-time mutation.
+function redirectTo(url: string) {
+  window.location.href = url
+}
+
+// Local calendar date (YYYY-MM-DD). The future-DOB check is a typo guard only;
+// the age gate itself (>= 13) stays server-side and in isAtLeast13().
+function localTodayIso(): string {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
 export function RegisterPage() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -75,7 +95,26 @@ export function RegisterPage() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [dob, setDob] = useState('')
-  const [dobError, setDobError] = useState<string | null>(null)
+  // Per-field errors, rendered under each input and linked with
+  // aria-describedby + aria-invalid (the DOB/age-gate message lives here too).
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  // Step 1 is re-mounted when the user comes back from step 2 (Back, or a
+  // server error): only the very first visit autofocuses First name.
+  const [returnedToStep1, setReturnedToStep1] = useState(false)
+
+  const uid = useId()
+  const ids: Record<FieldKey, string> = {
+    firstName: `${uid}-first-name`,
+    handle: `${uid}-handle`,
+    email: `${uid}-email`,
+    dob: `${uid}-dob`,
+    password: `${uid}-password`,
+  }
+
+  // Focus is applied after the render that shows the target (e.g. the step-1
+  // form re-mounting after a server error on step 2).
+  const pendingFocus = useRef<FocusTarget | null>(null)
+  const alertRef = useRef<HTMLDivElement>(null)
 
   // Step 2 fields (cosmetic in iteration 2)
   const [pronouns, setPronouns] = useState<PronounId | null>(null)
@@ -83,53 +122,107 @@ export function RegisterPage() {
   const [dailyJoke, setDailyJoke] = useState(true)
 
   const [step, setStep] = useState<1 | 2>(1)
+  // Summary alert for errors that belong to no single field.
   const [error, setError] = useState<string | null>(null)
 
-  const validateStep1 = (): string | null => {
-    if (!firstName.trim()) return 'First name is required'
-    if (!email.trim()) return 'Email is required'
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'Please enter a valid email address'
-    if (password.length < 8) return 'Password must be at least 8 characters'
-    if (!dob) return 'Date of birth is required'
-    return null
+  useEffect(() => {
+    const target = pendingFocus.current
+    if (!target) return
+    pendingFocus.current = null
+    const el = target === 'alert' ? alertRef.current : document.getElementById(ids[target])
+    if (!el) return
+    el.focus({ preventScroll: true })
+    // jsdom has no scrollIntoView; real browsers centre the target so a phone
+    // keyboard or the sticky top of the page never hides it.
+    el.scrollIntoView?.({ block: 'center' })
+  })
+
+  const values: Record<FieldKey, string> = { firstName, handle, email, dob, password }
+
+  const validateField = (key: FieldKey, value: string): string | undefined => {
+    switch (key) {
+      case 'firstName':
+        return value.trim() ? undefined : 'Enter your first name.'
+      case 'email':
+        if (!value.trim()) return 'Enter your email address.'
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
+          ? undefined
+          : 'Enter a valid email address, like you@example.com.'
+      case 'password':
+        return value.length >= 8 ? undefined : 'Password must be at least 8 characters.'
+      case 'dob':
+        if (!value) return 'Enter your date of birth.'
+        return value > localTodayIso() ? "Date of birth can't be in the future." : undefined
+      default:
+        return undefined
+    }
+  }
+
+  const setFieldValue = (key: FieldKey, setter: (v: string) => void) => (v: string) => {
+    setter(v)
+    if (fieldErrors[key]) setFieldErrors((prev) => ({ ...prev, [key]: undefined }))
+  }
+
+  // Validate on blur, but only once there is something to judge: tabbing
+  // through empty fields should not paint the form red.
+  const blurField = (key: FieldKey) => () => {
+    const value = values[key]
+    if (!value) return
+    setFieldErrors((prev) => ({ ...prev, [key]: validateField(key, value) }))
+  }
+
+  const showFieldErrors = (errs: FieldErrors): boolean => {
+    const first = FIELD_ORDER.find((k) => errs[k])
+    if (!first) return false
+    setFieldErrors(errs)
+    setError(null)
+    pendingFocus.current = first
+    return true
   }
 
   const handleNextFromStep1 = (e: FormEvent) => {
     e.preventDefault()
-    const validationError = validateStep1()
-    if (validationError) {
-      setError(validationError)
-      return
+    const errs: FieldErrors = {}
+    for (const key of FIELD_ORDER) {
+      const msg = validateField(key, values[key])
+      if (msg) errs[key] = msg
     }
+    if (showFieldErrors(errs)) return
+    setFieldErrors({})
     setError(null)
     setStep(2)
   }
 
   const handleGoogleSignUp = () => {
     setError(null)
-    setDobError(null)
     // Google auth codes are single-use, so we must collect + validate DOB
     // BEFORE the OAuth redirect (same >=13 rule as the email path) and carry it
     // through sessionStorage — never a dob_required round-trip on a spent code.
     if (!dob) {
-      setDobError('Enter your date of birth first to continue with Google.')
+      showFieldErrors({ dob: 'Enter your date of birth first to continue with Google.' })
       return
     }
     if (!isAtLeast13(dob)) {
-      setDobError(UNDER_13_MSG)
+      showFieldErrors({ dob: UNDER_13_MSG })
       return
     }
     try {
       stashSignupDob(dob)
-      window.location.href = getGoogleAuthUrl('/flow')
+      redirectTo(getGoogleAuthUrl('/flow'))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Google sign-in unavailable.')
+      pendingFocus.current = 'alert'
     }
+  }
+
+  const backToStep1 = () => {
+    setReturnedToStep1(true)
+    setStep(1)
   }
 
   const handleFinish = () => {
     setError(null)
-    setDobError(null)
+    setFieldErrors({})
     registerMutation.mutate(
       { email, password1: password, password2: password, date_of_birth: dob },
       {
@@ -176,18 +269,20 @@ export function RegisterPage() {
             navigate(`/verify-email?email=${encodeURIComponent(email)}&sendFailed=1`, { replace: true })
             return
           }
-          if (data?.date_of_birth) {
-            setDobError(data.date_of_birth[0])
-            setStep(1)
-            return // do NOT navigate; the under-13 block stops here
-          }
-          if (data?.non_field_errors) setError(data.non_field_errors[0])
-          else if (data?.email) setError(`Email: ${data.email[0]}`)
-          else if (data?.password1) setError(`Password: ${data.password1[0]}`)
-          else if (data?.password2) setError(`Password: ${data.password2[0]}`)
-          else if (data?.detail) setError(data.detail)
-          else setError('Unable to create account. Please try again.')
-          setStep(1) // Send back to fields so user can fix
+          // Send the user back to the fields so they can fix them. A
+          // field-level error (duplicate email, weak password, under-13 DOB)
+          // is shown under its field, which receives focus; anything else
+          // goes to the summary alert, which is focused instead.
+          // The under-13 block never navigates.
+          backToStep1()
+          const serverErrs: FieldErrors = {}
+          if (data?.date_of_birth) serverErrs.dob = data.date_of_birth[0]
+          if (data?.email) serverErrs.email = data.email[0]
+          const pwErr = data?.password1 ?? data?.password2
+          if (pwErr) serverErrs.password = pwErr[0]
+          if (showFieldErrors(serverErrs)) return
+          setError(data?.non_field_errors?.[0] ?? data?.detail ?? 'Unable to create account. Please try again.')
+          pendingFocus.current = 'alert'
         },
       },
     )
@@ -257,7 +352,9 @@ export function RegisterPage() {
 
         {error && (
           <div
+            ref={alertRef}
             role="alert"
+            tabIndex={-1}
             style={{
               marginTop: 24,
               padding: 14,
@@ -273,7 +370,9 @@ export function RegisterPage() {
         )}
 
         {step === 1 ? (
-          <form onSubmit={handleNextFromStep1} style={{ marginTop: 28, display: 'flex', flexDirection: 'column', gap: 18 }}>
+          // noValidate: our inline, field-linked messages replace the native
+          // bubbles (iOS Safari shows none, so a future DOB failed silently).
+          <form noValidate onSubmit={handleNextFromStep1} style={{ marginTop: 28, display: 'flex', flexDirection: 'column', gap: 18 }}>
             {/* Google sign-up shortcut */}
             <button
               type="button"
@@ -304,36 +403,63 @@ export function RegisterPage() {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14 }}>
-              <FormField label="First name">
-                <FlowInput value={firstName} onChange={setFirstName} placeholder="Alex" autoFocus />
+              <FormField label="First name" htmlFor={ids.firstName} error={fieldErrors.firstName}>
+                <FlowInput
+                  id={ids.firstName}
+                  value={firstName}
+                  onChange={setFieldValue('firstName', setFirstName)}
+                  onBlur={blurField('firstName')}
+                  error={fieldErrors.firstName}
+                  placeholder="Alex"
+                  autoComplete="given-name"
+                  autoFocus={!returnedToStep1}
+                />
               </FormField>
-              <FormField label="Display handle">
-                <FlowInput value={handle} onChange={setHandle} placeholder="@alexq" />
+              <FormField label="Display handle" htmlFor={ids.handle} error={fieldErrors.handle}>
+                <FlowInput
+                  id={ids.handle}
+                  value={handle}
+                  onChange={setFieldValue('handle', setHandle)}
+                  onBlur={blurField('handle')}
+                  error={fieldErrors.handle}
+                  placeholder="@alexq"
+                  autoComplete="username"
+                />
               </FormField>
             </div>
-            <FormField label="Email">
-              <FlowInput value={email} onChange={setEmail} placeholder="you@studio.com" type="email" autoComplete="email" />
-            </FormField>
-            <FormField label="Date of birth" htmlFor="dob">
+            <FormField label="Email" htmlFor={ids.email} error={fieldErrors.email}>
               <FlowInput
-                id="dob"
+                id={ids.email}
+                value={email}
+                onChange={setFieldValue('email', setEmail)}
+                onBlur={blurField('email')}
+                error={fieldErrors.email}
+                placeholder="you@studio.com"
+                type="email"
+                autoComplete="email"
+              />
+            </FormField>
+            <FormField label="Date of birth" htmlFor={ids.dob} error={fieldErrors.dob}>
+              <FlowInput
+                id={ids.dob}
                 name="date_of_birth"
                 value={dob}
-                onChange={(v) => { setDob(v); if (dobError) setDobError(null) }}
+                onChange={setFieldValue('dob', setDob)}
+                onBlur={blurField('dob')}
+                error={fieldErrors.dob}
                 type="date"
                 max={TODAY_ISO}
                 autoComplete="bday"
-                aria-describedby={dobError ? 'dob-error' : undefined}
               />
-              {dobError && (
-                <p id="dob-error" role="alert" style={{ fontSize: 12, color: '#A02B16', marginTop: 6 }}>{dobError}</p>
-              )}
             </FormField>
-            <FormField label="Password">
+            <FormField label="Password" htmlFor={ids.password} error={fieldErrors.password}>
               <div style={{ position: 'relative' }}>
                 <FlowInput
+                  id={ids.password}
                   value={password}
-                  onChange={setPassword}
+                  onChange={setFieldValue('password', setPassword)}
+                  onBlur={blurField('password')}
+                  error={fieldErrors.password}
                   placeholder="At least 8 characters"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="new-password"
@@ -454,7 +580,7 @@ export function RegisterPage() {
             </label>
 
             <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-              <button type="button" className="btn-flow-ghost" onClick={() => setStep(1)} style={{ height: 52 }}>
+              <button type="button" className="btn-flow-ghost" onClick={backToStep1} style={{ height: 52 }}>
                 <ArrowLeft size={14} /> Back
               </button>
               <button
@@ -610,7 +736,21 @@ function RegisterRightPane() {
 // Atoms
 // ──────────────────────────────────────────────────────────────────────────
 
-function FormField({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) {
+// Each field's error <p> id is derived from its input id, so the input can
+// point at it with aria-describedby while the error shows.
+const errorIdFor = (inputId: string) => `${inputId}-error`
+
+function FormField({
+  label,
+  htmlFor,
+  error,
+  children,
+}: {
+  label: string
+  htmlFor?: string
+  error?: string
+  children: React.ReactNode
+}) {
   return (
     <div>
       <label
@@ -627,6 +767,11 @@ function FormField({ label, htmlFor, children }: { label: string; htmlFor?: stri
         {label}
       </label>
       {children}
+      {error && htmlFor && (
+        <p id={errorIdFor(htmlFor)} style={{ fontSize: 14, color: '#A02B16', marginTop: 6 }}>
+          {error}
+        </p>
+      )}
     </div>
   )
 }
@@ -634,30 +779,36 @@ function FormField({ label, htmlFor, children }: { label: string; htmlFor?: stri
 interface FlowInputProps {
   value: string
   onChange: (v: string) => void
+  onBlur?: () => void
   placeholder?: string
   type?: string
   autoComplete?: string
   autoFocus?: boolean
   max?: string
-  id?: string
+  id: string
   name?: string
-  'aria-describedby'?: string
+  /** When set, the input is aria-invalid and described by its error text. */
+  error?: string
+  style?: CSSProperties
 }
 
-function FlowInput({ value, onChange, placeholder, type = 'text', autoComplete, autoFocus, max, id, name, 'aria-describedby': ariaDescribedby }: FlowInputProps) {
+function FlowInput({ value, onChange, onBlur, placeholder, type = 'text', autoComplete, autoFocus, max, id, name, error, style }: FlowInputProps) {
   return (
     <input
       id={id}
       name={name}
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      onBlur={onBlur}
       placeholder={placeholder}
       type={type}
       max={max}
       autoComplete={autoComplete}
       autoFocus={autoFocus}
-      aria-describedby={ariaDescribedby}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error ? errorIdFor(id) : undefined}
       className="flow-input"
+      style={style}
     />
   )
 }
@@ -714,6 +865,7 @@ function RegisterStyles() {
         outline: none; transition: box-shadow 0.12s ease, border-color 0.12s ease;
       }
       .flow-input:focus { border-color: #6A1CF6; box-shadow: 0 0 0 4px #F2E9FF; }
+      .flow-input[aria-invalid='true'] { border-color: #A02B16; }
       .btn-flow-primary {
         height: 48px; padding: 0 24px; border: 0; border-radius: 9999px;
         font-family: var(--font-sans); font-weight: 700; font-size: 15px;

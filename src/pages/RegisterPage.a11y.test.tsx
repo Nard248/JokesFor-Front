@@ -1,0 +1,165 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Routes, Route } from 'react-router'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { vi, beforeEach, test, expect } from 'vitest'
+
+const mockRegister = vi.fn()
+vi.mock('@/features/auth', async (orig) => ({
+  ...(await orig<typeof import('@/features/auth')>()),
+  useRegister: () => ({ mutate: mockRegister, isPending: false }),
+}))
+
+import { RegisterPage } from './RegisterPage'
+
+beforeEach(() => {
+  mockRegister.mockReset()
+})
+
+function setup() {
+  const qc = new QueryClient()
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={['/register']}>
+        <Routes>
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/verify-email" element={<div>verify-page</div>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+type User = ReturnType<typeof userEvent.setup>
+
+async function fillValidStep1(user: User, overrides: { email?: string; dob?: string } = {}) {
+  await user.type(screen.getByLabelText('First name'), 'Alex')
+  await user.type(screen.getByLabelText('Email'), overrides.email ?? 'a@b.com')
+  await user.type(screen.getByLabelText('Date of birth'), overrides.dob ?? '2000-01-01')
+  await user.type(screen.getByLabelText('Password'), 'password123')
+}
+
+function clickContinue(user: User) {
+  const submit = screen
+    .getAllByRole('button', { name: /continue/i })
+    .find((b) => (b as HTMLButtonElement).type === 'submit')
+  return user.click(submit!)
+}
+
+function describedText(el: HTMLElement): string {
+  const ids = (el.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean)
+  return ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' ')
+}
+
+// A11Y-005 / SWARM-009: every step-1 field has a programmatic label.
+test('every step-1 field resolves by its label', () => {
+  setup()
+  expect(screen.getByLabelText('First name')).toHaveAttribute('type', 'text')
+  expect(screen.getByLabelText(/handle/i)).toHaveAttribute('type', 'text')
+  expect(screen.getByLabelText('Email')).toHaveAttribute('type', 'email')
+  expect(screen.getByLabelText('Date of birth')).toHaveAttribute('type', 'date')
+  expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password')
+})
+
+// A11Y-005: errors are linked to their field and focus moves to the first one.
+test('submitting an empty form marks each required field invalid and focuses the first', async () => {
+  const user = userEvent.setup()
+  setup()
+  await clickContinue(user)
+
+  const firstName = screen.getByLabelText('First name')
+  expect(firstName).toHaveAttribute('aria-invalid', 'true')
+  expect(describedText(firstName)).toMatch(/enter your first name/i)
+  expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true')
+  expect(screen.getByLabelText('Date of birth')).toHaveAttribute('aria-invalid', 'true')
+  expect(screen.getByLabelText('Password')).toHaveAttribute('aria-invalid', 'true')
+  await waitFor(() => expect(firstName).toHaveFocus())
+  // Still on step 1.
+  expect(screen.queryByRole('button', { name: /create account/i })).not.toBeInTheDocument()
+})
+
+test('typing into an invalid field clears its error', async () => {
+  const user = userEvent.setup()
+  setup()
+  await clickContinue(user)
+  const email = screen.getByLabelText('Email')
+  expect(email).toHaveAttribute('aria-invalid', 'true')
+  await user.type(email, 'a')
+  expect(email).not.toHaveAttribute('aria-invalid')
+})
+
+test('an invalid email is flagged on blur with a fix-it message', async () => {
+  const user = userEvent.setup()
+  setup()
+  const email = screen.getByLabelText('Email')
+  await user.type(email, 'not-an-email')
+  await user.tab()
+  expect(email).toHaveAttribute('aria-invalid', 'true')
+  expect(describedText(email)).toMatch(/valid email address/i)
+})
+
+// SWARM-023: a future DOB gets an inline error, not only a native bubble.
+test('a future date of birth shows an inline error and blocks Continue', async () => {
+  const user = userEvent.setup()
+  setup()
+  await fillValidStep1(user, { dob: '2999-01-01' })
+  await clickContinue(user)
+  const dob = screen.getByLabelText('Date of birth')
+  expect(dob).toHaveAttribute('aria-invalid', 'true')
+  expect(describedText(dob)).toMatch(/can't be in the future/i)
+  await waitFor(() => expect(dob).toHaveFocus())
+  expect(screen.queryByRole('button', { name: /create account/i })).not.toBeInTheDocument()
+})
+
+// MOB-003: a duplicate email returns the user to step 1 with the error under
+// Email (not only in an off-screen alert) and focus on the field.
+test('a duplicate-email 400 renders under Email with aria-invalid and moves focus there', async () => {
+  const user = userEvent.setup()
+  const DUP = 'A user is already registered with this e-mail address.'
+  mockRegister.mockImplementation((_vars: unknown, opts: { onError: (e: unknown) => void }) =>
+    opts.onError({ response: { status: 400, data: { email: [DUP] } } }),
+  )
+  setup()
+  await fillValidStep1(user)
+  await clickContinue(user)
+  await user.click(screen.getByRole('button', { name: /create account/i }))
+
+  const email = await screen.findByLabelText('Email')
+  expect(email).toHaveAttribute('aria-invalid', 'true')
+  expect(describedText(email)).toBe(DUP)
+  await waitFor(() => expect(email).toHaveFocus())
+  // The user's input is kept.
+  expect(email).toHaveValue('a@b.com')
+  expect(screen.queryByText('verify-page')).not.toBeInTheDocument()
+})
+
+test('returning to step 1 after a server error does not autofocus First name', async () => {
+  const user = userEvent.setup()
+  mockRegister.mockImplementation((_vars: unknown, opts: { onError: (e: unknown) => void }) =>
+    opts.onError({ response: { status: 400, data: { password1: ['This password is too common.'] } } }),
+  )
+  setup()
+  await fillValidStep1(user)
+  await clickContinue(user)
+  await user.click(screen.getByRole('button', { name: /create account/i }))
+
+  const password = await screen.findByLabelText('Password')
+  await waitFor(() => expect(password).toHaveFocus())
+  expect(describedText(password)).toMatch(/too common/i)
+  expect(screen.getByLabelText('First name')).not.toHaveFocus()
+})
+
+test('a non-field server error is shown in a focused alert', async () => {
+  const user = userEvent.setup()
+  mockRegister.mockImplementation((_vars: unknown, opts: { onError: (e: unknown) => void }) =>
+    opts.onError({ response: { status: 500, data: {} } }),
+  )
+  setup()
+  await fillValidStep1(user)
+  await clickContinue(user)
+  await user.click(screen.getByRole('button', { name: /create account/i }))
+
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent(/unable to create account/i)
+  await waitFor(() => expect(alert).toHaveFocus())
+})
