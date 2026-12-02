@@ -34,6 +34,9 @@ export type FlowNavKey =
   | 'today' | 'explore' | 'communities' | 'search' | 'trending' | 'daily' | 'favorites' | 'library' | 'studio'
 
 interface FlowAppShellProps {
+  /** The page's section. The highlighted nav item is derived from the URL
+   *  (see activeFromPath); this is only a fallback for routes the table does
+   *  not know, and it decides the language-picker scope. */
   active?: FlowNavKey
   children: React.ReactNode
   /** Hide the streak chip (e.g. for pages where it's irrelevant) */
@@ -82,6 +85,52 @@ const BOTTOM_TABS_BASE: ReadonlyArray<BottomTab> = [
 const PROFILE_TAB: BottomTab = { key: 'profile', label: 'Profile', to: '/profile', Icon: User }
 const SIGNIN_TAB: BottomTab = { key: 'signin', label: 'Sign in', to: '/login', Icon: LogIn }
 
+/** The section a route belongs to. `null` = a known route that belongs to no
+ *  nav item (pack, creator profile, a joke opened from a non-nav surface);
+ *  `undefined` = a route this table does not know, so the page's `active`
+ *  prop decides. */
+type ActiveKey = FlowNavKey | 'profile'
+const PATH_SECTIONS: ReadonlyArray<readonly [string, ActiveKey | null]> = [
+  ['/flow-canvas', 'today'],
+  ['/explore', 'explore'],
+  ['/communities', 'communities'],
+  ['/search', 'search'],
+  ['/trending', 'trending'],
+  ['/daily', 'daily'],
+  ['/library', 'library'],
+  ['/collections', 'library'],
+  ['/favorites', 'library'],
+  ['/create', 'studio'],
+  ['/profile', 'profile'],
+  ['/settings', 'profile'],
+  ['/packs', null],
+  ['/creators', null],
+]
+/** `/jokes/:id?source=…` → the surface the joke was opened from. */
+const JOKE_SOURCE_SECTIONS: Readonly<Record<string, ActiveKey>> = {
+  explore: 'explore',
+  search: 'search',
+  trending: 'trending',
+  daily: 'daily',
+  saved: 'library',
+}
+
+/** One winner for the current route, derived from the URL alone (pages used to
+ *  pass `active`, which lit Library on Settings and Today on every joke). */
+function activeFromPath(pathname: string, search: string): ActiveKey | null | undefined {
+  if (pathname === '/jokes' || pathname.startsWith('/jokes/')) {
+    const source = new URLSearchParams(search).get('source') ?? ''
+    return JOKE_SOURCE_SECTIONS[source] ?? null
+  }
+  for (const [prefix, key] of PATH_SECTIONS) {
+    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return key
+  }
+  return undefined
+}
+
+/** Phone tab bar has no Trending/Daily tab: they light their parent tab. */
+const MOBILE_TAB_PARENT: Partial<Record<ActiveKey, TabKey>> = { trending: 'explore', daily: 'today' }
+
 /** Desktop cap for the fluid content container. */
 const CONTENT_MAX_WIDTH = 1200
 /** Height reserved under mobile content so nothing hides behind the tab bar. */
@@ -106,7 +155,9 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
   // (same parent, same tag) and only diff its children — meaning the .page-enter
   // animation wouldn't re-fire. Keying by pathname forces a fresh mount per
   // route, which restarts the CSS animation. Costs ~one extra mount/unmount.
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  const fromPath = activeFromPath(pathname, search)
+  const current: ActiveKey | null = fromPath === undefined ? (active ?? null) : fromPath
 
   // Mutually-exclusive dropdown state. Click bell or avatar → open one,
   // close the other. Outside-click + Escape closes (handled by each panel).
@@ -120,8 +171,8 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
     ...BOTTOM_TABS_BASE,
     isAuthenticated ? PROFILE_TAB : SIGNIN_TAB,
   ]
-  const tabIsActive = (tab: BottomTab): boolean =>
-    active === tab.key || pathname === tab.to || pathname.startsWith(`${tab.to}/`)
+  const currentTab: TabKey | null = current === null ? null : (MOBILE_TAB_PARENT[current] ?? current)
+  const tabIsActive = (tab: BottomTab): boolean => tab.key === currentTab
 
   return (
     <>
@@ -160,17 +211,17 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
                 <Link
                   key={key}
                   to={to}
-                  aria-current={active === key ? 'page' : undefined}
+                  aria-current={current === key ? 'page' : undefined}
                   style={{
-                    color: active === key ? '#1A1A1A' : '#52525B',
+                    color: current === key ? '#1A1A1A' : '#52525B',
                     fontFamily: 'var(--font-display)',
                     fontWeight: 600,
                     fontSize: isTablet ? 13 : 14,
                     textDecoration: 'none',
                     padding: isTablet ? '6px 10px' : '8px 14px',
                     borderRadius: 9999,
-                    background: active === key ? '#fff' : 'transparent',
-                    border: active === key ? '1px solid #E9E8E7' : '1px solid transparent',
+                    background: current === key ? '#fff' : 'transparent',
+                    border: current === key ? '1px solid #E9E8E7' : '1px solid transparent',
                     whiteSpace: 'nowrap',
                   }}
                 >

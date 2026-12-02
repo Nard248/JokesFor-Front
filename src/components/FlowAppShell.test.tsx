@@ -272,3 +272,91 @@ describe('FlowAppShell — joke-language picker placement', () => {
     expect(picker()).toBeInTheDocument()
   })
 })
+
+describe('FlowAppShell — one active nav item, derived from the path', () => {
+  function renderPath(path: string, opts: { active?: FlowNavKey; isAuthenticated?: boolean } = {}) {
+    const isAuthenticated = opts.isAuthenticated ?? true
+    mockUseAuth.mockReturnValue({
+      user: isAuthenticated ? { first_name: 'Test', username: 'testuser', email: 'test@example.com' } : null,
+      isAuthenticated,
+      isLoading: false,
+    })
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <FlowAppShell active={opts.active}>
+          <div>content</div>
+        </FlowAppShell>
+      </MemoryRouter>
+    )
+  }
+  const currentLinks = () =>
+    Array.from(document.querySelectorAll('[aria-current="page"]')).map((el) => el.textContent)
+
+  it('mobile /profile: only Profile is current, even when the page passes active="library"', () => {
+    setMobile()
+    renderPath('/profile', { active: 'library' })
+    expect(currentLinks()).toEqual(['Profile'])
+  })
+
+  it.each(['/settings', '/settings/billing'])('mobile %s maps to Profile, not Library', (path) => {
+    setMobile()
+    renderPath(path, { active: 'library' })
+    expect(currentLinks()).toEqual(['Profile'])
+  })
+
+  it.each([
+    ['/jokes/1?source=explore', 'Explore'],
+    ['/jokes/1?source=search', 'Search'],
+    ['/jokes/1?source=saved', 'Library'],
+  ])('mobile %s maps to %s (not Today)', (path, label) => {
+    setMobile()
+    renderPath(path, { active: 'today' })
+    expect(currentLinks()).toEqual([label])
+  })
+
+  it.each(['/jokes/1', '/jokes/1?source=pack', '/packs/office-banter-tuesday', '/creators/3450'])(
+    'mobile %s lights no tab', (path) => {
+      setMobile()
+      renderPath(path, { active: 'today' })
+      expect(currentLinks()).toEqual([])
+    },
+  )
+
+  it.each([
+    ['/flow-canvas', 'Today'],
+    ['/explore', 'Explore'],
+    ['/search', 'Search'],
+    ['/library', 'Library'],
+    ['/collections/4', 'Library'],
+    ['/favorites', 'Library'],
+  ])('mobile %s maps to %s', (path, label) => {
+    setMobile()
+    renderPath(path)
+    expect(currentLinks()).toEqual([label])
+  })
+
+  it.each([
+    ['/create', 'Studio'],
+    ['/create/insights', 'Studio'],
+    ['/explore', 'Explore'],
+    ['/communities/work', 'Communities'],
+    ['/library', 'Library'],
+    ['/jokes/1?source=explore', 'Explore'],
+  ])('desktop %s: exactly one current item, %s', (path, label) => {
+    setDesktop()
+    renderPath(path, { active: 'library' })
+    expect(currentLinks()).toEqual([label])
+  })
+
+  it('desktop /settings: no top-nav item claims the page (account pages live under the avatar)', () => {
+    setDesktop()
+    renderPath('/settings', { active: 'library' })
+    expect(currentLinks()).toEqual([])
+  })
+
+  it('falls back to the page-passed active key on a route the table does not know', () => {
+    setDesktop()
+    renderPath('/legacy/trending', { active: 'explore' })
+    expect(currentLinks()).toEqual(['Explore'])
+  })
+})
