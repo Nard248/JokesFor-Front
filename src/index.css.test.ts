@@ -55,4 +55,11 @@ describe('index.css global contract', () => {
     expect(phone).toMatch(/scroll-padding-top:\s*72px/)
     expect(phone).toMatch(/scroll-padding-bottom:\s*calc\(var\(--consent-h, 0px\) \+ 72px\)/)
   })
+
+  it('MOB-014 / MOB-008: primary buttons centre their label and never wrap it', () => {
+    const rule = css.match(/\n\.btn-flow-primary\s*\{([^}]*)\}/)
+    expect(rule).not.toBeNull()
+    expect(rule![1]).toMatch(/justify-content:\s*center/)
+    expect(rule![1]).toMatch(/white-space:\s*nowrap/)
+  })
 })

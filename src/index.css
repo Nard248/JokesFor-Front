@@ -422,6 +422,14 @@ img, svg, video {
   }
 }
 
+/* Full-width primary buttons centre their label and never wrap it
+   (MOB-014, MOB-008). The rest of .btn-flow-primary lives in the page/shell
+   <style> blocks; these two properties are the only ones they did not agree on. */
+.btn-flow-primary {
+  justify-content: center;
+  white-space: nowrap;
+}
+
 /* Space reserved for the fixed cookie-consent banner while it is on screen.
    Without this, the last element on any scrolling page (notably onboarding's
    "Continue" CTA) ends up underneath the banner and cannot be clicked.
