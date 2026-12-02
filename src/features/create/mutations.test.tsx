@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 import { renderHook, waitFor, act } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query'
 import React from 'react'
 import { useCreateDraft, usePatchDraft, useSubmitDraft, useDeleteDraft } from './mutations'
 import { createKeys } from './queries'
@@ -129,5 +129,36 @@ test('useDeleteDraft().mutateAsync(id) resolves without throwing', async () => {
   await act(async () => {
     // Draft id 2 exists in the seed store
     await expect(result.current.mutateAsync(2)).resolves.not.toThrow()
+  })
+})
+
+describe('editor mutations run (and can fail) while offline (QA-003)', () => {
+  afterEach(() => {
+    onlineManager.setOnline(true)
+  })
+
+  test('useCreateDraft is not paused offline, so autosave can report and retry', async () => {
+    onlineManager.setOnline(false)
+    const { wrapper } = makeWrapper()
+    const { result } = renderHook(() => useCreateDraft(), { wrapper })
+    let draft: ContentDraft | undefined
+    await act(async () => {
+      draft = await result.current.mutateAsync('oneliner')
+    })
+    expect(draft?.format).toBe('oneliner')
+    expect(result.current.isPaused).toBe(false)
+  })
+
+  test('useSubmitDraft and useDeleteDraft are not paused offline', async () => {
+    onlineManager.setOnline(false)
+    const { wrapper } = makeWrapper()
+    const submit = renderHook(() => useSubmitDraft(), { wrapper })
+    const del = renderHook(() => useDeleteDraft(), { wrapper })
+    await act(async () => {
+      await submit.result.current.mutateAsync(1)
+      await del.result.current.mutateAsync(2)
+    })
+    await waitFor(() => expect(submit.result.current.isSuccess).toBe(true))
+    await waitFor(() => expect(del.result.current.isSuccess).toBe(true))
   })
 })

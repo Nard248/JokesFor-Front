@@ -3,10 +3,18 @@ import { contentAdapter } from './adapter'
 import { createKeys } from './queries'
 import type { ContentDraft, FormatSlug, MediaKind } from './types'
 
+// The editor handles offline itself (autosave shows "Save failed — you're
+// offline" and retries on 'online'; submit/delete toast the failure). With
+// TanStack's default networkMode 'online' these mutations would instead PAUSE
+// silently while offline, leaving "…" or "Submitting…" on screen with no
+// explanation (QA-003). 'always' lets the request fail so the UI can say so.
+const FAIL_WHEN_OFFLINE = 'always' as const
+
 export function useCreateDraft() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (format: FormatSlug) => contentAdapter.createDraft(format),
+    networkMode: FAIL_WHEN_OFFLINE,
     onSuccess: () => {
       // Do NOT seed the detail cache with the (empty) create response: the
       // editor keeps typing into local state, so that entry would go stale and
@@ -55,6 +63,7 @@ export function useSubmitDraft() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => contentAdapter.submitDraft(id),
+    networkMode: FAIL_WHEN_OFFLINE,
     onSuccess: (_data, id) => {
       queryClient.invalidateQueries({ queryKey: createKeys.drafts.list })
       queryClient.invalidateQueries({ queryKey: createKeys.drafts.detail(id) })
@@ -67,6 +76,7 @@ export function useDeleteDraft() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => contentAdapter.deleteDraft(id),
+    networkMode: FAIL_WHEN_OFFLINE,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: createKeys.drafts.list })
     },
