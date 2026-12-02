@@ -84,6 +84,8 @@ const BOTTOM_TABS_BASE: ReadonlyArray<BottomTab> = [
 ]
 const PROFILE_TAB: BottomTab = { key: 'profile', label: 'Profile', to: '/profile', Icon: User }
 const SIGNIN_TAB: BottomTab = { key: 'signin', label: 'Sign in', to: '/login', Icon: LogIn }
+/** Where "Today" goes for an anonymous reader (/flow-canvas needs an account). */
+const ANON_TODAY_HREF = '/daily'
 
 /** The section a route belongs to. `null` = a known route that belongs to no
  *  nav item (pack, creator profile, a joke opened from a non-nav surface);
@@ -167,10 +169,19 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
 
   const showStreak = !hideStreak && isAuthenticated && streakDays > 0 && isDesktop
 
+  // Today (/flow-canvas) is a signed-in page; an anonymous reader tapping it
+  // was bounced to /login. Anonymous Today is the public daily joke instead,
+  // so the separate Daily item would be a duplicate and is dropped.
   const bottomTabs: ReadonlyArray<BottomTab> = [
-    ...BOTTOM_TABS_BASE,
+    ...BOTTOM_TABS_BASE.map((tab) => (tab.key === 'today' && !isAuthenticated ? { ...tab, to: ANON_TODAY_HREF } : tab)),
     isAuthenticated ? PROFILE_TAB : SIGNIN_TAB,
   ]
+  const navItems: ReadonlyArray<readonly [FlowNavKey, string, string]> = isAuthenticated
+    ? [...NAV_ITEMS, STUDIO_ITEM]
+    : NAV_ITEMS.filter(([key]) => key !== 'daily').map(([key, label, to]) =>
+        key === 'today' ? ([key, label, ANON_TODAY_HREF] as const) : ([key, label, to] as const),
+      )
+  const currentNav: ActiveKey | null = !isAuthenticated && current === 'daily' ? 'today' : current
   const currentTab: TabKey | null = current === null ? null : (MOBILE_TAB_PARENT[current] ?? current)
   const tabIsActive = (tab: BottomTab): boolean => tab.key === currentTab
 
@@ -207,21 +218,21 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
               aria-label="Main"
               style={{ display: 'flex', alignItems: 'center', gap: isTablet ? 2 : 4, flexWrap: 'wrap' }}
             >
-              {(isAuthenticated ? [...NAV_ITEMS, STUDIO_ITEM] : NAV_ITEMS).map(([key, label, to]) => (
+              {navItems.map(([key, label, to]) => (
                 <Link
                   key={key}
                   to={to}
-                  aria-current={current === key ? 'page' : undefined}
+                  aria-current={currentNav === key ? 'page' : undefined}
                   style={{
-                    color: current === key ? '#1A1A1A' : '#52525B',
+                    color: currentNav === key ? '#1A1A1A' : '#52525B',
                     fontFamily: 'var(--font-display)',
                     fontWeight: 600,
                     fontSize: isTablet ? 13 : 14,
                     textDecoration: 'none',
                     padding: isTablet ? '6px 10px' : '8px 14px',
                     borderRadius: 9999,
-                    background: current === key ? '#fff' : 'transparent',
-                    border: current === key ? '1px solid #E9E8E7' : '1px solid transparent',
+                    background: currentNav === key ? '#fff' : 'transparent',
+                    border: currentNav === key ? '1px solid #E9E8E7' : '1px solid transparent',
                     whiteSpace: 'nowrap',
                   }}
                 >

@@ -360,3 +360,50 @@ describe('FlowAppShell — one active nav item, derived from the path', () => {
     expect(currentLinks()).toEqual(['Explore'])
   })
 })
+
+describe('FlowAppShell — anonymous Today', () => {
+  function renderAnon(path = '/explore') {
+    mockUseAuth.mockReturnValue({ user: null, isAuthenticated: false, isLoading: false })
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <FlowAppShell>
+          <div>content</div>
+        </FlowAppShell>
+      </MemoryRouter>
+    )
+  }
+
+  it('mobile: the anonymous Today tab links to the public /daily page, not the sign-in-only /flow-canvas', () => {
+    setMobile()
+    renderAnon()
+    expect(screen.getByRole('link', { name: 'Today' }).getAttribute('href')).toBe('/daily')
+  })
+
+  it('mobile: on /daily the anonymous Today tab is the current one', () => {
+    setMobile()
+    renderAnon('/daily')
+    expect(screen.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('desktop: anonymous Today links to /daily and there is no duplicate Daily item', () => {
+    setDesktop()
+    renderAnon('/daily')
+    const today = screen.getByRole('link', { name: 'Today' })
+    expect(today.getAttribute('href')).toBe('/daily')
+    expect(today).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByRole('link', { name: 'Daily' })).toBeNull()
+  })
+
+  it('signed in: Today still links to /flow-canvas', () => {
+    setMobile()
+    mockUseAuth.mockReturnValue({ user: { first_name: 'Test', username: 't', email: 't@x.test' }, isAuthenticated: true, isLoading: false })
+    render(
+      <MemoryRouter>
+        <FlowAppShell>
+          <div>content</div>
+        </FlowAppShell>
+      </MemoryRouter>
+    )
+    expect(screen.getByRole('link', { name: 'Today' }).getAttribute('href')).toBe('/flow-canvas')
+  })
+})
