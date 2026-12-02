@@ -369,16 +369,17 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
                 <Link
                   to="/create"
                   className="btn-flow-ghost"
-                  aria-label="Submit a joke"
+                  aria-label={hasUnseenChange ? 'Submit a joke (new submission status update)' : 'Submit a joke'}
                   title="Submit a joke"
                   style={{ height: 44, width: 44, padding: 0, borderRadius: 12, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', color: '#1A1A1A' }}
                 >
                   <Plus size={16} />
                 </Link>
+                {/* Decorative: the status update is announced in the + link's name. */}
                 {isAuthenticated && hasUnseenChange && (
                   <span
                     data-testid="creator-dot"
-                    aria-label="New submission status update"
+                    aria-hidden="true"
                     style={{
                       position: 'absolute',
                       top: 4,

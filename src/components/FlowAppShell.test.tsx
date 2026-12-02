@@ -151,6 +151,21 @@ describe('FlowAppShell — creator dot', () => {
     expect(screen.getByTestId('creator-dot')).toBeInTheDocument()
   })
 
+  it('announces the status update in the + link name and hides the colour-only dot', () => {
+    mockUseUnseenSubmissionChange.mockReturnValue(true)
+    renderShell(true)
+    const dot = screen.getByTestId('creator-dot')
+    expect(dot).toHaveAttribute('aria-hidden', 'true')
+    expect(dot).not.toHaveAttribute('aria-label')
+    expect(screen.getByRole('link', { name: 'Submit a joke (new submission status update)' })).toHaveAttribute('href', '/create')
+  })
+
+  it('keeps the plain + link name when there is no status update', () => {
+    mockUseUnseenSubmissionChange.mockReturnValue(false)
+    renderShell(true)
+    expect(screen.getByRole('link', { name: 'Submit a joke' })).toBeInTheDocument()
+  })
+
   it('does NOT render creator-dot when useUnseenSubmissionChange returns false', () => {
     mockUseUnseenSubmissionChange.mockReturnValue(false)
     mockUseAuth.mockReturnValue({
