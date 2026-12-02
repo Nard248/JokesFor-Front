@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ToastProvider } from '@/components/ui/toast-provider'
 import { vi } from 'vitest'
 
 const mockVerify = vi.fn()
@@ -25,13 +26,15 @@ function renderAt(path: string) {
   const qc = new QueryClient()
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/verify-email" element={<VerifyEmailPage />} />
-          <Route path="/register" element={<div>register-page</div>} />
-          <Route path="/flow" element={<div>onboarding-page</div>} />
-        </Routes>
-      </MemoryRouter>
+      <ToastProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/register" element={<div>register-page</div>} />
+            <Route path="/flow" element={<div>onboarding-page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>,
   )
 }
@@ -65,24 +68,66 @@ test('applies profile fields carried from registration after a successful verify
   const qc = new QueryClient()
   render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter
-        initialEntries={[
-          { pathname: '/verify-email', search: '?email=a%40b.com', state: { firstName: 'Alex', handle: 'alexj' } },
-        ]}
-      >
-        <Routes>
-          <Route path="/verify-email" element={<VerifyEmailPage />} />
-          <Route path="/flow" element={<div>onboarding-page</div>} />
-        </Routes>
-      </MemoryRouter>
+      <ToastProvider>
+        <MemoryRouter
+          initialEntries={[
+            { pathname: '/verify-email', search: '?email=a%40b.com', state: { firstName: 'Alex', handle: 'alexj' } },
+          ]}
+        >
+          <Routes>
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/flow" element={<div>onboarding-page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>,
   )
   await user.click(screen.getAllByRole('textbox')[0])
   await user.keyboard('135790')
-  await waitFor(() =>
-    expect(mockUpdateIdentity).toHaveBeenCalledWith({ display_name: 'Alex', handle: 'alexj' }),
-  )
+  // Name and handle are separate PATCHes so a rejected handle cannot drop
+  // the name with it (QA-004).
+  await waitFor(() => expect(mockUpdateIdentity).toHaveBeenCalledWith({ display_name: 'Alex' }))
+  await waitFor(() => expect(mockUpdateIdentity).toHaveBeenCalledWith({ handle: 'alexj' }))
+  expect(mockUpdateIdentity).toHaveBeenCalledTimes(2)
   await waitFor(() => expect(screen.getByText('onboarding-page')).toBeInTheDocument())
+})
+
+// QA-004: a taken/invalid handle used to discard the display name as well,
+// silently. Now the name is still saved and the user is told where to fix
+// the handle.
+test('a 400 on the handle PATCH still saves display_name and shows a toast', async () => {
+  const user = userEvent.setup()
+  mockVerify.mockResolvedValue({ user: { email: 'a@b.com' } })
+  mockUpdateIdentity.mockImplementation(async (patch: { display_name?: string; handle?: string }) => {
+    if (patch.handle !== undefined) {
+      throw { response: { status: 400, data: { handle: ['That handle is already taken.'] } } }
+    }
+    return { display_name: patch.display_name }
+  })
+  const qc = new QueryClient()
+  render(
+    <QueryClientProvider client={qc}>
+      <ToastProvider>
+        <MemoryRouter
+          initialEntries={[
+            { pathname: '/verify-email', search: '?email=a%40b.com', state: { firstName: 'Verify Name', handle: 'taken_one' } },
+          ]}
+        >
+          <Routes>
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/flow" element={<div>onboarding-page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>
+    </QueryClientProvider>,
+  )
+  await user.click(screen.getAllByRole('textbox')[0])
+  await user.keyboard('135790')
+  await waitFor(() => expect(screen.getByText('onboarding-page')).toBeInTheDocument())
+  expect(mockUpdateIdentity).toHaveBeenCalledWith({ display_name: 'Verify Name' })
+  expect(mockUpdateIdentity).toHaveBeenCalledWith({ handle: 'taken_one' })
+  expect(screen.getByText("We couldn't set your handle — you can change it in Settings.")).toBeInTheDocument()
+  expect(screen.queryByText(/couldn't save your name/i)).not.toBeInTheDocument()
 })
 
 test('a profile-patch failure still lets the user into the app (best-effort)', async () => {
@@ -92,16 +137,18 @@ test('a profile-patch failure still lets the user into the app (best-effort)', a
   const qc = new QueryClient()
   render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter
-        initialEntries={[
-          { pathname: '/verify-email', search: '?email=a%40b.com', state: { firstName: 'Alex', handle: 'alexj' } },
-        ]}
-      >
-        <Routes>
-          <Route path="/verify-email" element={<VerifyEmailPage />} />
-          <Route path="/flow" element={<div>onboarding-page</div>} />
-        </Routes>
-      </MemoryRouter>
+      <ToastProvider>
+        <MemoryRouter
+          initialEntries={[
+            { pathname: '/verify-email', search: '?email=a%40b.com', state: { firstName: 'Alex', handle: 'alexj' } },
+          ]}
+        >
+          <Routes>
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/flow" element={<div>onboarding-page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>,
   )
   await user.click(screen.getAllByRole('textbox')[0])

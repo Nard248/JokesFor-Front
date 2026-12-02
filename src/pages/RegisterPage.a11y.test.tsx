@@ -1,7 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Routes, Route } from 'react-router'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ToastProvider } from '@/components/ui/toast-provider'
 import { vi, beforeEach, test, expect } from 'vitest'
 
 const mockRegister = vi.fn()
@@ -20,12 +21,14 @@ function setup() {
   const qc = new QueryClient()
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={['/register']}>
-        <Routes>
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/verify-email" element={<div>verify-page</div>} />
-        </Routes>
-      </MemoryRouter>
+      <ToastProvider>
+        <MemoryRouter initialEntries={['/register']}>
+          <Routes>
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/verify-email" element={<div>verify-page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>,
   )
 }
@@ -217,4 +220,59 @@ test('the strength label is hidden while the password is empty', async () => {
   expect(screen.getByText('Weak.')).toBeInTheDocument()
   await user.clear(screen.getByLabelText('Password'))
   expect(screen.queryByText('Weak.')).not.toBeInTheDocument()
+})
+
+// QA-004: the handle is checked against the server rule on step 1, so an
+// Armenian or punctuated handle can no longer be rejected after sign-up
+// (which used to drop the display name with it).
+test('an invalid handle blocks Continue with an inline error', async () => {
+  const user = userEvent.setup()
+  setup()
+  await fillValidStep1(user)
+  const handle = screen.getByLabelText(/handle/i)
+  await user.type(handle, '@Հայկ-test!')
+  await clickContinue(user)
+  expect(handle).toHaveAttribute('aria-invalid', 'true')
+  expect(describedText(handle)).toBe('Use 3–30 letters a–z, numbers or _.')
+  await waitFor(() => expect(handle).toHaveFocus())
+  expect(screen.queryByRole('button', { name: /create account/i })).not.toBeInTheDocument()
+})
+
+test('a too-short handle is flagged on blur', async () => {
+  const user = userEvent.setup()
+  setup()
+  const handle = screen.getByLabelText(/handle/i)
+  await user.type(handle, 'ab')
+  await user.tab()
+  expect(handle).toHaveAttribute('aria-invalid', 'true')
+})
+
+function VerifyStateProbe() {
+  const state = useLocation().state as { firstName?: string; handle?: string } | null
+  return <div>verify-page {state?.firstName}|{state?.handle}</div>
+}
+
+test('a valid handle is normalised (@ stripped, lower-cased) and carried to verification', async () => {
+  const user = userEvent.setup()
+  mockRegister.mockImplementation((_vars: unknown, opts: { onSuccess: (d: unknown) => void }) =>
+    opts.onSuccess({ detail: 'Verification code sent to your email.', email: 'a@b.com' }),
+  )
+  const qc = new QueryClient()
+  render(
+    <QueryClientProvider client={qc}>
+      <ToastProvider>
+        <MemoryRouter initialEntries={['/register']}>
+          <Routes>
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/verify-email" element={<VerifyStateProbe />} />
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>
+    </QueryClientProvider>,
+  )
+  await fillValidStep1(user)
+  await user.type(screen.getByLabelText(/handle/i), '@Alex_Q')
+  await clickContinue(user)
+  await user.click(screen.getByRole('button', { name: /create account/i }))
+  expect(await screen.findByText('verify-page Alex|alex_q')).toBeInTheDocument()
 })

@@ -7,6 +7,7 @@ import { useUpdateIdentity } from '@/features/profile'
 import { getGoogleAuthUrl, stashSignupDob } from '@/features/auth/google-oauth'
 import { isAtLeast13 } from '@/features/consent/age'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
+import { useToast } from '@/components/ui/toast'
 
 /**
  * RegisterPage — 2-step create-account, redesigned per
@@ -62,6 +63,16 @@ type FieldErrors = Partial<Record<FieldKey, string>>
 const FIELD_ORDER: FieldKey[] = ['firstName', 'handle', 'email', 'dob', 'password']
 type FocusTarget = FieldKey | 'alert' | 'heading'
 
+// Handles follow the server rule (jokes/identity.py: normalize_handle +
+// HANDLE_RE): trim, drop leading '@', lower-case, then 3–30 of [a-z0-9_].
+// Checking it here stops an invalid handle (e.g. Armenian letters) from being
+// rejected after sign-up, which used to drop the display name with it.
+const HANDLE_RE = /^[a-z0-9_]{3,30}$/
+const HANDLE_HINT = 'Use 3–30 letters a–z, numbers or _.'
+function normalizeHandle(value: string): string {
+  return value.trim().replace(/^@+/, '').toLowerCase()
+}
+
 // Full-page redirect (Google OAuth). Kept outside the component so the React
 // compiler's immutability rule does not treat it as a render-time mutation.
 function redirectTo(url: string) {
@@ -82,6 +93,7 @@ export function RegisterPage() {
   const { isMobile } = useBreakpoint()
   const registerMutation = useRegister()
   const updateIdentity = useUpdateIdentity()
+  const { toast } = useToast()
 
   // A new user routed here from the login page's Google button lands with a
   // notice (they must sign up DOB-first — the spent code can't be reused).
@@ -154,6 +166,11 @@ export function RegisterPage() {
         return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
           ? undefined
           : 'Enter a valid email address, like you@example.com.'
+      case 'handle': {
+        // Optional: an empty handle keeps the default @user<id>.
+        const normalized = normalizeHandle(value)
+        return !normalized || HANDLE_RE.test(normalized) ? undefined : HANDLE_HINT
+      }
       case 'password':
         return value.length >= 8 ? undefined : 'Password must be at least 8 characters.'
       case 'dob':
@@ -241,7 +258,7 @@ export function RegisterPage() {
         onSuccess: (data) => {
           // Public identity from step 1 — applied via updateIdentity once a session
           // exists (it needs auth). Computed up front so both modes use them.
-          const cleanHandle = handle.replace(/^@/, '').trim()
+          const cleanHandle = normalizeHandle(handle)
           const trimmedFirst = firstName.trim()
 
           // Gated mode (EMAIL_VERIFICATION_REQUIRED on): no session yet — the
@@ -256,20 +273,29 @@ export function RegisterPage() {
             })
             return
           }
-          // Legacy mode (logged in): patch the username (handle without @) + first name.
-          // If this fails, we still navigate forward — user can fix in profile.
+          // Legacy mode (logged in): set the profile's display name and
+          // handle — separately, so a rejected handle (e.g. already taken)
+          // never drops the name with it (QA-004). A failure never blocks
+          // entry; the user is told where to fix it.
           // Profile fields, not auth_user: `username` is set to the full email
           // at registration and is not the public handle (see VerifyEmailPage).
-          const patch: { display_name?: string; handle?: string } = {}
-          if (trimmedFirst) patch.display_name = trimmedFirst
-          if (cleanHandle) patch.handle = cleanHandle
-          if (Object.keys(patch).length > 0) {
-            updateIdentity.mutate(patch, {
-              onSettled: () => navigate('/flow', { replace: true }),
-            })
-          } else {
+          void (async () => {
+            if (trimmedFirst) {
+              try {
+                await updateIdentity.mutateAsync({ display_name: trimmedFirst })
+              } catch {
+                toast({ message: "We couldn't save your name — you can change it in Settings.", variant: 'error' })
+              }
+            }
+            if (cleanHandle) {
+              try {
+                await updateIdentity.mutateAsync({ handle: cleanHandle })
+              } catch {
+                toast({ message: "We couldn't set your handle — you can change it in Settings.", variant: 'error' })
+              }
+            }
             navigate('/flow', { replace: true })
-          }
+          })()
         },
         onError: (err) => {
           const axiosError = err as AxiosError<RegistrationApiError>

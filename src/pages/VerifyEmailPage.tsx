@@ -7,6 +7,7 @@ import { parseAuthError } from '@/features/auth/parseAuthError'
 import { trackVerify } from '@/features/auth/analytics'
 import { OtpInput } from '@/components/ui/otp-input'
 import { Button } from '@/components/ui/button'
+import { useToast } from '@/components/ui/toast'
 
 const COOLDOWN_SECONDS = 45
 
@@ -25,6 +26,7 @@ export function VerifyEmailPage() {
   const verify = useVerifyEmail()
   const resend = useResendVerification()
   const updateIdentity = useUpdateIdentity()
+  const { toast } = useToast()
 
   // Profile fields carried from registration (gated mode) — applied after the
   // code is confirmed. Lost on a hard refresh of this screen; that's acceptable
@@ -63,14 +65,23 @@ export function VerifyEmailPage() {
       // @user<id>) and put it outside the uniqueness check that
       // PATCH /users/me/profile/ applies. display_name/handle are the fields
       // the public identity actually reads.
-      const patch: { display_name?: string; handle?: string } = {}
-      if (pendingProfile?.firstName) patch.display_name = pendingProfile.firstName
-      if (pendingProfile?.handle) patch.handle = pendingProfile.handle
-      if (Object.keys(patch).length > 0) {
+      //
+      // The name and the handle are sent SEPARATELY: one combined PATCH meant
+      // a rejected handle (taken, or invalid) silently dropped the display
+      // name too, leaving the new account as "user_<id>" (QA-004). A failure
+      // still never blocks entry, but the user is told where to fix it.
+      if (pendingProfile?.firstName) {
         try {
-          await updateIdentity.mutateAsync(patch)
+          await updateIdentity.mutateAsync({ display_name: pendingProfile.firstName })
         } catch {
-          /* best-effort — user can fix it in profile (e.g. handle already taken) */
+          toast({ message: "We couldn't save your name — you can change it in Settings.", variant: 'error' })
+        }
+      }
+      if (pendingProfile?.handle) {
+        try {
+          await updateIdentity.mutateAsync({ handle: pendingProfile.handle })
+        } catch {
+          toast({ message: "We couldn't set your handle — you can change it in Settings.", variant: 'error' })
         }
       }
       trackVerify('verify_succeeded')
