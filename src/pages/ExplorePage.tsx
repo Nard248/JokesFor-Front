@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Search as SearchIcon, Check, Dice5, Users } from 'lucide-react'
 import { FlowJokeCard } from '@/components/FlowJokeCard'
@@ -71,6 +71,9 @@ export function ExplorePage() {
 
   const hasMore = jokes.length < totalCount
 
+  const chipFilterCount = fmts.length + themes.length + cats.length
+  // Open the phone drawer on arrival only when the URL already filters.
+  const [filtersOpen, setFiltersOpen] = useState(() => chipFilterCount > 0)
   const activeCount = fmts.length + themes.length + cats.length + Object.values(selection).filter(Boolean).length
   const clearAll = () => {
     useDiscoveryStore.getState().setSelection(EMPTY_SELECTION)
@@ -78,6 +81,47 @@ export function ExplorePage() {
     for (const key of FILTER_KEYS) next.delete(key)
     setSearchParams(next, { replace: true, preventScrollReset: true })
   }
+
+  const filterRows = (
+    <>
+      <FilterRow label="Format" sub="How it lands" eyebrowColor="#1A1A1A" isMobile={isMobile}>
+        {formats.map((f) => (
+          <ChipFilter
+            key={f.id}
+            active={fmts.includes(f.id)}
+            onClick={() => toggleFilter('joke_format', f.id)}
+            isMobile={isMobile}
+          >
+            {f.label}
+          </ChipFilter>
+        ))}
+      </FilterRow>
+      <FilterRow label="Theme" sub="What it's about" eyebrowColor="#6A1CF6" topBorder isMobile={isMobile}>
+        {THEMES.map((t) => (
+          <ChipFilter
+            key={t.id}
+            active={themes.includes(t.id)}
+            onClick={() => toggleFilter('context_tags', t.id)}
+            isMobile={isMobile}
+          >
+            {t.label}
+          </ChipFilter>
+        ))}
+      </FilterRow>
+      <FilterRow label="Category" sub="How it feels" eyebrowColor="#3A4A00" topBorder isMobile={isMobile}>
+        {CATEGORIES.map((c) => (
+          <ChipFilter
+            key={c.id}
+            active={cats.includes(c.id)}
+            onClick={() => toggleFilter('tones', c.id)}
+            isMobile={isMobile}
+          >
+            {c.label}
+          </ChipFilter>
+        ))}
+      </FilterRow>
+    </>
+  )
 
   return (
     <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
@@ -138,9 +182,8 @@ export function ExplorePage() {
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>Or describe the moment…</div>
-                <div style={{ fontSize: 12, color: '#6B7280' }}>Try "first day at work" or "wedding toast"</div>
+                <div style={{ fontSize: 14, color: '#52525B' }}>Try "first day at work" or "wedding toast"</div>
               </div>
-              <span className="tag-flow">⌘K</span>
             </Link>
           </div>
 
@@ -156,61 +199,39 @@ export function ExplorePage() {
               <span className="block text-sm font-bold text-[#1A1A1A]" style={{ fontFamily: 'var(--font-display)' }}>
                 Communities
               </span>
-              <span className="block text-xs text-[#6B7280]">
+              <span className="block text-sm text-[#52525B]">
                 See the groups that form around each theme, and the ones you already belong to.
               </span>
             </span>
             <span className="text-sm font-bold text-[#6A1CF6]">Open →</span>
           </Link>
 
-          {/* ── Three-axis chip rails ── */}
-          <div
-            style={{
-              marginTop: isMobile ? 24 : 36,
-              padding: isMobile ? '16px 16px' : '24px 28px',
-              background: '#fff',
-              border: '1px solid #E9E8E7',
-              borderRadius: 20,
-              boxShadow: '0 4px 20px rgba(15,14,18,0.04)',
-            }}
-          >
-            <FilterRow label="Format" sub="How it lands" eyebrowColor="#1A1A1A" isMobile={isMobile}>
-              {formats.map((f) => (
-                <ChipFilter
-                  key={f.id}
-                  active={fmts.includes(f.id)}
-                  onClick={() => toggleFilter('joke_format', f.id)}
-                  isMobile={isMobile}
-                >
-                  {f.label}
-                </ChipFilter>
-              ))}
-            </FilterRow>
-            <FilterRow label="Theme" sub="What it's about" eyebrowColor="#6A1CF6" topBorder isMobile={isMobile}>
-              {THEMES.map((t) => (
-                <ChipFilter
-                  key={t.id}
-                  active={themes.includes(t.id)}
-                  onClick={() => toggleFilter('context_tags', t.id)}
-                  isMobile={isMobile}
-                >
-                  {t.label}
-                </ChipFilter>
-              ))}
-            </FilterRow>
-            <FilterRow label="Category" sub="How it feels" eyebrowColor="#3A4A00" topBorder isMobile={isMobile}>
-              {CATEGORIES.map((c) => (
-                <ChipFilter
-                  key={c.id}
-                  active={cats.includes(c.id)}
-                  onClick={() => toggleFilter('tones', c.id)}
-                  isMobile={isMobile}
-                >
-                  {c.label}
-                </ChipFilter>
-              ))}
-            </FilterRow>
-          </div>
+          {/* ── Three-axis chip rails. On a phone they fold behind "Filters (n)"
+               so the first joke is on the first screen (UXR-019). ── */}
+          {isMobile ? (
+            <details
+              open={filtersOpen}
+              onToggle={(event) => setFiltersOpen(event.currentTarget.open)}
+              style={{ ...filterPanelStyle, marginTop: 20, padding: '4px 16px' }}
+            >
+              <summary
+                style={{
+                  cursor: 'pointer',
+                  padding: '10px 0',
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 700,
+                  fontSize: 16,
+                  lineHeight: '24px',
+                  color: '#1A1A1A',
+                }}
+              >
+                Filters{chipFilterCount > 0 ? ` (${chipFilterCount})` : ''}
+              </summary>
+              {filterRows}
+            </details>
+          ) : (
+            <div style={{ ...filterPanelStyle, marginTop: 36, padding: '24px 28px' }}>{filterRows}</div>
+          )}
 
           {/* Active filters bar */}
           <div style={{ marginTop: 18, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
@@ -326,6 +347,13 @@ export function ExplorePage() {
   )
 }
 
+const filterPanelStyle: React.CSSProperties = {
+  background: '#fff',
+  border: '1px solid #E9E8E7',
+  borderRadius: 20,
+  boxShadow: '0 4px 20px rgba(15,14,18,0.04)',
+}
+
 // ──────────────────────────────────────────────────────────────────────────
 // Filter row + chip components
 // ──────────────────────────────────────────────────────────────────────────
@@ -356,7 +384,7 @@ function FilterRow({ label, sub, eyebrowColor, topBorder, isMobile, children }: 
         <span className="eyebrow-mono" style={{ color: eyebrowColor }}>
           {label}
         </span>
-        <div style={{ fontSize: 11, color: '#52525B', fontFamily: 'var(--font-mono)', letterSpacing: '0.06em', marginTop: 2 }}>
+        <div style={{ fontSize: 14, color: '#52525B', marginTop: 2 }}>
           {sub}
         </div>
       </div>

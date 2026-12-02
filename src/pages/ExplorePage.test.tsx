@@ -22,6 +22,11 @@ vi.mock('@/components/flowJokeData', () => ({
   jokeToFlowData: (j: unknown) => j,
 }))
 
+const viewport = vi.hoisted(() => ({ isMobile: false }))
+vi.mock('@/hooks/useBreakpoint', () => ({
+  useBreakpoint: () => ({ isMobile: viewport.isMobile, isTablet: false, isDesktop: !viewport.isMobile }),
+}))
+
 const mockUseJokeSearch = vi.fn()
 vi.mock('@/features/jokes', () => ({
   useJokeSearch: (params: JokeSearchParams) => mockUseJokeSearch(params),
@@ -88,6 +93,7 @@ function lastParams(): JokeSearchParams {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  viewport.isMobile = false
   useDiscoveryStore.getState().setSelection(EMPTY_SELECTION)
   mockUseFormats.mockReturnValue({ data: SERVER_FORMATS, isLoading: false, isError: false })
   mockUseJokeSearch.mockReturnValue({
@@ -323,5 +329,39 @@ describe('ExplorePage — real backend search', () => {
     expect(screen.getByText('Explore · 3 jokes')).toBeDefined()
     const button = screen.getByRole('button', { name: /loading/i })
     expect((button as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('ExplorePage — phone layout (UXR-019)', () => {
+  it('folds the filter rows behind a closed "Filters" disclosure on a phone', () => {
+    viewport.isMobile = true
+    renderPage()
+    const summary = screen.getByText('Filters')
+    expect(summary.tagName).toBe('SUMMARY')
+    const drawer = summary.closest('details')!
+    expect(drawer.open).toBe(false)
+    // The chips stay in the drawer and still filter once it is opened.
+    fireEvent.click(screen.getByRole('button', { name: 'Knock-knock', hidden: true }))
+    expect(lastParams().joke_format).toBe('knock')
+    expect(screen.getByText('Filters (1)')).toBeInTheDocument()
+  })
+
+  it('opens the drawer on arrival when the URL already filters, and counts the filters', () => {
+    viewport.isMobile = true
+    renderPage('/explore?joke_format=knock&tones=dad')
+    const summary = screen.getByText('Filters (2)')
+    expect(summary.closest('details')!.open).toBe(true)
+  })
+
+  it('keeps the rows always visible on desktop', () => {
+    renderPage()
+    expect(document.querySelector('details')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Knock-knock' })).toBeInTheDocument()
+  })
+
+  it.each([true, false])('shows no ⌘K shortcut hint (no such shortcut exists) — mobile=%s', (isMobile) => {
+    viewport.isMobile = isMobile
+    renderPage()
+    expect(screen.queryByText('⌘K')).toBeNull()
   })
 })
