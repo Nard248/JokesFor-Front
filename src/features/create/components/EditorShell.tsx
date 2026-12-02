@@ -13,6 +13,9 @@ export interface EditorShellProps {
 
 type MobilePane = 'edit' | 'preview'
 
+/** Clears the fixed mobile tab bar (64px + safe area, see FlowAppShell) and the consent banner. */
+const MOBILE_FOOTER_BOTTOM = 'calc(64px + env(safe-area-inset-bottom) + var(--consent-h, 0px))'
+
 export function EditorShell({
   formatLabel,
   onChangeFormat,
@@ -134,13 +137,28 @@ export function EditorShell({
         </div>
       </div>
 
-      {/* Footer */}
+      {/* Footer. On phones it sticks just above the bottom tab bar (and the
+          consent banner while it is shown) so the save status and Submit stay
+          in view while writing (UXC-009). */}
       <div
-        style={{
-          borderTop: '1px solid #E9E8E7',
-          marginTop: 16,
-          paddingTop: 16,
-        }}
+        data-testid="editor-footer"
+        style={
+          isMobile
+            ? {
+                position: 'sticky',
+                bottom: MOBILE_FOOTER_BOTTOM,
+                zIndex: 1,
+                background: '#fff',
+                borderTop: '1px solid #E9E8E7',
+                marginTop: 16,
+                padding: '12px 0',
+              }
+            : {
+                borderTop: '1px solid #E9E8E7',
+                marginTop: 16,
+                paddingTop: 16,
+              }
+        }
       >
         {footer}
       </div>

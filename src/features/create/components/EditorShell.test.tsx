@@ -1,6 +1,16 @@
 import { render, screen, fireEvent } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { EditorShell } from './EditorShell'
+
+// Default desktop; flip to mobile per test.
+const DESKTOP = { isMobile: false, isTablet: false, isDesktop: true, width: 1280 }
+const mockUseBreakpoint = vi.fn(() => DESKTOP)
+vi.mock('@/hooks/useBreakpoint', () => ({
+  useBreakpoint: () => mockUseBreakpoint(),
+  BREAKPOINTS: { mobile: 640, desktop: 1024 },
+}))
+const setMobile = () =>
+  mockUseBreakpoint.mockReturnValue({ isMobile: true, isTablet: false, isDesktop: false, width: 390 })
 
 function makeProps(overrides: Partial<Parameters<typeof EditorShell>[0]> = {}) {
   return {
@@ -79,9 +89,29 @@ describe('EditorShell', () => {
   })
 })
 
-describe('EditorShell heading', () => {
+describe('EditorShell heading and footer', () => {
+  beforeEach(() => {
+    mockUseBreakpoint.mockReturnValue(DESKTOP)
+  })
+
   it('renders the format label as the page h1 (A11Y-014)', () => {
     render(<EditorShell {...makeProps()} />)
     expect(screen.getByRole('heading', { level: 1, name: 'One-liner' })).toBeInTheDocument()
+  })
+
+  it('on mobile the footer is sticky above the tab bar with a white background (UXC-009)', () => {
+    setMobile()
+    render(<EditorShell {...makeProps()} />)
+    const footer = screen.getByTestId('editor-footer')
+    expect(footer).toContainElement(screen.getByText('Footer content'))
+    expect(footer.style.position).toBe('sticky')
+    expect(footer.style.bottom).toContain('64px')
+    expect(footer.style.bottom).toContain('safe-area-inset-bottom')
+    expect(footer.style.background).toMatch(/#fff|rgb\(255, 255, 255\)/)
+  })
+
+  it('on desktop the footer stays in the normal flow', () => {
+    render(<EditorShell {...makeProps()} />)
+    expect(screen.getByTestId('editor-footer').style.position).toBe('')
   })
 })
