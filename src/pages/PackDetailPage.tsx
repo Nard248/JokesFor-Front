@@ -237,17 +237,18 @@ export function PackDetailPage() {
               The full <em className="wink">set.</em>
             </h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              {pack.jokes
-                .sort((a, b) => a.order - b.order)
-                .map((entry) => (
-                  <PackEntry
-                    key={entry.joke.id}
-                    order={entry.order}
-                    joke={entry.joke}
-                    isRead={entry.order <= lastReadEntry}
-                    onOpen={() => recordProgress.mutate(entry.order)}
-                  />
-                ))}
+              {entries.map((entry, index) => (
+                <PackEntry
+                  key={entry.joke.id}
+                  // Readers count from 1 whatever the stored order starts at
+                  // (the seeded packs store 0-based orders).
+                  position={index + 1}
+                  joke={entry.joke}
+                  // last_read_entry 0 means "not started": nothing is read yet.
+                  isRead={lastReadEntry > 0 && entry.order <= lastReadEntry}
+                  onOpen={() => recordProgress.mutate(entry.order)}
+                />
+              ))}
             </div>
           </section>
         </div>
@@ -308,12 +309,12 @@ const INTERACTIVE_SELECTOR = 'button, a, input, select, textarea, label, video, 
  * screen-reader users.
  */
 function PackEntry({
-  order,
+  position,
   joke,
   isRead,
   onOpen,
 }: {
-  order: number
+  position: number
   joke: import('@/lib/api').Joke
   isRead: boolean
   onOpen: () => void
@@ -323,7 +324,7 @@ function PackEntry({
   if (!flow) return null // unknown format → skip render, don't garble
 
   const href = `/jokes/${joke.id}?source=pack`
-  const number = String(order).padStart(2, '0')
+  const number = String(position).padStart(2, '0')
 
   const handleContainerClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.defaultPrevented) return

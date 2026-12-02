@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router'
 import { HelmetProvider } from 'react-helmet-async'
 
@@ -148,5 +148,26 @@ describe('PackDetailPage entries (A11Y-015)', () => {
     fireEvent.click(screen.getByText('First joke in the pack.'))
     expect(navigateSpy).toHaveBeenCalledWith('/jokes/130?source=pack')
     expect(recordProgressSpy).toHaveBeenCalledWith(0)
+  })
+})
+
+describe('PackDetailPage numbering (COPY-017)', () => {
+  it('numbers entries from 01 in order, even when stored orders start at 0', () => {
+    mockUsePack.mockReturnValue({ data: makePack(), isLoading: false, isError: false })
+    renderPage()
+    const entries = screen.getAllByTestId('pack-entry')
+    expect(entries[0]).toHaveTextContent(/^01/)
+    expect(entries[0]).toHaveTextContent('First joke in the pack.')
+    expect(entries[1]).toHaveTextContent(/^02/)
+    expect(screen.queryByText('00')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open joke 01' })).toHaveAttribute('href', '/jokes/130?source=pack')
+  })
+
+  it('does not mark the first entry read before the pack is started', () => {
+    mockUsePack.mockReturnValue({ data: makePack(), isLoading: false, isError: false })
+    renderPage()
+    const badge = within(screen.getAllByTestId('pack-entry')[0]).getByText(/^\d{2}$/)
+    // Unread badge is ink; read is lime.
+    expect(badge.style.background).toBe('rgb(26, 26, 26)')
   })
 })
