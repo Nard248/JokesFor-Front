@@ -16,8 +16,9 @@ vi.mock('@/features/auth', () => ({
 }))
 
 const reactMutate = vi.fn()
+const reactions: { data: unknown } = { data: undefined }
 vi.mock('@/features/reactions', () => ({
-  useReactions: () => ({ data: undefined }),
+  useReactions: () => reactions,
   useReactToJoke: () => ({ mutate: reactMutate }),
 }))
 
@@ -87,6 +88,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   isAuthenticatedMock.mockReturnValue(true)
   savedIndex.data = undefined
+  reactions.data = undefined
   saveMutate.mockReset()
   unsaveMutate.mockReset()
 })
@@ -260,5 +262,15 @@ describe('FlowJokeCard Share gives feedback (UXR-010 / QA-021)', () => {
     renderInLink(setupJoke)
     fireEvent.click(screen.getByRole('button', { name: 'Share joke' }))
     expect(await screen.findByText("Couldn't copy the link.")).toBeInTheDocument()
+  })
+})
+
+describe('FlowJokeCard reaction names (A11Y-016)', () => {
+  it('include the visible count', () => {
+    reactions.data = { counts: { lol: 3, crying: 0, hmm: 1200, eyeroll: 0 }, my_reaction: null }
+    renderInLink(setupJoke)
+    expect(screen.getByRole('button', { name: 'LOL, 3' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Hmm, 1.2K' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Dying' })).toBeInTheDocument()
   })
 })

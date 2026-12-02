@@ -384,7 +384,8 @@ function ReactionRow({ jokeId, isAnti, divider, onSignedOut }: {
               handleReact(r.slug)
             }}
             aria-pressed={active}
-            aria-label={r.label}
+            // The visible count is part of the name (label-in-name, WCAG 2.5.3).
+            aria-label={count > 0 ? `${r.label}, ${formatCount(count)}` : r.label}
             // 28px pill, 44px hit area on touch devices (see .tap44 in index.css).
             className="tap44"
             style={{
