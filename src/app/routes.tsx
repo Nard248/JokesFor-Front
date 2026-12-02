@@ -1,6 +1,7 @@
 import { createBrowserRouter, RouterProvider, useNavigation } from 'react-router'
 import { ContentSelectionBoundary } from '@/features/discovery/ContentSelectionBoundary'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
+import { ScrollToTop } from './ScrollToTop'
 import { routes } from './routeConfig'
 
 /**
@@ -33,6 +34,7 @@ function RootRoute() {
   return (
     <>
       <NavigationProgress />
+      <ScrollToTop />
       <ContentSelectionBoundary />
     </>
   )
