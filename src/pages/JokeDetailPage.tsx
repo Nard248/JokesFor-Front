@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, type ReactNode } from 'react'
 import { useParams, useSearchParams, Link, useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Bookmark, BookmarkCheck, Share2, Copy, Sparkles, Dice5 } from 'lucide-react'
@@ -90,11 +90,15 @@ export function JokeDetailPage() {
     else navigate('/explore')
   }
 
+  const validId = Number.isInteger(jokeId) && jokeId > 0
+
   // Single GET that also logs the JokeView server-side (debounced 60 sec).
-  const { data: joke, isLoading } = useQuery({
+  const { data: joke, isError, error, refetch, isFetching } = useQuery({
     queryKey: ['joke', jokeId, source],
     queryFn: () => jokeDetailApi.get(jokeId, source).then((r) => r.data),
-    enabled: !!jokeId && !isNaN(jokeId),
+    enabled: validId,
+    // A missing joke stays missing: answer at once instead of retrying.
+    retry: (failureCount, err) => !isUnavailableError(err) && failureCount < 1,
   })
 
   // The detail view normally shows the punchline, so loading it IS the reveal.
@@ -104,7 +108,44 @@ export function JokeDetailPage() {
     if (joke?.id && !joke.is_locked) trackReveal(joke.id, telemetrySourceFor(source))
   }, [joke?.id, joke?.is_locked, source])
 
-  if (isLoading || !joke) {
+  // Unknown, removed or withheld joke: say so and offer a way on.
+  if (!validId || (isError && isUnavailableError(error))) {
+    return (
+      <DetailMessage
+        id={id}
+        title="This joke isn't available"
+        body="It may have been removed, or the link may be wrong."
+        action={
+          <Link to="/explore" className="btn-flow-primary" style={{ textDecoration: 'none' }}>
+            Explore jokes
+          </Link>
+        }
+      />
+    )
+  }
+
+  // Network failure, server error or timeout: offer a retry.
+  if (isError && !joke) {
+    return (
+      <DetailMessage
+        id={id}
+        title="We couldn't load this joke"
+        body="Check your connection and try again."
+        action={
+          <>
+            <button type="button" className="btn-flow-primary" onClick={() => void refetch()} disabled={isFetching}>
+              {isFetching ? 'Retrying…' : 'Try again'}
+            </button>
+            <Link to="/explore" className="btn-flow-ghost" style={{ height: 48, textDecoration: 'none' }}>
+              Explore jokes
+            </Link>
+          </>
+        }
+      />
+    )
+  }
+
+  if (!joke) {
     return (
       <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
         <Seo
@@ -750,6 +791,48 @@ function RollMysteryCTA() {
         <Dice5 size={14} /> {roll.isPending ? 'Rolling…' : 'Roll'}
       </button>
     </section>
+  )
+}
+
+/** 404 (unknown/removed), 403 (withheld) and 410 mean the joke is not available to this reader. */
+function isUnavailableError(error: unknown): boolean {
+  const status = (error as { response?: { status?: number } } | null)?.response?.status
+  return status === 404 || status === 403 || status === 410
+}
+
+function DetailMessage({ id, title, body, action }: { id?: string; title: string; body: string; action: ReactNode }) {
+  return (
+    <div style={{ minHeight: '100vh', background: 'var(--color-flow-bg)' }}>
+      <Seo title={`${title} · JokesFor`} description="A hand-picked joke from JokesFor." canonicalPath={`/jokes/${id ?? ''}`} />
+      <FlowAppShell active="today">
+        <div style={{ padding: '40px 0', maxWidth: 1100, margin: '0 auto' }}>
+          <section
+            role="alert"
+            style={{
+              background: '#fff',
+              border: '1px solid var(--color-border-light)',
+              borderRadius: 24,
+              padding: 'clamp(28px, 4vw, 48px)',
+            }}
+          >
+            <h1
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontWeight: 800,
+                fontSize: 'clamp(1.5rem, 3vw, 2rem)',
+                letterSpacing: '-0.02em',
+                color: 'var(--color-flow-ink)',
+                lineHeight: 1.2,
+              }}
+            >
+              {title}
+            </h1>
+            <p style={{ marginTop: 12, fontSize: 16, lineHeight: 1.5, color: 'var(--color-text-secondary)', maxWidth: 520 }}>{body}</p>
+            <div style={{ marginTop: 24, display: 'flex', gap: 10, flexWrap: 'wrap' }}>{action}</div>
+          </section>
+        </div>
+      </FlowAppShell>
+    </div>
   )
 }
 

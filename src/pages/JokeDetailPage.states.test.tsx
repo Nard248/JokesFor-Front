@@ -183,3 +183,39 @@ describe('JokeDetailPage — Back (UXR-007)', () => {
     expect(screen.getByTestId('where').textContent).toBe('/search')
   })
 })
+
+describe('JokeDetailPage — unavailable and failed loads (UXR-017 / PERF-004)', () => {
+  it('a 404 says the joke is not available and links to Explore', async () => {
+    getJokeMock.mockRejectedValue({ response: { status: 404 } })
+    renderPage('/jokes/999999')
+    expect(await screen.findByRole('heading', { level: 1, name: "This joke isn't available" })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Explore jokes' })).toHaveAttribute('href', '/explore')
+    // No retry for a missing joke: one request, answered at once.
+    expect(getJokeMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('a non-numeric id is not available without a request', async () => {
+    renderPage('/jokes/not-a-joke')
+    expect(await screen.findByRole('heading', { level: 1, name: "This joke isn't available" })).toBeInTheDocument()
+    expect(getJokeMock).not.toHaveBeenCalled()
+  })
+
+  it('a server error or timeout offers a retry that reloads the joke', async () => {
+    getJokeMock.mockRejectedValue({ response: { status: 500 } })
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: "We couldn't load this joke" }, { timeout: 4000 })).toBeInTheDocument()
+    getJokeMock.mockResolvedValue({ data: JOKE })
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Why did the scarecrow win an award?')).toBeInTheDocument()
+  })
+
+  it('shows the skeleton only while loading', async () => {
+    let resolve: (v: unknown) => void = () => {}
+    getJokeMock.mockReturnValue(new Promise((r) => { resolve = r }))
+    renderPage()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    resolve({ data: JOKE })
+    expect(await screen.findByText('Why did the scarecrow win an award?')).toBeInTheDocument()
+  })
+})
