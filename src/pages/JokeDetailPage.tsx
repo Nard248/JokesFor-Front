@@ -253,6 +253,13 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
 
   const themes = joke.themes ?? joke.context_tags ?? []
   const categories = joke.categories ?? joke.tones ?? []
+  // Theme, category and age-rating names overlap in the taxonomy ("Puns" is
+  // both a theme and a category): show each name once, first one wins.
+  const chips = dedupeChips([
+    ...themes.map((t) => ({ key: `theme-${t.slug}`, label: t.name, className: 'tag-flow' })),
+    ...categories.map((c) => ({ key: `category-${c.slug}`, label: c.name, className: 'tag-flow lime' })),
+    ...(joke.age_rating ? [{ key: 'age-rating', label: joke.age_rating.name, className: 'tag-flow amber' }] : []),
+  ])
 
   const handleSave = () => {
     // Signed out: invite to sign up instead of sending a request that 401s.
@@ -341,19 +348,11 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
       <div style={{ position: 'relative' }}>
         {/* Pills row (English taxonomy names inside a possibly non-English article) */}
         <div lang="en" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 18 }}>
-          {themes.map((t) => (
-            <span key={t.slug} className="tag-flow">
-              {t.name}
+          {chips.map((chip) => (
+            <span key={chip.key} className={chip.className}>
+              {chip.label}
             </span>
           ))}
-          {categories.map((c) => (
-            <span key={c.slug} className="tag-flow lime">
-              {c.name}
-            </span>
-          ))}
-          {joke.age_rating && (
-            <span className="tag-flow amber">{joke.age_rating.name}</span>
-          )}
           {/* display: contents → the badges flow in this same pill row */}
           <JokeProvenanceBadges provenance={provenance} style={{ display: 'contents' }} />
         </div>
@@ -820,6 +819,18 @@ function RollMysteryCTA() {
       </button>
     </section>
   )
+}
+
+interface Chip { key: string; label: string; className: string }
+
+function dedupeChips(chips: Chip[]): Chip[] {
+  const seen = new Set<string>()
+  return chips.filter((chip) => {
+    const name = chip.label.trim().toLowerCase()
+    if (!name || seen.has(name)) return false
+    seen.add(name)
+    return true
+  })
 }
 
 /** 404 (unknown/removed), 403 (withheld) and 410 mean the joke is not available to this reader. */

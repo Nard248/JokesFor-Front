@@ -274,3 +274,16 @@ describe('FlowJokeCard reaction names (A11Y-016)', () => {
     expect(screen.getByRole('button', { name: 'Dying' })).toBeInTheDocument()
   })
 })
+
+describe('FlowJokeCard header (COPY-009)', () => {
+  it('names a theme and an identical category once', () => {
+    renderInLink({ ...onelinerJoke, themeLabel: 'Puns', catLabel: 'puns' })
+    expect(screen.getAllByText(/^puns$/i)).toHaveLength(1)
+  })
+
+  it('keeps distinct theme and category', () => {
+    renderInLink({ ...onelinerJoke, themeLabel: 'Office', catLabel: 'Puns' })
+    expect(screen.getByText('Office')).toBeInTheDocument()
+    expect(screen.getByText('Puns')).toBeInTheDocument()
+  })
+})

@@ -311,3 +311,21 @@ describe('JokeDetailPage — one h1 per joke page (A11Y-014)', () => {
     expect(screen.queryByText(/withheld payoff/i)).toBeNull()
   })
 })
+
+describe('JokeDetailPage — taxonomy chips (COPY-009)', () => {
+  it('shows each name once even when a theme and a category share it', async () => {
+    getJokeMock.mockResolvedValue({
+      data: {
+        ...JOKE,
+        themes: [{ id: 1, name: 'Family', slug: 'family' }, { id: 2, name: 'Puns', slug: 'puns' }],
+        categories: [{ id: 3, name: 'puns', slug: 'puns-cat' }],
+        age_rating: { id: 1, name: 'Family-friendly', slug: 'family-friendly', min_age: 0 },
+      },
+    })
+    renderPage()
+    await screen.findByText('Why did the scarecrow win an award?')
+    expect(screen.getAllByText(/^puns$/i)).toHaveLength(1)
+    expect(screen.getByText('Family')).toBeInTheDocument()
+    expect(screen.getByText('Family-friendly')).toBeInTheDocument()
+  })
+})

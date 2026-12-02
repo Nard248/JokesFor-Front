@@ -174,6 +174,10 @@ export function FlowJokeCard({ joke, big = false, className, source, hideActions
     }
   }
 
+  // "Puns" can be both the theme and the category: name it once.
+  const catLabel =
+    joke.catLabel && joke.catLabel.trim().toLowerCase() !== joke.themeLabel?.trim().toLowerCase() ? joke.catLabel : undefined
+
   const isAnti = joke.fmt === 'anti'
   const mutedFg = isAnti ? 'rgba(255,255,255,0.6)' : '#52525B'
   const ghostBg = isAnti ? 'rgba(255,255,255,0.08)' : 'transparent'
@@ -199,7 +203,7 @@ export function FlowJokeCard({ joke, big = false, className, source, hideActions
       {/* Header: format badge + theme · category */}
       <header lang="en" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <span className={`tag-flow ${tagToneFor(joke.fmt)}`}>{FORMAT_LABEL[joke.fmt]}</span>
-        {(joke.themeLabel || joke.catLabel) && (
+        {(joke.themeLabel || catLabel) && (
           <span
             style={{
               fontFamily: 'var(--font-mono)',
@@ -213,8 +217,8 @@ export function FlowJokeCard({ joke, big = false, className, source, hideActions
             }}
           >
             {joke.themeLabel && <span>{joke.themeLabel}</span>}
-            {joke.themeLabel && joke.catLabel && <span>·</span>}
-            {joke.catLabel && <span>{joke.catLabel}</span>}
+            {joke.themeLabel && catLabel && <span>·</span>}
+            {catLabel && <span>{catLabel}</span>}
           </span>
         )}
       </header>
