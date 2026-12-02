@@ -29,6 +29,7 @@ vi.mock('@/features/packs', () => ({ useFeaturedPack: () => ({ data: m.featuredP
 vi.mock('@/features/jokes', () => ({ useJokeSearch: () => ({}) }))
 vi.mock('@/features/saved-jokes', () => ({ useSaveJoke: () => ({ mutate: vi.fn() }) }))
 vi.mock('@/features/daily-joke', () => ({ useDailyJokeHistory: () => ({}) }))
+vi.mock('@/lib/telemetry', async (orig) => ({ ...(await orig<typeof import('@/lib/telemetry')>()), trackReveal: vi.fn() }))
 vi.mock('@/features/trending', () => ({ useTopJokesters: () => ({ data: m.jokesters }) }))
 
 import { FlowCanvasPage } from './FlowCanvasPage'
@@ -184,5 +185,28 @@ describe('joke of the day layering (VIS-018)', () => {
     expect(content.style.position).toBe('relative')
     expect(content.style.zIndex).toBe('1')
     expect(content.textContent).toContain('A rather long joke of the day.')
+  })
+})
+
+describe('media joke of the day (A11Y-001)', () => {
+  it.each(['image', 'video', 'audio'] as const)('the %s punchline reveal is a keyboard-operable button', (kind) => {
+    m.today = {
+      data: {
+        joke: {
+          id: 11474, setup: 'What did the speaker say?', punchline: null, text: '',
+          format: { slug: kind, name: kind },
+          media: [{ kind, url: kind === 'image' ? '/m/a.webp' : null, poster_url: kind === 'video' ? '/m/p.webp' : null, width: 640, height: 480 }],
+        },
+      },
+    }
+    renderHome()
+    const reveal = screen.getByRole('button', { name: 'Reveal punchline' })
+    expect(reveal.tagName).toBe('BUTTON')
+    expect(reveal).toHaveAttribute('type', 'button')
+    expect(reveal.className).toContain('punch-blur')
+    fireEvent.click(reveal)
+    // Revealed: the media stays, the (now pointless) button goes away.
+    expect(screen.queryByRole('button', { name: 'Reveal punchline' })).toBeNull()
+    expect(document.querySelector('.punch-blur.is-revealed')).not.toBeNull()
   })
 })

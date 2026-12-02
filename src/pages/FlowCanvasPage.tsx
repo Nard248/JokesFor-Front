@@ -474,12 +474,11 @@ function JotdBody({ joke, loading, revealed, onReveal }: JotdBodyProps) {
             hero stays image-based either way — no players here, reveal
             behaves as before. */}
         {first.kind === 'audio' ? (
-          <div
-            onClick={onReveal}
-            className={`punch-blur ${revealed ? 'is-revealed' : ''}`}
+          <MediaRevealTarget
+            revealed={revealed}
+            onReveal={onReveal}
             data-testid="daily-audio-placeholder"
             style={{
-              cursor: revealed ? 'default' : 'pointer',
               marginTop: 8,
               maxWidth: 640,
               height: 88,
@@ -492,13 +491,13 @@ function JotdBody({ joke, loading, revealed, onReveal }: JotdBodyProps) {
             }}
           >
             <Music size={28} color="#6A1CF6" aria-hidden />
-          </div>
+          </MediaRevealTarget>
         ) : (
-          <div
-            onClick={onReveal}
-            className={`punch-blur ${revealed ? 'is-revealed' : ''}`}
+          <MediaRevealTarget
+            revealed={revealed}
+            onReveal={onReveal}
+            data-testid="daily-media-reveal"
             style={{
-              cursor: revealed ? 'default' : 'pointer',
               marginTop: 8,
               maxWidth: 640,
               aspectRatio: first.width && first.height ? `${first.width} / ${first.height}` : '4 / 3',
@@ -512,7 +511,7 @@ function JotdBody({ joke, loading, revealed, onReveal }: JotdBodyProps) {
               alt={joke.setup}
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             />
-          </div>
+          </MediaRevealTarget>
         )}
       </div>
     )
@@ -628,6 +627,53 @@ function JotdBody({ joke, loading, revealed, onReveal }: JotdBodyProps) {
         {joke.text}
       </div>
     </div>
+  )
+}
+
+/**
+ * The blurred media punchline. Until revealed it is a real <button> (Tab +
+ * Enter/Space reveal it, A11Y-001); once revealed it is a plain block, since
+ * there is nothing left to do.
+ */
+function MediaRevealTarget({
+  revealed,
+  onReveal,
+  style,
+  children,
+  'data-testid': testId,
+}: {
+  revealed: boolean
+  onReveal: () => void
+  style: React.CSSProperties
+  children: React.ReactNode
+  'data-testid'?: string
+}) {
+  const className = `punch-blur ${revealed ? 'is-revealed' : ''}`
+  if (revealed) {
+    return <div className={className} data-testid={testId} style={style}>{children}</div>
+  }
+  return (
+    <button
+      type="button"
+      onClick={onReveal}
+      aria-label="Reveal punchline"
+      className={className}
+      data-testid={testId}
+      style={{
+        // Reset native button chrome so it looks exactly like the old block.
+        display: 'block',
+        width: '100%',
+        padding: 0,
+        border: 0,
+        font: 'inherit',
+        color: 'inherit',
+        textAlign: 'inherit',
+        cursor: 'pointer',
+        ...style,
+      }}
+    >
+      {children}
+    </button>
   )
 }
 
