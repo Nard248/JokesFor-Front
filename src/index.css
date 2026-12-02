@@ -492,12 +492,15 @@ img, svg, video {
   }
 }
 
-/* Full-width primary buttons centre their label and never wrap it
-   (MOB-014, MOB-008). The rest of .btn-flow-primary lives in the page/shell
-   <style> blocks; these two properties are the only ones they did not agree on. */
+/* Full-width primary buttons centre their label (MOB-014), including when a
+   long label wraps on a narrow phone. The label must be allowed to wrap: a
+   nowrap label ("Create account & start setup") forced the register step-2
+   row wider than a 320–390px viewport. Buttons that must stay on one line
+   (the header "Sign in", MOB-008) set white-space: nowrap themselves. The rest
+   of .btn-flow-primary lives in the page/shell <style> blocks. */
 .btn-flow-primary {
   justify-content: center;
-  white-space: nowrap;
+  text-align: center;
 }
 
 /* Space reserved for the fixed cookie-consent banner while it is on screen.

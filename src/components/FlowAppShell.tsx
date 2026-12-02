@@ -484,7 +484,7 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
               <Link
                 to="/login"
                 className="btn-flow-primary"
-                style={{ textDecoration: 'none', display: 'inline-flex' }}
+                style={{ textDecoration: 'none', display: 'inline-flex', whiteSpace: 'nowrap' }}
               >
                 Sign in
               </Link>

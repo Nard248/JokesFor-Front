@@ -58,11 +58,18 @@ describe('index.css global contract', () => {
     expect(phone).toMatch(/scroll-padding-bottom:\s*calc\(var\(--consent-h, 0px\) \+ 72px\)/)
   })
 
-  it('MOB-014 / MOB-008: primary buttons centre their label and never wrap it', () => {
+  it('MOB-014: primary buttons centre their label, also when it wraps', () => {
     const rule = css.match(/\n\.btn-flow-primary\s*\{([^}]*)\}/)
     expect(rule).not.toBeNull()
     expect(rule![1]).toMatch(/justify-content:\s*center/)
-    expect(rule![1]).toMatch(/white-space:\s*nowrap/)
+    expect(rule![1]).toMatch(/text-align:\s*center/)
+  })
+
+  it('WP-08 regression: primary button labels may wrap, so long labels never force horizontal scroll on phones', () => {
+    // A global nowrap made "Create account & start setup" 266px wide and pushed
+    // the register step-2 row to 412px at 320–390px viewports.
+    const rule = css.match(/\n\.btn-flow-primary\s*\{([^}]*)\}/)
+    expect(rule![1]).not.toMatch(/white-space:\s*nowrap/)
   })
 
   it('VIS-005: hover states for chips, nav links, ghost and card buttons, pointer devices only', () => {
