@@ -62,4 +62,13 @@ describe('index.css global contract', () => {
     expect(rule![1]).toMatch(/justify-content:\s*center/)
     expect(rule![1]).toMatch(/white-space:\s*nowrap/)
   })
+
+  it('VIS-005: hover states for chips, nav links, ghost and card buttons, pointer devices only', () => {
+    const hover = mediaBlocks(css, /hover:\s*hover/).join('\n')
+    expect(hover).toMatch(/button\[aria-pressed\]:not\(:disabled\):hover/)
+    expect(hover).toMatch(/header nav a:hover/)
+    expect(hover).toMatch(/\.btn-flow-ghost:not\(:disabled\):hover/)
+    expect(hover).toMatch(/article button:not\(:disabled\):hover/)
+    expect(hover).toMatch(/inset 0 0 0 1px var\(--color-purple-light\)/)
+  })
 })

@@ -411,6 +411,22 @@ img, svg, video {
     outline-offset: 2px;
   }
 
+  /* Hover affordance for the inline-styled controls (VIS-005). Inline styles
+     own background and border, so the hover is drawn with inset box-shadows:
+     a 1px light-purple ring plus a faint tint. Elements that set their own
+     inline box-shadow keep it. Pointer devices only, so a tap never leaves a
+     sticky hover on phones. */
+  @media (hover: hover) {
+    button[aria-pressed]:not(:disabled):hover,
+    header nav a:hover,
+    .btn-flow-ghost:not(:disabled):hover,
+    article button:not(:disabled):hover {
+      box-shadow:
+        inset 0 0 0 1px var(--color-purple-light),
+        inset 0 0 0 999px color-mix(in srgb, var(--primary) 6%, transparent);
+    }
+  }
+
   /* iOS Safari zooms the page when a focused field's text is under 16px
      (MOB-004). Phones only; desktop keeps the denser 14–15px fields. */
   @media (max-width: 639.98px) {
