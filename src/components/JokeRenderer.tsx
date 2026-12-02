@@ -48,6 +48,15 @@ interface JokeRendererProps {
 /** Redacted filler shown under the blur when the payoff has been stripped. */
 const LOCKED_FILL = '████ ███████ ██ ████ ████████ ███'
 
+/**
+ * VIS-015: line-heights for joke text. Multi-line reading text (setups,
+ * observational bits) sits in the 1.4–1.6 body range; the big display lines
+ * (punchlines, one-liners) stay tight but never below 1.15 so wrapped lines
+ * do not collide. Story text already reads at 1.55.
+ */
+const READING_LINE_HEIGHT = 1.45
+const DISPLAY_LINE_HEIGHT = 1.15
+
 /** Fixed height (px) for the audio placeholder/player card — no aspect-ratio, there are no visual dims. */
 const AUDIO_CARD_HEIGHT = 88
 
@@ -205,11 +214,11 @@ export function JokeRenderer({
     const canReveal = interactive && !revealed
     return (
       <div className={className} onClick={onBodyClick(canReveal, revealSetup)} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
-        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: 1.3, marginTop: 14 }}>
+        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: READING_LINE_HEIGHT, marginTop: 14 }}>
           {payload.setup}
         </div>
         <div className={`punch-blur ${revealed ? 'is-revealed' : ''}`}
-          style={{ marginTop: 12, fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: punchSize, letterSpacing: '-0.02em', color: skin.fg, lineHeight: 1.05 }}>
+          style={{ marginTop: 12, fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: punchSize, letterSpacing: '-0.02em', color: skin.fg, lineHeight: DISPLAY_LINE_HEIGHT }}>
           {payload.punchline}
         </div>
         {canReveal && <RevealCue label="Reveal punchline" onActivate={revealSetup} />}
@@ -220,7 +229,7 @@ export function JokeRenderer({
   if (fmt === 'oneliner') {
     const sz = big ? 38 : 22
     return (
-      <div className={className} style={{ marginTop: 14, fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: sz, letterSpacing: '-0.02em', color: skin.fg, lineHeight: 1.05, textWrap: 'balance' as const }}>
+      <div className={className} style={{ marginTop: 14, fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: sz, letterSpacing: '-0.02em', color: skin.fg, lineHeight: DISPLAY_LINE_HEIGHT, textWrap: 'balance' as const }}>
         {payload.text}
       </div>
     )
@@ -231,7 +240,7 @@ export function JokeRenderer({
     return (
       <div className={className} style={{ marginTop: 14, position: 'relative' }}>
         <span aria-hidden style={{ position: 'absolute', top: -12, left: -6, fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 60, lineHeight: 1, color: '#6A1CF6', opacity: 0.35 }}>"</span>
-        <div style={{ paddingLeft: 24, fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontWeight: 500, fontSize: sz, color: skin.fg, lineHeight: 1.3, textWrap: 'balance' as const }}>
+        <div style={{ paddingLeft: 24, fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontWeight: 500, fontSize: sz, color: skin.fg, lineHeight: READING_LINE_HEIGHT, textWrap: 'balance' as const }}>
           {payload.text}
         </div>
       </div>
@@ -242,8 +251,8 @@ export function JokeRenderer({
     const sz = big ? 30 : 20
     return (
       <div className={className} style={{ marginTop: 14 }}>
-        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: big ? 17 : 13, color: 'rgba(255,255,255,0.7)', lineHeight: 1.3 }}>{payload.setup}</div>
-        <div style={{ marginTop: 10, fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: sz, letterSpacing: '-0.02em', color: '#fff', lineHeight: 1.1 }}>{payload.punchline}</div>
+        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: big ? 17 : 13, color: 'rgba(255,255,255,0.7)', lineHeight: READING_LINE_HEIGHT }}>{payload.setup}</div>
+        <div style={{ marginTop: 10, fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: sz, letterSpacing: '-0.02em', color: '#fff', lineHeight: DISPLAY_LINE_HEIGHT }}>{payload.punchline}</div>
         <div lang="en" style={{ marginTop: 12, fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.22em', color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase' }}>* That's it. That's the joke.</div>
       </div>
     )
@@ -299,7 +308,7 @@ export function JokeRenderer({
     }
     return (
       <div className={className} onClick={onBodyClick(canReveal, revealSetup)} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
-        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: 1.3, marginTop: 14 }}>
+        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: READING_LINE_HEIGHT, marginTop: 14 }}>
           {payload.setup}
         </div>
         <div
@@ -358,7 +367,7 @@ export function JokeRenderer({
     const durationLabel = !isGif ? formatDuration(first?.duration_ms) : null
     return (
       <div className={className} onClick={onBodyClick(canReveal, revealSetup)} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
-        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: 1.3, marginTop: 14 }}>
+        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: READING_LINE_HEIGHT, marginTop: 14 }}>
           {payload.setup}
         </div>
         <div
@@ -414,7 +423,7 @@ export function JokeRenderer({
     const durationLabel = formatDuration(first?.duration_ms)
     return (
       <div className={className} onClick={onBodyClick(canReveal, revealSetup)} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
-        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: 1.3, marginTop: 14 }}>
+        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: READING_LINE_HEIGHT, marginTop: 14 }}>
           {payload.setup}
         </div>
         <div
@@ -479,7 +488,7 @@ function LockedBody({
   return (
     <div className={className} style={{ marginTop: 14 }}>
       {hasTeaser && (
-        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: 1.3 }}>
+        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: READING_LINE_HEIGHT }}>
           {payload.setup}
         </div>
       )}
@@ -514,7 +523,7 @@ function LockedBody({
             fontSize: punchSize,
             letterSpacing: '-0.02em',
             color: skin.fg,
-            lineHeight: 1.05,
+            lineHeight: DISPLAY_LINE_HEIGHT,
           }}
         >
           {LOCKED_FILL}
