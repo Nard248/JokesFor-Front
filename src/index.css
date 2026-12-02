@@ -3,10 +3,54 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Metric-matched fallback faces (PERF-002).
+   The Google Fonts stylesheet loads without blocking render (index.html), so the
+   first paint uses these local faces. size-adjust / ascent / descent were
+   measured against the real Epilogue and Plus Jakarta Sans files (width of an
+   English sample sentence vs Arial, OS/2 typo metrics), so the swap to the web
+   font moves text by a pixel or two instead of re-wrapping the landing hero.
+   Roboto is listed for Android, which ships no Arial and is metrically close. */
+@font-face {
+  font-family: "Epilogue Fallback";
+  src: local("Arial"), local("ArialMT"), local("Roboto"), local("Roboto-Regular");
+  font-weight: 100 599;
+  size-adjust: 112.6%;
+  ascent-override: 70.16%;
+  descent-override: 20.87%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Epilogue Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Roboto Bold"), local("Roboto-Bold");
+  font-weight: 600 900;
+  size-adjust: 110.71%;
+  ascent-override: 71.36%;
+  descent-override: 21.23%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans Fallback";
+  src: local("Arial"), local("ArialMT"), local("Roboto"), local("Roboto-Regular");
+  font-weight: 100 599;
+  size-adjust: 103.97%;
+  ascent-override: 99.84%;
+  descent-override: 21.35%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Roboto Bold"), local("Roboto-Bold");
+  font-weight: 600 900;
+  size-adjust: 100.07%;
+  ascent-override: 103.73%;
+  descent-override: 22.18%;
+  line-gap-override: 0%;
+}
+
 @theme {
   /* Typography — Figma design system */
-  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-display: "Epilogue", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Plus Jakarta Sans Fallback", system-ui, sans-serif;
+  --font-display: "Epilogue", "Epilogue Fallback", system-ui, sans-serif;
 
   /* Extended color palette */
   --color-lime: #CAFD00;

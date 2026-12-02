@@ -1,6 +1,6 @@
-// Static contract test for the global stylesheet.
+// Static contract test for the global stylesheet and the static document head.
 // jsdom does not apply real CSS cascade / media queries, so these assertions
-// read the source file and pin the rules that the overnight UI hardening
+// read the source files and pin the rules that the overnight UI hardening
 // (WP-08) introduced. Each block names the finding it guards.
 /// <reference types="node" />
 // Read with fs rather than `?raw`: Vitest stubs CSS imports to an empty string.
@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs'
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url))
 const css = read('./index.css').toString('utf8')
+const html = read('../index.html').toString('utf8')
 
 /** Bodies of every `@media (<query>) { … }` block whose query matches. */
 function mediaBlocks(source: string, query: RegExp): string[] {
@@ -85,5 +86,33 @@ describe('index.css global contract', () => {
     expect(size).toBeGreaterThanOrEqual(12)
     const lang = css.match(/\.tag-flow\.meta \[lang\]\s*\{([^}]*)\}/)
     expect(Number(lang![1].match(/font-size:\s*(\d+)px/)?.[1])).toBeGreaterThanOrEqual(12)
+  })
+
+  it('PERF-002: metric-matched fallback faces sit right after each web font', () => {
+    expect(css).toMatch(/--font-sans:\s*"Plus Jakarta Sans", "Plus Jakarta Sans Fallback",/)
+    expect(css).toMatch(/--font-display:\s*"Epilogue", "Epilogue Fallback",/)
+    for (const family of ['Epilogue Fallback', 'Plus Jakarta Sans Fallback']) {
+      const faces = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].filter((f) =>
+        f[1].includes(`font-family: "${family}"`),
+      )
+      expect(faces.length).toBe(2)
+      for (const [, body] of faces) {
+        expect(body).toMatch(/src:\s*local\("Arial/)
+        expect(body).toMatch(/size-adjust:\s*\d+(\.\d+)?%/)
+        expect(body).toMatch(/ascent-override:\s*\d+(\.\d+)?%/)
+        expect(body).toMatch(/descent-override:\s*\d+(\.\d+)?%/)
+      }
+    }
+  })
+})
+
+describe('index.html static head', () => {
+  it('PERF-002: the Google Fonts stylesheet does not block render', () => {
+    const fontLinks = [...html.matchAll(/<link[^>]*fonts\.googleapis\.com\/css2[^>]*>/g)].map((m) => m[0])
+    // Only two references: the preload (swapped to a stylesheet on load) and the <noscript> copy.
+    expect(fontLinks).toHaveLength(2)
+    expect(fontLinks[0]).toMatch(/rel="preload" as="style"/)
+    expect(fontLinks[0]).toMatch(/onload="this\.onload=null;this\.rel='stylesheet'"/)
+    expect(html).toMatch(/<noscript><link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com\/css2/)
   })
 })
