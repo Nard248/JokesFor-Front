@@ -179,6 +179,24 @@ describe('unified search page', () => {
     expect(jokesAdapter.search).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }), expect.any(AbortSignal))
   })
 
+  it('sends no empty language scope so the server applies the viewer default', async () => {
+    renderPage(['/search?q=coffee'])
+    await screen.findByText('joke-21')
+    for (const [params] of vi.mocked(jokesAdapter.search).mock.calls) {
+      expect(params).not.toHaveProperty('language')
+      expect(params).not.toHaveProperty('country')
+      expect(params).not.toHaveProperty('culture_tags')
+    }
+  })
+
+  it('formats large match counts for the reader locale', async () => {
+    vi.mocked(jokesAdapter.search).mockResolvedValue({ ...page([21, 22], '?page=2'), count: 1454 })
+    renderPage(['/search?q=coffee'])
+    await screen.findByText('joke-21')
+    expect(screen.getByText(`${(1454).toLocaleString()} matches`)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `Load more · 2 of ${(1454).toLocaleString()}` })).toBeInTheDocument()
+  })
+
   it('shows server query validation and lets the reader retry a failed request', async () => {
     vi.mocked(jokesAdapter.search).mockRejectedValueOnce({ response: { status: 400, data: { q: ['Use at most 32 search terms.'] } } }).mockResolvedValue(page([90]))
     renderPage(['/search?q=too+many'])
