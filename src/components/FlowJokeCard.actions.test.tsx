@@ -129,3 +129,39 @@ describe('FlowJokeCard inside a detail Link — controls never navigate', () => 
     expect(where()).toBe('/jokes/44')
   })
 })
+
+describe('FlowJokeCard signed out — engagement opens the sign-up prompt (UXR-001)', () => {
+  beforeEach(() => isAuthenticatedMock.mockReturnValue(false))
+
+  it('Save opens the prompt, sends no request and keeps the location', () => {
+    renderInLink(setupJoke)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByRole('dialog', { name: 'Sign up to save jokes' })).toBeInTheDocument()
+    expect(saveMutate).not.toHaveBeenCalled()
+    expect(where()).toBe('/explore')
+  })
+
+  it('a reaction opens the prompt and sends no request', () => {
+    renderInLink(setupJoke)
+    fireEvent.click(screen.getByRole('button', { name: /^LOL/ }))
+    expect(screen.getByRole('dialog', { name: 'Sign up to react' })).toBeInTheDocument()
+    expect(reactMutate).not.toHaveBeenCalled()
+  })
+
+  it('dismissing the prompt does not open the joke behind it', () => {
+    renderInLink(setupJoke)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(where()).toBe('/explore')
+  })
+
+  it('"Create free account" goes to registration with a way back', () => {
+    renderInLink(setupJoke)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByRole('link', { name: 'Create free account' })).toHaveAttribute(
+      'href',
+      `/register?returnTo=${encodeURIComponent('/explore')}`,
+    )
+  })
+})

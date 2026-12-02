@@ -9,6 +9,7 @@ import { type ReactionSlug } from '@/lib/api'
 import { jokeShareUrl } from '@/lib/seo'
 import { JokeRenderer } from './JokeRenderer'
 import { JokeProvenanceBadges } from './JokeProvenanceBadges'
+import { SignUpPrompt, type SignUpPromptAction } from './SignUpPrompt'
 import { SKIN, FORMAT_LABEL, tagToneFor } from './jokeFormats'
 import type { FlowJokeData } from './flowJokeData'
 
@@ -55,6 +56,8 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
   const [saved, setSaved] = useState(false)
   const saveJoke = useSaveJoke()
   const { isAuthenticated } = useAuth()
+  // Signed-out react/save opens a sign-up prompt instead of a request that 401s.
+  const [prompt, setPrompt] = useState<SignUpPromptAction | null>(null)
 
   const numericId = typeof joke.id === 'number' ? joke.id : undefined
   const telemetryId = source ? numericId : undefined
@@ -91,6 +94,10 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
     // A tap on Save must neither bubble to nor trigger an enclosing detail Link.
     e.preventDefault()
     e.stopPropagation()
+    if (!isAuthenticated) {
+      setPrompt('save')
+      return
+    }
     if (saved) return // save-only here; unsave lives in the Library
     // Previews/mock cards carry string ids — there is no real joke to save.
     if (numericId === undefined) return
@@ -187,7 +194,12 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
 
       {/* Reaction row: only for real jokes with numeric IDs (skip previews/mocks). */}
       {typeof joke.id === 'number' && (
-        <ReactionRow jokeId={joke.id} isAnti={isAnti} divider={skin.divider} />
+        <ReactionRow
+          jokeId={joke.id}
+          isAnti={isAnti}
+          divider={skin.divider}
+          onSignedOut={isAuthenticated ? undefined : () => setPrompt('react')}
+        />
       )}
 
       {/* Footer: actions. Engagement stat literals were removed — the card has
@@ -250,6 +262,7 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
           </button>
         </div>
       </footer>
+      {prompt && <SignUpPrompt action={prompt} onClose={() => setPrompt(null)} />}
     </article>
   )
 }
@@ -265,7 +278,13 @@ const REACTIONS: { slug: ReactionSlug; emoji: string; label: string }[] = [
   { slug: 'eyeroll', emoji: '🙄', label: 'Eyeroll' },
 ]
 
-function ReactionRow({ jokeId, isAnti, divider }: { jokeId: number; isAnti: boolean; divider: string }) {
+function ReactionRow({ jokeId, isAnti, divider, onSignedOut }: {
+  jokeId: number
+  isAnti: boolean
+  divider: string
+  /** Set when the reader is signed out: a tap calls it instead of reacting. */
+  onSignedOut?: () => void
+}) {
   const { data: reactions } = useReactions(jokeId, false) // don't fetch eagerly; only when interacted
   const reactMutation = useReactToJoke(jokeId)
   const [optimistic, setOptimistic] = useState<ReactionSlug | null>(null)
@@ -274,6 +293,10 @@ function ReactionRow({ jokeId, isAnti, divider }: { jokeId: number; isAnti: bool
   const counts = reactions?.counts
 
   const handleReact = (slug: ReactionSlug) => {
+    if (onSignedOut) {
+      onSignedOut()
+      return
+    }
     setOptimistic(slug === myReaction ? null : slug)
     reactMutation.mutate(slug, {
       onSettled: () => setOptimistic(null),

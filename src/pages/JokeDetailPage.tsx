@@ -13,6 +13,8 @@ import { useStreak } from '@/features/streak'
 import { useTasteProfile } from '@/features/insights'
 import { useSaveJoke } from '@/features/saved-jokes'
 import { ReportJokeButton } from '@/components/ReportJokeButton'
+import { SignUpPrompt, type SignUpPromptAction } from '@/components/SignUpPrompt'
+import { useAuth } from '@/features/auth'
 import { useToast } from '@/components/ui/toast'
 import { useJokeSearch } from '@/features/jokes'
 import { useRollMysteryBox } from '@/features/mystery-box'
@@ -172,6 +174,8 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
   const [saved, setSaved] = useState(false)
   const saveJoke = useSaveJoke()
   const { toast } = useToast()
+  const { isAuthenticated } = useAuth()
+  const [prompt, setPrompt] = useState<SignUpPromptAction | null>(null)
   // Read-time: dwell on the joke content with scroll depth (strongest signal).
   // Media jokes render a FlowJokeCard that runs its own dwell/impression on the
   // same joke+source (dwell is deliberately not deduped), so the hero-level
@@ -188,6 +192,11 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
   const categories = joke.categories ?? joke.tones ?? []
 
   const handleSave = () => {
+    // Signed out: invite to sign up instead of sending a request that 401s.
+    if (!isAuthenticated) {
+      setPrompt('save')
+      return
+    }
     setSaved(true)
     // No collection → saves to the library. Revert the optimistic state on failure.
     saveJoke.mutate(
@@ -402,6 +411,7 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
           <ReportJokeButton jokeId={joke.id} />
         </footer>
       </div>
+      {prompt && <SignUpPrompt action={prompt} onClose={() => setPrompt(null)} />}
     </article>
   )
 }
@@ -420,6 +430,8 @@ const REACTION_DISPLAY: { slug: ReactionSlug; emoji: string; label: string; bg: 
 function ReactionsBreakdown({ jokeId }: { jokeId: number }) {
   const { data } = useReactions(jokeId, true)
   const reactMutation = useReactToJoke(jokeId)
+  const { isAuthenticated } = useAuth()
+  const [promptOpen, setPromptOpen] = useState(false)
 
   return (
     <section style={{ marginTop: 48 }}>
@@ -445,7 +457,7 @@ function ReactionsBreakdown({ jokeId }: { jokeId: number }) {
             <button
               key={r.slug}
               type="button"
-              onClick={() => reactMutation.mutate(r.slug)}
+              onClick={() => (isAuthenticated ? reactMutation.mutate(r.slug) : setPromptOpen(true))}
               aria-pressed={active}
               style={{
                 padding: 24,
@@ -488,6 +500,7 @@ function ReactionsBreakdown({ jokeId }: { jokeId: number }) {
           )
         })}
       </div>
+      {promptOpen && <SignUpPrompt action="react" onClose={() => setPromptOpen(false)} />}
     </section>
   )
 }
