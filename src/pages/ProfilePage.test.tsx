@@ -145,3 +145,32 @@ describe('ProfilePage — achievements render icons, not slug text (A11Y-006 / M
   })
 })
 
+describe('ProfilePage — no dead bio prompt (SWARM-029)', () => {
+  const base = {
+    name: 'Pun Queen',
+    username: '@punqueen',
+    email: 'pq@example.com',
+    memberSince: '2026-01-15',
+    isPremium: false,
+    stats: { jokesSaved: 0, jokesShared: 0, collections: 0, daysActive: 1 },
+    humorDNA: [],
+    avatarUrl: null,
+  }
+
+  it.each([
+    ['null', null],
+    ['empty', ''],
+    ['whitespace-only', '   '],
+  ])('renders no bio paragraph and no "No bio yet" prompt when the bio is %s', (_label, bio) => {
+    profileData = { ...base, bio }
+    const { container } = renderPage()
+    expect(screen.queryByText(/No bio yet/i)).toBeNull()
+    expect(container.querySelector('article p')).toBeNull()
+  })
+
+  it('renders no prompt before the profile has loaded', () => {
+    profileData = undefined
+    renderPage()
+    expect(screen.queryByText(/No bio yet/i)).toBeNull()
+  })
+})

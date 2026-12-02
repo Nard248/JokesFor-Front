@@ -83,7 +83,9 @@ export function ProfilePage() {
 
   const displayName = profile?.name ?? user?.first_name ?? user?.username ?? 'Friend'
   const handle = profile?.username ?? (user?.username ? `@${user.username}` : '@you')
-  const bio = profile?.bio ?? 'No bio yet — give the people something to read.'
+  // No bio editor exists yet (Settings edits name + handle only), so an empty
+  // bio renders nothing instead of prompting for an impossible action.
+  const bio = profile?.bio?.trim() ?? ''
   const memberSince = profile?.memberSince
     ? new Date(profile.memberSince).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
     : '—'
@@ -159,9 +161,11 @@ export function ProfilePage() {
                   {displayName}
                 </h1>
                 <div style={{ marginTop: 4, fontFamily: 'var(--font-mono)', fontSize: 13, color: '#6A1CF6' }}>{handle}</div>
-                <p style={{ marginTop: 12, fontSize: 16, color: '#52525B', lineHeight: 1.5, maxWidth: 580 }}>
-                  {bio}
-                </p>
+                {bio && (
+                  <p style={{ marginTop: 12, fontSize: 16, color: '#52525B', lineHeight: 1.5, maxWidth: 580 }}>
+                    {bio}
+                  </p>
+                )}
                 <div style={{ marginTop: 18, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   {/* The real, working profile editor is the "Public identity"
                       section on the Settings page (PATCHes /users/me/profile/). */}
