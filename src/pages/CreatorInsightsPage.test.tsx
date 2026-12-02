@@ -20,6 +20,10 @@ vi.mock('@/features/creator-studio/useCreatorPlan', () => ({
 
 const mockUseCreatorInsights = vi.fn()
 
+// Desktop by default (matches the hook's jsdom default); phone tests flip it.
+const breakpoint = { isMobile: false, isTablet: false, isDesktop: true, width: 1440 }
+vi.mock('@/hooks/useBreakpoint', () => ({ useBreakpoint: () => breakpoint }))
+
 vi.mock('@/features/creator-insights', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/features/creator-insights')>()
   return {
@@ -79,6 +83,7 @@ function makeWrapper() {
 }
 
 beforeEach(() => {
+  Object.assign(breakpoint, { isMobile: false, isTablet: false, isDesktop: true, width: 1440 })
   mockUseCreatorInsights.mockReturnValue({
     data: MOCK_DATA,
     isLoading: false,
@@ -449,5 +454,39 @@ describe('Creator insight metric binding (UXC-007 / SWARM-010)', () => {
     withData({ overview: { ...MOCK_DATA.overview, open_rate: null } })
     render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
     expect(kpiValue('Open rate')).toBe('—')
+  })
+})
+
+describe('Creator insight layout and notes (VIS-004 / SWARM-032 / UXC-014 / COPY-011)', () => {
+  const notes = {
+    population: 'Readers: signed-in adults who agreed to share analytics.',
+    open_rate: 'Open rate: of the times your jokes appeared, the share opened the same day.',
+  }
+
+  it('keeps the measurement notes collapsed by default, as a bulleted list', () => {
+    withData({ measurement_notes: notes })
+    render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
+    const details = screen.getByTestId('insights-measurement-notes')
+    expect(details.tagName).toBe('DETAILS')
+    expect(details).not.toHaveAttribute('open')
+    const list = details.querySelector('ul')!
+    expect(list.style.listStyleType).toBe('disc')
+    expect(list.querySelectorAll('li')).toHaveLength(2)
+  })
+
+  it('puts the KPI grid before the notes on phones', () => {
+    Object.assign(breakpoint, { isMobile: true, isTablet: false, isDesktop: false, width: 390 })
+    withData({ measurement_notes: notes })
+    render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
+    const firstKpi = screen.getByText('Open rate')
+    const notesEl = screen.getByTestId('insights-measurement-notes')
+    expect(firstKpi.compareDocumentPosition(notesEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('describes sample coverage without engineering jargon', () => {
+    withData({ sample_coverage: { eligible_viewers: 8, impression_viewers: 5, dwell_samples: 9, audience_minimum: 20 } })
+    render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
+    expect(screen.getByText(/9 reading-time reports/)).toBeInTheDocument()
+    expect(screen.queryByText(/dwell samples/)).not.toBeInTheDocument()
   })
 })

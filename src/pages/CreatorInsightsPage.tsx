@@ -381,17 +381,47 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
     audience.top_categories.length > 0 ||
     audience.top_formats.length > 0
 
+  // How the numbers are measured. On phones it follows the KPI grid so the
+  // numbers are the first thing a creator sees; the notes stay collapsed until
+  // asked for (VIS-004).
+  const notesSection = (
+    <section
+      style={{
+        background: '#fff',
+        border: '1px solid #E9E8E7',
+        borderRadius: 16,
+        padding: 20,
+        fontSize: 14,
+        lineHeight: 1.5,
+        color: 'var(--color-text-secondary)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+      }}
+    >
+      <p>Metrics describe recorded activity, not audience enjoyment.</p>
+      {data.sample_coverage && (
+        <p>
+          {data.sample_coverage.eligible_viewers.toLocaleString()} eligible readers ·{' '}
+          {data.sample_coverage.impression_viewers.toLocaleString()} readers who saw a joke ·{' '}
+          {data.sample_coverage.dwell_samples.toLocaleString()} reading-time reports
+        </p>
+      )}
+      {data.measurement_notes && (
+        <details data-testid="insights-measurement-notes">
+          <summary style={{ fontWeight: 700, cursor: 'pointer', minHeight: 24 }}>How these numbers are measured</summary>
+          <ul style={{ listStyleType: 'disc', paddingLeft: 20, margin: '8px 0 0', display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {Object.entries(data.measurement_notes).map(([key, note]) => <li key={key}>{note}</li>)}
+          </ul>
+        </details>
+      )}
+      {audience.suppressed && <p>Audience groups need at least {audience.minimum_sample_size ?? data.sample_coverage?.audience_minimum ?? 20} eligible readers. Smaller groups are hidden to protect reader privacy.</p>}
+    </section>
+  )
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
-      <section style={{ background: '#fff', border: '1px solid #E9E8E7', borderRadius: 16, padding: 20, fontSize: 13, color: '#52525B' }}>
-        <p style={{ marginTop: 0 }}>Metrics describe recorded activity, not audience enjoyment.</p>
-        {data.sample_coverage && <p>{data.sample_coverage.eligible_viewers.toLocaleString()} eligible readers · {data.sample_coverage.impression_viewers.toLocaleString()} readers with impressions · {data.sample_coverage.dwell_samples.toLocaleString()} dwell samples</p>}
-        {data.measurement_notes && <details open>
-          <summary style={{ fontWeight: 700, cursor: 'pointer' }}>How these numbers are measured</summary>
-          <ul style={{ paddingLeft: 20, lineHeight: 1.7 }}>{Object.entries(data.measurement_notes).map(([key, note]) => <li key={key}>{note}</li>)}</ul>
-        </details>}
-        {audience.suppressed && <p>Audience groups need at least {audience.minimum_sample_size ?? data.sample_coverage?.audience_minimum ?? 20} eligible readers. Smaller groups are hidden to protect reader privacy.</p>}
-      </section>
+      {!isMobile && notesSection}
       {/* KPI row — 2-up on phones, auto-fitting columns above. */}
       <section>
         <div
@@ -417,6 +447,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
           )}
         </div>
       </section>
+      {isMobile && notesSection}
 
       {/* Attention / Read-through — Phase-2 read-time telemetry. Each stat
           degrades gracefully to "—" when the backend has no data yet. */}
