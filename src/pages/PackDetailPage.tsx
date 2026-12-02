@@ -6,6 +6,9 @@ import { jokeToFlowData } from '@/components/flowJokeData'
 import { usePack, useRecordPackProgress } from '@/features/packs'
 import { Seo, truncate } from '@/lib/seo'
 
+// Neutral in every content mode (English-only MVP, decisions.md D-02 / item 7).
+const PACK_UNAVAILABLE_COPY = 'This pack is unavailable.'
+
 /**
  * PackDetailPage — editorial joke bundle.
  * URL: /packs/:slug
@@ -42,7 +45,7 @@ export function PackDetailPage() {
             >
               Pack <em className="wink">not found.</em>
             </h2>
-            <p style={{ marginTop: 8, color: '#52525B' }}>This pack may be unavailable or have no jokes for your selected language, country and culture. Adjust the joke languages above to explore more.</p>
+            <p style={{ marginTop: 8, color: '#52525B' }}>{PACK_UNAVAILABLE_COPY}</p>
             <Link
               to="/library"
               className="btn-flow-primary"
@@ -192,34 +195,36 @@ export function PackDetailPage() {
               />
             )}
 
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={handleStartReading}
-                style={{
-                  height: 52,
-                  padding: '0 28px',
-                  background: pickContrastBg(heroFg),
-                  color: pickContrastFg(heroFg),
-                  border: 0,
-                  borderRadius: 9999,
-                  fontFamily: 'var(--font-sans)',
-                  fontWeight: 700,
-                  fontSize: 16,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 8,
-                }}
-              >
-                {lastReadEntry === 0
-                  ? 'Start reading'
-                  : isCompleted
-                  ? 'Read again'
-                  : `Continue from ${lastReadEntry}`}{' '}
-                <ArrowRight size={16} />
-              </button>
-            </div>
+            {entries.length > 0 && (
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={handleStartReading}
+                  style={{
+                    height: 52,
+                    padding: '0 28px',
+                    background: pickContrastBg(heroFg),
+                    color: pickContrastFg(heroFg),
+                    border: 0,
+                    borderRadius: 9999,
+                    fontFamily: 'var(--font-sans)',
+                    fontWeight: 700,
+                    fontSize: 16,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  {lastReadEntry === 0
+                    ? 'Start reading'
+                    : isCompleted
+                    ? 'Read again'
+                    : `Continue from ${lastReadEntry}`}{' '}
+                  <ArrowRight size={16} />
+                </button>
+              </div>
+            )}
           </article>
 
           {/* Joke list */}
@@ -238,20 +243,28 @@ export function PackDetailPage() {
             >
               The full <em className="wink">set.</em>
             </h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              {entries.map((entry, index) => (
-                <PackEntry
-                  key={entry.joke.id}
-                  // Readers count from 1 whatever the stored order starts at
-                  // (the seeded packs store 0-based orders).
-                  position={index + 1}
-                  joke={entry.joke}
-                  // last_read_entry 0 means "not started": nothing is read yet.
-                  isRead={lastReadEntry > 0 && entry.order <= lastReadEntry}
-                  onOpen={() => recordProgress.mutate(entry.order)}
-                />
-              ))}
-            </div>
+            {entries.length === 0 ? (
+              // Every entry was filtered out (or none published): no dead
+              // "Start reading" and no blank list, just the neutral notice.
+              <p role="status" style={{ color: '#52525B', fontSize: 16, lineHeight: 1.5 }}>
+                {PACK_UNAVAILABLE_COPY}
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {entries.map((entry, index) => (
+                  <PackEntry
+                    key={entry.joke.id}
+                    // Readers count from 1 whatever the stored order starts at
+                    // (the seeded packs store 0-based orders).
+                    position={index + 1}
+                    joke={entry.joke}
+                    // last_read_entry 0 means "not started": nothing is read yet.
+                    isRead={lastReadEntry > 0 && entry.order <= lastReadEntry}
+                    onOpen={() => recordProgress.mutate(entry.order)}
+                  />
+                ))}
+              </div>
+            )}
           </section>
         </div>
       </FlowAppShell>

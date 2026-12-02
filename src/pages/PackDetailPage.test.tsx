@@ -182,3 +182,22 @@ describe('PackDetailPage back link (MOB-006)', () => {
     expect(navigateSpy).toHaveBeenCalledWith(-1)
   })
 })
+
+describe('PackDetailPage unavailable and empty copy', () => {
+  it('shows neutral copy when the pack cannot be loaded', () => {
+    mockUsePack.mockReturnValue({ data: undefined, isLoading: false, isError: true })
+    renderPage()
+    expect(screen.getByText('This pack is unavailable.')).toBeInTheDocument()
+    expect(screen.queryByText(/language/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Adjust the joke languages/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Back to library/ })).toHaveAttribute('href', '/library')
+  })
+
+  it('shows the same notice, and no Start reading, when the pack has no jokes', () => {
+    mockUsePack.mockReturnValue({ data: makePack({ jokes: [], joke_count: 0 }), isLoading: false, isError: false })
+    renderPage()
+    expect(screen.getByRole('status')).toHaveTextContent('This pack is unavailable.')
+    expect(screen.queryByRole('button', { name: /Start reading/ })).not.toBeInTheDocument()
+    expect(screen.queryAllByTestId('pack-entry')).toHaveLength(0)
+  })
+})
