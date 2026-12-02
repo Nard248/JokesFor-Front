@@ -92,3 +92,11 @@ test('Tab with focus outside the panel moves focus to the first control in the d
   expect(screen.getByText('First')).toHaveFocus()
 })
 
+// QA-016: on a landscape phone (667x375) the dialog was taller than the
+// viewport with no way to scroll to Submit.
+test('the panel is capped to the viewport and scrolls internally', () => {
+  render(<Modal open onClose={() => {}} title="t"><p>body</p></Modal>)
+  const panel = screen.getByRole('dialog')
+  expect(panel.style.maxHeight).toBe('calc(100dvh - 32px)')
+  expect(panel.style.overflowY).toBe('auto')
+})

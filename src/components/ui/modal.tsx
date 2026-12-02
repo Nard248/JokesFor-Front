@@ -78,7 +78,20 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         className={cn('dropdown-enter', className)}
-        style={{ background: '#fff', borderRadius: 24, maxWidth: 420, width: '100%', padding: 24, boxShadow: '0 30px 60px -15px rgba(46,47,47,0.25)' }}
+        style={{
+          background: '#fff',
+          borderRadius: 24,
+          maxWidth: 420,
+          width: '100%',
+          padding: 24,
+          boxShadow: '0 30px 60px -15px rgba(46,47,47,0.25)',
+          // Fit the viewport (backdrop has 16px padding each side) and scroll
+          // inside, so Submit stays reachable on a landscape phone or with a
+          // long reason (QA-016).
+          maxHeight: 'calc(100dvh - 32px)',
+          overflowY: 'auto',
+          overscrollBehavior: 'contain',
+        }}
       >
         {title && <h2 id={titleId} style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 18, color: '#1A1A1A', marginBottom: 12 }}>{title}</h2>}
         <div>{children}</div>
