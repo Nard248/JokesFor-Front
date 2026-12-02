@@ -166,6 +166,9 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
   // Set right before leaving after a successful submit/delete, so the leave
   // guard never asks about changes that are already saved or moot.
   const leavingRef = useRef(false)
+  // UXC-008: validation messages appear only once the creator has left a field
+  // or tried to submit, never on a blank editor before any input.
+  const [showErrors, setShowErrors] = useState(false)
 
   // ── Analytics: track editor opened on mount ───────────────────────────────────
   useEffect(() => {
@@ -224,6 +227,7 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
 
   async function handleSubmit() {
     if (liveId == null || submittingRef.current) return
+    setShowErrors(true)
     submittingRef.current = true
     setSubmitting(true)
     // UXC-005: the last keystrokes may still sit in the autosave debounce (or
@@ -289,7 +293,10 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
           variant="pill"
           size="sm"
           disabled={!canSubmit || liveId == null || submitting}
-          onClick={() => setShowSubmit(true)}
+          onClick={() => {
+            setShowErrors(true)
+            setShowSubmit(true)
+          }}
           style={{ height: isMobile ? 44 : undefined }}
         >
           Submit for review
@@ -329,9 +336,11 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
             preview={<PreviewPane payload={toJokePayload(draft)} />}
           >
             {/* Format-specific editor (lazy) */}
-            <Suspense fallback={<Skeleton style={{ height: 120, borderRadius: 16 }} />}>
-              <Editor draft={draft} dispatch={dispatch} errors={errors} />
-            </Suspense>
+            <div onBlurCapture={() => setShowErrors(true)}>
+              <Suspense fallback={<Skeleton style={{ height: 120, borderRadius: 16 }} />}>
+                <Editor draft={draft} dispatch={dispatch} errors={showErrors ? errors : {}} />
+              </Suspense>
+            </div>
 
             <label style={{ display: 'grid', gap: 6, marginTop: 24, fontSize: 14, fontWeight: 600 }}>Joke language
               <select value={draft.language} onChange={(event) => dispatch({ type: 'setMeta', field: 'language', value: event.target.value })} style={{ minHeight: 44, padding: '8px 12px', border: '1px solid #D4D4D8', borderRadius: 10, background: '#fff', font: 'inherit' }}>

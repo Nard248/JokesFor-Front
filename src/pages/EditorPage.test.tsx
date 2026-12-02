@@ -400,3 +400,28 @@ describe('EditorPage — reopening a draft in the same session (UXC-002)', () =>
     expect(mockAutosaveReturn?.draft.punchline).toBe('Server punchline')
   })
 })
+
+describe('EditorPage — validation timing (UXC-008)', () => {
+  it('shows no validation message on a fresh editor until a field is left', async () => {
+    render(makeDataRouterWrapper('/create/new/oneliner'))
+    const textarea = (await waitFor(() => {
+      const el = document.querySelector('[data-slot="textarea"]')
+      expect(el).not.toBeNull()
+      return el
+    })) as HTMLTextAreaElement
+
+    // Wait for the format rules: from here on the blank one-liner IS invalid.
+    expect((await screen.findAllByText('One-liner')).length).toBeGreaterThan(0)
+    const pane = screen.getByTestId('editor-pane')
+    // ...but nothing is shouted before any input.
+    expect(pane.querySelector('[role="alert"]')).toBeNull()
+    expect(textarea.getAttribute('aria-describedby')).toBeNull()
+
+    fireEvent.focus(textarea)
+    fireEvent.blur(textarea)
+
+    await waitFor(() => {
+      expect(pane.querySelector('[role="alert"]')).not.toBeNull()
+    })
+  })
+})
