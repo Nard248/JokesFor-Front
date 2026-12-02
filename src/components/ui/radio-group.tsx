@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { cn } from '@/lib/utils'
 
 export interface RadioOption { value: string; label: string; description?: string }
@@ -7,13 +8,48 @@ export interface RadioGroupProps {
   value: string | null
   onChange: (value: string) => void
   options: RadioOption[]
+  /** Accessible name. Used as aria-label when no visible `legend` is given. */
   label: string
+  /**
+   * Visible group label, rendered as the fieldset's <legend>. When set it
+   * names the group (aria-labelledby) instead of the invisible `label`.
+   */
+  legend?: string
+  /** Marks the group required for assistive tech (aria-required). */
+  required?: boolean
+  /** Error text shown under the options, announced and linked to the group. */
+  error?: string
+  /** Stable id for the group, e.g. so a page can focus it on a blocked submit. */
+  id?: string
   className?: string
 }
 
-export function RadioGroup({ name, value, onChange, options, label, className }: RadioGroupProps) {
+export function RadioGroup({
+  name, value, onChange, options, label, legend, required, error, id, className,
+}: RadioGroupProps) {
+  const autoId = useId()
+  const groupId = id ?? `radio-group-${autoId}`
+  const legendId = `${groupId}-legend`
+  const errorId = `${groupId}-error`
+
   return (
-    <fieldset className={cn('flex flex-col gap-2', className)} role="radiogroup" aria-label={label}>
+    <fieldset
+      id={groupId}
+      // Focusable from script (e.g. a blocked submit) but not a tab stop.
+      tabIndex={-1}
+      className={cn('flex flex-col gap-2', className)}
+      role="radiogroup"
+      aria-label={legend ? undefined : label}
+      aria-labelledby={legend ? legendId : undefined}
+      aria-required={required || undefined}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error ? errorId : undefined}
+    >
+      {legend && (
+        <legend id={legendId} className="mb-1 p-0 text-sm font-semibold text-[var(--color-flow-ink)]">
+          {legend}
+        </legend>
+      )}
       {options.map((opt) => {
         const checked = value === opt.value
         return (
@@ -41,6 +77,11 @@ export function RadioGroup({ name, value, onChange, options, label, className }:
           </label>
         )
       })}
+      {error && (
+        <p id={errorId} role="alert" className="m-0 text-sm font-medium text-destructive">
+          {error}
+        </p>
+      )}
     </fieldset>
   )
 }
