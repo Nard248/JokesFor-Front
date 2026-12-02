@@ -93,9 +93,18 @@ describe('ProfileMenu', () => {
     identity.current = { display_name: '', handle: null, name: 'user_7', username: '@user7' }
     renderMenu()
     expect(screen.getByText('Your account')).toBeInTheDocument()
-    // The signed-in email may appear once as the account line, never as the name or a handle.
-    expect(screen.getAllByText('ani@overnight.invalid')).toHaveLength(1)
-    expect(screen.queryByText('@ani@overnight.invalid')).toBeNull()
+    // Without a handle the identity line is the public @username /profile
+    // shows, never the email (COPY-002).
+    expect(screen.getByText('@user7')).toBeInTheDocument()
+    expect(screen.queryByText(/ani@overnight\.invalid/)).toBeNull()
+  })
+
+  it('omits the identity line instead of showing the email when no public username is known', () => {
+    authUser.current = { first_name: 'Ani', username: 'ani@overnight.invalid', email: 'ani@overnight.invalid' }
+    identity.current = undefined
+    renderMenu()
+    expect(screen.getByText('Ani')).toBeInTheDocument()
+    expect(screen.queryByText(/ani@overnight\.invalid/)).toBeNull()
   })
 
   it('signs out to "/" even though clearing the session unmounts the menu (UXR-023)', async () => {

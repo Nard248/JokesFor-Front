@@ -50,8 +50,10 @@ export function ProfileMenu({ onClose }: { onClose: () => void }) {
   const { data: identity } = usePublicIdentity()
   const name = displayNameOf(user, identity, '')
   const displayName = name || 'Your account'
-  const email = user?.email ?? ''
-  const handle = handleOf(identity)
+  // Identity line: the chosen @handle, else the public @username /profile
+  // shows (e.g. "@user3742"). Never the email: a student without a handle saw
+  // their full address here while /profile showed "@user3742" (COPY-002).
+  const handle = handleOf(identity) || handleOf({ handle: identity?.username })
   const initial = name ? Array.from(name)[0].toUpperCase() : null
 
   // Sign out lands on '/' (UXR-023). Clearing the session re-renders the
@@ -126,20 +128,22 @@ export function ProfileMenu({ onClose }: { onClose: () => void }) {
           >
             {displayName}
           </div>
-          <div
-            style={{
-              fontSize: 11,
-              color: '#6B7280',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              fontFamily: 'var(--font-mono)',
-              letterSpacing: '0.04em',
-            }}
-            title={email}
-          >
-            {handle || email}
-          </div>
+          {handle && (
+            <div
+              style={{
+                fontSize: 11,
+                color: '#6B7280',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                fontFamily: 'var(--font-mono)',
+                letterSpacing: '0.04em',
+              }}
+              title={handle}
+            >
+              {handle}
+            </div>
+          )}
         </div>
       </div>
 
