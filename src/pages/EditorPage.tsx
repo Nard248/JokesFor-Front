@@ -123,18 +123,27 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
   const { isMobile } = useBreakpoint()
 
   // ── Autosave engine ──────────────────────────────────────────────────────────
-  const { draft, dispatch, saveState, lastSavedAt, hasPendingChanges, draftId: liveId, retry, flush } =
-    useAutosave({
-      draftId,
-      formatSlug,
-      initial,
-      // Update the URL WITHOUT a router navigation: a real navigate() here swaps
-      // NewEditor→ExistingEditor, remounting this component (keyed by draftId) and
-      // discarding in-flight local text typed before the first autosave landed.
-      // history.replaceState keeps us mounted; liveId drives delete/submit, and a
-      // refresh loads the fully-autosaved draft from /create/:id.
-      onCreated: (id) => window.history.replaceState(null, '', `/create/${id}`),
-    })
+  const {
+    draft,
+    dispatch,
+    saveState,
+    lastSavedAt,
+    hasPendingChanges,
+    lastError,
+    draftId: liveId,
+    retry,
+    flush,
+  } = useAutosave({
+    draftId,
+    formatSlug,
+    initial,
+    // Update the URL WITHOUT a router navigation: a real navigate() here swaps
+    // NewEditor→ExistingEditor, remounting this component (keyed by draftId) and
+    // discarding in-flight local text typed before the first autosave landed.
+    // history.replaceState keeps us mounted; liveId drives delete/submit, and a
+    // refresh loads the fully-autosaved draft from /create/:id.
+    onCreated: (id) => window.history.replaceState(null, '', `/create/${id}`),
+  })
 
   // ── Taxonomy data ────────────────────────────────────────────────────────────
   const { data: formats = [] } = useFormats()
@@ -293,7 +302,12 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
         justifyContent: 'space-between',
       }}
     >
-      <SaveIndicator saveState={saveState} lastSavedAt={lastSavedAt} onRetry={retry} />
+      <SaveIndicator
+        saveState={saveState}
+        lastSavedAt={lastSavedAt}
+        onRetry={retry}
+        errorReason={lastError}
+      />
       <div style={{ display: 'flex', gap: 10 }}>
         <Button
           variant="outline"

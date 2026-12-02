@@ -73,3 +73,27 @@ describe('SaveIndicator', () => {
     expect(container.firstElementChild).toBeInTheDocument()
   })
 })
+
+describe('SaveIndicator — legible status and the failure reason (UXC-009)', () => {
+  it('says the creator is offline when that is why the save failed', () => {
+    render(<SaveIndicator saveState="error" lastSavedAt={null} onRetry={vi.fn()} errorReason="offline" />)
+    expect(screen.getByText("Save failed — you're offline")).toBeInTheDocument()
+  })
+
+  it('shows the server message as the reason', () => {
+    render(
+      <SaveIndicator saveState="error" lastSavedAt={null} onRetry={vi.fn()} errorReason="Unknown language." />
+    )
+    expect(screen.getByText('Save failed — Unknown language.')).toBeInTheDocument()
+  })
+
+  it('renders at 14px with AA-contrast colours', () => {
+    const { container, rerender } = render(
+      <SaveIndicator saveState="saved" lastSavedAt={Date.now()} onRetry={vi.fn()} />
+    )
+    expect(container.firstElementChild).toHaveStyle({ fontSize: '14px' })
+    expect(screen.getByText(/^saved/i)).toHaveStyle({ color: '#15803D' })
+    rerender(<SaveIndicator saveState="error" lastSavedAt={null} onRetry={vi.fn()} />)
+    expect(screen.getByText(/save failed/i)).toHaveStyle({ color: '#A02B16' })
+  })
+})
