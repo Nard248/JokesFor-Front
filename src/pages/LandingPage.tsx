@@ -156,10 +156,14 @@ function TryItCard() {
           className="lp-reveal-btn"
           onClick={() => setRevealed(true)}
           disabled={revealed}
-          aria-label={revealed ? undefined : 'Reveal the punchline'}
           data-testid="try-it-reveal"
         >
-          <span className={`lp-punch punch-blur ${revealed ? 'is-revealed' : ''}`}>
+          {/* Name the control by its action without an aria-label: an aria-label
+              that omits the (blurred) visible text fails WCAG 2.5.3 label in
+              name (axe label-content-name-mismatch). The blurred punchline is
+              hidden from assistive tech until it is revealed. */}
+          {!revealed && <span className="sr-only">Reveal the punchline</span>}
+          <span className={`lp-punch punch-blur ${revealed ? 'is-revealed' : ''}`} aria-hidden={!revealed}>
             We'll see about that.
           </span>
         </button>

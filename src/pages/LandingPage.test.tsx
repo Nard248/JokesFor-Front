@@ -130,6 +130,8 @@ describe('LandingPage — anonymous visitor', () => {
 
     const reveal = screen.getByTestId('try-it-reveal')
     expect(reveal).toHaveAccessibleName(/reveal the punchline/i)
+    // WCAG 2.5.3 label in name: no aria-label that hides the visible text.
+    expect(reveal).not.toHaveAttribute('aria-label')
     await user.click(reveal)
 
     // Browse first (D-06): the next step after the reveal is more jokes, with
