@@ -151,3 +151,24 @@ describe('home copy (COPY-016, VIS-017)', () => {
     expect(theo).toMatch(/1joke$/)
   })
 })
+
+describe('home loading states (VIS-007)', () => {
+  it('shows skeletons, not false zeros, while the joke and streak load', () => {
+    m.today = { isLoading: true }
+    m.streak = { isLoading: true }
+    const { container } = renderHome()
+    expect(screen.getByTestId('jotd-skeleton')).toBeInTheDocument()
+    expect(screen.getByTestId('streak-skeleton')).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/brewing — check back/)
+    expect(container.textContent).not.toMatch(/0 days/)
+    expect(screen.getByRole('button', { name: /^Save$/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^Share$/ })).toBeDisabled()
+  })
+
+  it('enables Save and Share once the joke exists', () => {
+    m.today = { data: { joke: { id: 7, text: 'A joke.', format: { slug: 'oneliner', name: 'One-liner' } } } }
+    renderHome()
+    expect(screen.getByRole('button', { name: /^Save$/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /^Share$/ })).toBeEnabled()
+  })
+})

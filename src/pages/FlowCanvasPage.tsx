@@ -21,6 +21,7 @@ import { trackReveal } from '@/lib/telemetry'
 import { timeUntilDailyReset, dailyResetLocalLabel } from '@/lib/dailyReset'
 import { jokeShareUrl } from '@/lib/seo'
 import type { JokeMediaItem } from '@/lib/api'
+import { Skeleton } from '@/components/ui/skeleton'
 
 /**
  * Flow Canvas — the "Today" hub, redesigned per Docs/JokesFor/parts/flow-screens.jsx
@@ -61,7 +62,10 @@ export function FlowCanvasPage() {
   const todayUnmatched = (todayErrorDetail as { response?: { status?: number } } | null)?.response?.status === 404
   const revealed = !!today?.joke?.id && revealedJokeId === today.joke.id
   const saved = !!today?.joke?.id && savedJokeId === today.joke.id
-  const { data: streak } = useStreak()
+  // Save/Share act on today's joke; until it exists they are disabled (VIS-007).
+  const noJokeYet = !today?.joke?.id
+  const disabledLook = noJokeYet ? { opacity: 0.5, cursor: 'not-allowed' } : {}
+  const { data: streak, isLoading: loadingStreak } = useStreak()
   const { data: tomorrow } = useTomorrowTeaser()
   const { data: featuredPack } = useFeaturedPack()
   const { data: inProgressPacks } = usePacksInProgress()
@@ -179,6 +183,7 @@ export function FlowCanvasPage() {
                 : <p role="status" style={{ marginTop: 24 }}>Today's joke could not be loaded. Try again later or <Link to="/explore">explore the collection</Link>.</p>)}
               {!todayError && <JotdBody
                 joke={today?.joke}
+                loading={loadingToday}
                 revealed={revealed}
                 onReveal={() => {
                   setRevealedJokeId(today?.joke?.id ?? null)
@@ -210,8 +215,9 @@ export function FlowCanvasPage() {
                       saveJoke.mutate({ jokeId: id }, { onError: () => setSavedJokeId((current) => current === id ? null : current) })
                     }}
                     aria-pressed={saved}
+                    disabled={noJokeYet}
                     className={saved ? 'btn-flow-reward' : 'btn-flow-ghost'}
-                    style={{ height: 44 }}
+                    style={{ height: 44, ...disabledLook }}
                   >
                     {saved ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
                     {saved ? 'Saved' : 'Save'}
@@ -225,8 +231,9 @@ export function FlowCanvasPage() {
                       navigator.clipboard?.writeText(url).catch(() => { /* best-effort */ })
                       recordShare(id, 'copy')
                     }}
+                    disabled={noJokeYet}
                     className="btn-flow-ghost"
-                    style={{ height: 44 }}
+                    style={{ height: 44, ...disabledLook }}
                   >
                     <Share2 size={14} /> Share
                   </button>
@@ -236,7 +243,7 @@ export function FlowCanvasPage() {
 
             {/* Right rail: streak + mystery box + tomorrow teaser */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-              <StreakRail days={streak?.current_count ?? 0} streakState={streak} />
+              <StreakRail days={streak?.current_count ?? 0} streakState={streak} loading={loadingStreak} />
               <MysteryBox roll={mystery.roll} isPending={mystery.isPending} />
               <TomorrowTeaser tomorrow={tomorrow} />
             </div>
@@ -322,12 +329,23 @@ interface JotdBodyProps {
     format?: { slug: string }
     media?: JokeMediaItem[] | null
   }
+  loading?: boolean
   revealed: boolean
   onReveal: () => void
 }
 
-function JotdBody({ joke, revealed, onReveal }: JotdBodyProps) {
-  // Loading / no joke yet
+function JotdBody({ joke, loading, revealed, onReveal }: JotdBodyProps) {
+  // Loading: a skeleton, not the "brewing" copy (VIS-007).
+  if (!joke && loading) {
+    return (
+      <div style={{ marginTop: 32 }} data-testid="jotd-skeleton">
+        <span role="status" className="sr-only">Loading today's joke…</span>
+        <Skeleton style={{ height: 28, width: '85%' }} />
+        <Skeleton style={{ height: 28, width: '60%', marginTop: 12 }} />
+      </div>
+    )
+  }
+  // Loaded but no joke yet
   if (!joke) {
     return (
       <div style={{ marginTop: 32 }}>
@@ -611,7 +629,7 @@ function JotdBody({ joke, revealed, onReveal }: JotdBodyProps) {
 // Right-rail components
 // ──────────────────────────────────────────────────────────────────────────
 
-function StreakRail({ days, streakState }: { days: number; streakState: ReturnType<typeof useStreak>['data'] }) {
+function StreakRail({ days, streakState, loading }: { days: number; streakState: ReturnType<typeof useStreak>['data']; loading?: boolean }) {
   // Use last_14_days from real backend if available; otherwise approximate.
   const cells = streakState?.last_14_days ?? Array.from({ length: 14 }).map(() => ({ status: 'pending' as const }))
   const cellColor = (status: string) => {
@@ -634,9 +652,17 @@ function StreakRail({ days, streakState }: { days: number; streakState: ReturnTy
           {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase()}
         </span>
       </div>
+      {loading ? (
+        // A skeleton, not a false "0 days" (VIS-007).
+        <div style={{ marginTop: 8 }} data-testid="streak-skeleton">
+          <span role="status" className="sr-only">Loading your streak…</span>
+          <Skeleton style={{ height: 64, width: 140, background: cellColor('missed') }} />
+        </div>
+      ) : (
       <div style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 64, lineHeight: 1, marginTop: 8 }}>
         {days} <span style={{ fontSize: 20 }}>{days === 1 ? 'day' : 'days'}</span>
       </div>
+      )}
       <div style={{ marginTop: 14, display: 'grid', gridTemplateColumns: `repeat(${cells.length}, 1fr)`, gap: 3 }}>
         {cells.map((cell, i) => (
           <div
@@ -652,7 +678,9 @@ function StreakRail({ days, streakState }: { days: number; streakState: ReturnTy
         ))}
       </div>
       <div style={{ marginTop: 14, fontSize: 13, fontFamily: 'var(--font-display)', fontWeight: 600 }}>
-        {atRisk ? (
+        {loading ? (
+          <Skeleton style={{ height: 16, width: '60%', background: cellColor('missed') }} />
+        ) : atRisk ? (
           <>
             Read today to <em className="wink" style={{ color: '#3A4A00' }}>save it.</em>
           </>
