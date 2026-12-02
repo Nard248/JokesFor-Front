@@ -55,7 +55,8 @@ interface MockAutosaveState {
   hasPendingChanges: boolean
   draftId: number | null
   retry: () => void
-  flush: () => Promise<void>
+  flush: () => Promise<boolean>
+  lastError?: string | null
 }
 
 // Mutable holder so tests can replace the return value
@@ -80,7 +81,7 @@ function buildMockAutosave(formatSlug: FormatSlug, initial?: EditorDraft): MockA
     hasPendingChanges: false,
     draftId: null,
     retry: vi.fn(),
-    flush: vi.fn().mockResolvedValue(undefined),
+    flush: vi.fn().mockResolvedValue(true),
   }
   return state
 }
@@ -249,7 +250,7 @@ describe('EditorPage — submit path', () => {
       hasPendingChanges: false,
       draftId: 99,
       retry: vi.fn(),
-      flush: vi.fn().mockResolvedValue(undefined),
+      flush: vi.fn().mockResolvedValue(true),
     }
 
     render(makeDataRouterWrapper('/create/new/oneliner'))

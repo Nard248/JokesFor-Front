@@ -5,21 +5,28 @@ export interface SubmitConfirmModalProps {
   open: boolean
   onClose: () => void
   onConfirm: () => void
+  /**
+   * True while the latest edits are being saved and the submission is being
+   * sent: the confirm button reads "Submitting…", both buttons are disabled
+   * and Escape / backdrop clicks do not close the dialog (no double submit).
+   */
+  pending?: boolean
 }
 
-export function SubmitConfirmModal({ open, onClose, onConfirm }: SubmitConfirmModalProps) {
+export function SubmitConfirmModal({ open, onClose, onConfirm, pending = false }: SubmitConfirmModalProps) {
+  const close = pending ? () => {} : onClose
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={close}
       title="Send to moderators?"
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={close} disabled={pending}>
             Cancel
           </Button>
-          <Button variant="pill" onClick={onConfirm}>
-            Submit
+          <Button variant="pill" onClick={onConfirm} disabled={pending} aria-busy={pending || undefined}>
+            {pending ? 'Submitting…' : 'Submit'}
           </Button>
         </>
       }

@@ -6,7 +6,8 @@
  *  - On first meaningful change when draftId===null: creates the draft (guarded by creatingRef)
  *  - Debounces 800ms after each dispatch, then runs a serialized PATCH queue
  *  - Exposes a save-state machine: idle → debouncing → saving → saved | error
- *  - retry() re-runs the last PATCH; flush() force-saves immediately
+ *  - retry() re-runs the last PATCH; flush() force-saves immediately and
+ *    resolves true only once every queued and in-flight change is saved
  *  - A failed save stays pending (guards stay on) and is retried when the
  *    browser comes back online; lastError says why it failed
  */
@@ -35,7 +36,8 @@ export interface UseAutosave {
   lastError: string | null
   draftId: number | null
   retry: () => void
-  flush: () => Promise<void>
+  /** Saves now (and waits for any in-flight save). Resolves true when the server has everything. */
+  flush: () => Promise<boolean>
 }
 
 /** Turns a failed save into the reason shown next to "Save failed". */
@@ -103,6 +105,9 @@ export function useAutosave(args: {
   const inFlightRef = useRef(false)
   const dirtyRef = useRef(false)
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // The current PATCH run (resolves true when it ended with everything saved),
+  // so flush() can wait for an in-flight save instead of racing it.
+  const runPromiseRef = useRef<Promise<boolean> | null>(null)
   // Always read the latest draft state inside async callbacks
   const draftRef = useRef<EditorDraft>(draft)
   // Fix 4: guard post-await state setters against stale updates after unmount
@@ -134,68 +139,72 @@ export function useAutosave(args: {
   // and only after a SUCCESSFUL patch (Fix 2): an error ends the run and leaves
   // the queue for retry(). A loop rather than a recursive call keeps the
   // callback self-contained, so the React Compiler can preserve its memoization.
-  const runPatch = useCallback(async () => {
+  const runPatch = useCallback((): Promise<boolean> => {
     const id = draftIdRef.current
-    if (id === null) return
+    if (id === null) return Promise.resolve(false)
 
     inFlightRef.current = true
-    try {
-      for (;;) {
-        if (mountedRef.current) setSaveState('saving')
-        let saved: ContentDraft
-        try {
-          const current = draftRef.current
-          // Never send age_rating: null — the server rejects it (400) and every
-          // autosave would fail. A null rating means "not chosen yet"; the
-          // server keeps its default (adopted into local state on create).
-          saved = await contentAdapter.patchDraft(id, {
-            format: current.format,
-            text: current.text,
-            setup: current.setup,
-            punchline: current.punchline,
-            lines: current.lines,
-            themes: current.themes,
-            categories: current.categories,
-            cultures: current.cultures,
-            countries: current.countries,
-            ...(current.ageRating !== null ? { ageRating: current.ageRating } : {}),
-            language: current.language,
-            source: current.source,
-            media: current.media,
-          })
-        } catch (err) {
-          // Fix 2: on error, leave the dirty queue as-is; recovery is via retry()
-          // (or the window 'online' event).
-          if (mountedRef.current) {
-            setLastError(describeSaveError(err))
-            setSaveState('error')
+    const run = (async (): Promise<boolean> => {
+      try {
+        for (;;) {
+          if (mountedRef.current) setSaveState('saving')
+          let saved: ContentDraft
+          try {
+            const current = draftRef.current
+            // Never send age_rating: null — the server rejects it (400) and every
+            // autosave would fail. A null rating means "not chosen yet"; the
+            // server keeps its default (adopted into local state on create).
+            saved = await contentAdapter.patchDraft(id, {
+              format: current.format,
+              text: current.text,
+              setup: current.setup,
+              punchline: current.punchline,
+              lines: current.lines,
+              themes: current.themes,
+              categories: current.categories,
+              cultures: current.cultures,
+              countries: current.countries,
+              ...(current.ageRating !== null ? { ageRating: current.ageRating } : {}),
+              language: current.language,
+              source: current.source,
+              media: current.media,
+            })
+          } catch (err) {
+            // Fix 2: on error, leave the dirty queue as-is; recovery is via retry()
+            // (or the window 'online' event).
+            if (mountedRef.current) {
+              setLastError(describeSaveError(err))
+              setSaveState('error')
+            }
+            return false
           }
-          return
+          // Keep the TanStack Query cache fresh: the detail entry becomes the
+          // server's copy of what we just saved (so a same-session reopen is never
+          // blank or stale) and the Studio list refetches its excerpt/timestamp.
+          // A mock/legacy adapter may resolve without a body; fall back to a refetch.
+          if (saved) {
+            queryClient.setQueryData<ContentDraft>(createKeys.drafts.detail(id), saved)
+          } else {
+            queryClient.invalidateQueries({ queryKey: createKeys.drafts.detail(id) })
+          }
+          // `exact`: the list key prefixes every detail key; a prefix match would
+          // refetch the open draft after each autosave.
+          queryClient.invalidateQueries({ queryKey: createKeys.drafts.list, exact: true })
+          // Fix 4: guard against stale state updates after unmount
+          if (mountedRef.current) {
+            setLastSavedAt(Date.now())
+            setLastError(null)
+            setSaveState('saved')
+          }
+          if (!dirtyRef.current) return true
+          setDirty(false)
         }
-        // Keep the TanStack Query cache fresh: the detail entry becomes the
-        // server's copy of what we just saved (so a same-session reopen is never
-        // blank or stale) and the Studio list refetches its excerpt/timestamp.
-        // A mock/legacy adapter may resolve without a body; fall back to a refetch.
-        if (saved) {
-          queryClient.setQueryData<ContentDraft>(createKeys.drafts.detail(id), saved)
-        } else {
-          queryClient.invalidateQueries({ queryKey: createKeys.drafts.detail(id) })
-        }
-        // `exact`: the list key prefixes every detail key; a prefix match would
-        // refetch the open draft after each autosave.
-        queryClient.invalidateQueries({ queryKey: createKeys.drafts.list, exact: true })
-        // Fix 4: guard against stale state updates after unmount
-        if (mountedRef.current) {
-          setLastSavedAt(Date.now())
-          setLastError(null)
-          setSaveState('saved')
-        }
-        if (!dirtyRef.current) return
-        setDirty(false)
+      } finally {
+        inFlightRef.current = false
       }
-    } finally {
-      inFlightRef.current = false
-    }
+    })()
+    runPromiseRef.current = run
+    return run
     // runPatch is stable — all shared state is via refs
   }, [queryClient, setDirty])
 
@@ -293,17 +302,23 @@ export function useAutosave(args: {
 
   // ── flush ───────────────────────────────────────────────────────────────────
   // Fix 3: if a PATCH is already in-flight, do NOT start a second concurrent one.
-  // Instead, mark dirty so the in-flight success path will flush the changes.
-  const flush = useCallback(async () => {
+  // Instead, mark dirty so the in-flight run saves the latest state after it,
+  // and wait for that run. Resolves true only when everything reached the
+  // server (UXC-005: Submit must not race ahead of the last keystroke).
+  const flush = useCallback(async (): Promise<boolean> => {
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current)
       debounceTimerRef.current = null
     }
-    if (inFlightRef.current) {
-      setDirty(true)
-      return
+    if (draftIdRef.current === null) {
+      // Nothing on the server yet: only "saved" if there is nothing to save.
+      return !isMeaningful(draftRef.current)
     }
-    await runPatch()
+    if (inFlightRef.current && runPromiseRef.current) {
+      setDirty(true)
+      return runPromiseRef.current
+    }
+    return runPatch()
   }, [runPatch, setDirty])
 
   // ── Cleanup ─────────────────────────────────────────────────────────────────

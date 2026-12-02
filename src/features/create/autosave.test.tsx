@@ -482,7 +482,7 @@ describe('useAutosave — flush race guard (Fix 3)', () => {
 
     // Call flush() while first PATCH is still in-flight
     // Fix 3: must NOT start a second PATCH; should only mark dirty
-    let flushPromise!: Promise<void>
+    let flushPromise!: Promise<boolean>
     await act(async () => {
       flushPromise = result.current.flush()
     })
@@ -494,11 +494,14 @@ describe('useAutosave — flush race guard (Fix 3)', () => {
     await act(async () => {
       resolveFirst()
     })
+    let flushed: boolean | undefined
     await act(async () => {
-      await flushPromise
+      flushed = await flushPromise
     })
     await act(async () => {})
 
+    // flush() waited for the in-flight PATCH AND the queued follow-up
+    expect(flushed).toBe(true)
     // Second PATCH should have fired (from dirty flush in success path)
     expect(contentAdapter.patchDraft).toHaveBeenCalledTimes(2)
     expect(result.current.saveState).toBe('saved')
@@ -838,5 +841,84 @@ describe('useAutosave — failed save and reconnect (QA-003)', () => {
     })
     await waitFor(() => expect(result.current.draftId).toBe(101))
     expect(contentAdapter.createDraft).toHaveBeenCalledTimes(2)
+  })
+})
+
+// ── UXC-005: flush() reports whether everything reached the server ───────────
+
+describe('useAutosave — flush result (UXC-005)', () => {
+  it('resolves true after a successful save of the latest state', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { wrapper } = makeWrapper()
+    const { result } = renderHook(
+      () => useAutosave({ draftId: 42, formatSlug: 'oneliner' }),
+      { wrapper }
+    )
+    await act(async () => {
+      result.current.dispatch({ type: 'setField', field: 'text', value: 'Last keystroke' })
+    })
+    let ok: boolean | undefined
+    await act(async () => {
+      ok = await result.current.flush()
+    })
+    expect(ok).toBe(true)
+    expect(contentAdapter.patchDraft).toHaveBeenCalledTimes(1)
+    expect((contentAdapter.patchDraft as ReturnType<typeof vi.fn>).mock.calls[0][1]).toMatchObject({ text: 'Last keystroke' })
+    // The debounce was cancelled — no second PATCH later
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000)
+    })
+    expect(contentAdapter.patchDraft).toHaveBeenCalledTimes(1)
+  })
+
+  it('resolves false when the save fails', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    ;(contentAdapter.patchDraft as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('Network error'))
+    const { wrapper } = makeWrapper()
+    const { result } = renderHook(
+      () => useAutosave({ draftId: 42, formatSlug: 'oneliner' }),
+      { wrapper }
+    )
+    await act(async () => {
+      result.current.dispatch({ type: 'setField', field: 'text', value: 'Will fail' })
+    })
+    let ok: boolean | undefined
+    await act(async () => {
+      ok = await result.current.flush()
+    })
+    expect(ok).toBe(false)
+    expect(result.current.saveState).toBe('error')
+  })
+
+  it('resolves false when the in-flight save it waited for fails', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    let rejectFirst!: () => void
+    ;(contentAdapter.patchDraft as ReturnType<typeof vi.fn>).mockImplementationOnce(
+      () => new Promise<object>((_resolve, reject) => { rejectFirst = () => reject(new Error('Network error')) })
+    )
+    const { wrapper } = makeWrapper()
+    const { result } = renderHook(
+      () => useAutosave({ draftId: 42, formatSlug: 'oneliner' }),
+      { wrapper }
+    )
+    await act(async () => {
+      result.current.dispatch({ type: 'setField', field: 'text', value: 'In flight' })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+    expect(result.current.saveState).toBe('saving')
+
+    let flushPromise!: Promise<boolean>
+    await act(async () => {
+      flushPromise = result.current.flush()
+    })
+    let ok: boolean | undefined
+    await act(async () => {
+      rejectFirst()
+      ok = await flushPromise
+    })
+    expect(ok).toBe(false)
+    expect(contentAdapter.patchDraft).toHaveBeenCalledTimes(1)
   })
 })

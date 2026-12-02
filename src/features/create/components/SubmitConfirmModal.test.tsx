@@ -28,3 +28,26 @@ describe('SubmitConfirmModal', () => {
     expect(onClose).toHaveBeenCalled()
   })
 })
+
+describe('SubmitConfirmModal — pending (QA-005)', () => {
+  it('shows "Submitting…" and disables both buttons while pending', () => {
+    const onConfirm = vi.fn()
+    const onClose = vi.fn()
+    render(<SubmitConfirmModal open pending onClose={onClose} onConfirm={onConfirm} />)
+    const confirm = screen.getByRole('button', { name: 'Submitting…' })
+    const cancel = screen.getByRole('button', { name: /cancel/i })
+    expect(confirm).toBeDisabled()
+    expect(cancel).toBeDisabled()
+    fireEvent.click(confirm)
+    fireEvent.click(cancel)
+    expect(onConfirm).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('ignores Escape while pending', () => {
+    const onClose = vi.fn()
+    render(<SubmitConfirmModal open pending onClose={onClose} onConfirm={vi.fn()} />)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).not.toHaveBeenCalled()
+  })
+})

@@ -70,6 +70,32 @@ function toEditorDraft(d: ContentDraft): EditorDraft {
   }
 }
 
+// ── Submit error → plain words ─────────────────────────────────────────────────
+// POST /submit/ answers 400 with a per-format field map ({"punchline": [...]})
+// when the saved draft is incomplete, or {"detail": ...} for a wrong status.
+
+const SUBMIT_FIELD_MESSAGES: Record<string, string> = {
+  text: 'Add your joke text before submitting.',
+  setup: 'Add the setup before submitting.',
+  punchline: 'Add the punchline before submitting.',
+  lines: 'Add your lines before submitting.',
+  media: 'Add a file before submitting.',
+}
+
+function submitErrorMessage(err: unknown): string {
+  const response = (err as { response?: { status?: number; data?: unknown } } | null)?.response
+  if (!response) return "Couldn't submit: check your connection and try again."
+  const data = response.data
+  if (data && typeof data === 'object') {
+    for (const key of Object.keys(data)) {
+      if (SUBMIT_FIELD_MESSAGES[key]) return SUBMIT_FIELD_MESSAGES[key]
+    }
+    const detail = (data as { detail?: unknown }).detail
+    if (typeof detail === 'string' && detail.trim()) return detail
+  }
+  return "Couldn't submit your joke. Please try again."
+}
+
 // ── EditorInner ───────────────────────────────────────────────────────────────
 // All hooks are called unconditionally here.
 
@@ -87,7 +113,7 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
   const { isMobile } = useBreakpoint()
 
   // ── Autosave engine ──────────────────────────────────────────────────────────
-  const { draft, dispatch, saveState, lastSavedAt, hasPendingChanges, draftId: liveId, retry } =
+  const { draft, dispatch, saveState, lastSavedAt, hasPendingChanges, draftId: liveId, retry, flush } =
     useAutosave({
       draftId,
       formatSlug,
@@ -132,6 +158,14 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
   const [showChangeFormat, setShowChangeFormat] = useState(false)
   const [showDelete, setShowDelete] = useState(false)
   const [showSubmit, setShowSubmit] = useState(false)
+  // Submit in progress (flush + POST): drives the modal's pending state and
+  // disables both Submit buttons. The ref blocks a second click that lands
+  // before the re-render (QA-005: exactly one POST /submit/).
+  const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
+  // Set right before leaving after a successful submit/delete, so the leave
+  // guard never asks about changes that are already saved or moot.
+  const leavingRef = useRef(false)
 
   // ── Analytics: track editor opened on mount ───────────────────────────────────
   useEffect(() => {
@@ -142,7 +176,7 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
   // ── Navigation-away guard (beforeunload — tab close / hard navigation) ────────
   useEffect(() => {
     function handleBeforeUnload(e: BeforeUnloadEvent) {
-      if (hasPendingChanges) {
+      if (hasPendingChanges && !leavingRef.current) {
         e.preventDefault()
         e.returnValue = ''
       }
@@ -153,7 +187,7 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
 
   // ── In-app navigation guard (useBlocker — React Router data router) ───────────
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-    hasPendingChanges && currentLocation.pathname !== nextLocation.pathname
+    !leavingRef.current && hasPendingChanges && currentLocation.pathname !== nextLocation.pathname
   )
   React.useEffect(() => {
     if (blocker.state === 'blocked') {
@@ -188,19 +222,43 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
     setShowDelete(false)
   }
 
-  function handleSubmit() {
-    if (liveId == null) return
+  async function handleSubmit() {
+    if (liveId == null || submittingRef.current) return
+    submittingRef.current = true
+    setSubmitting(true)
+    // UXC-005: the last keystrokes may still sit in the autosave debounce (or
+    // an in-flight PATCH). Save them first so the submitted entry is complete.
+    const saved = await flush()
+    if (!saved) {
+      submittingRef.current = false
+      setSubmitting(false)
+      toast({
+        message: "Couldn't save your latest changes. Check your connection and try again.",
+        variant: 'error',
+      })
+      return
+    }
     submitDraft.mutate(liveId, {
       onSuccess: () => {
         track('submit_succeeded', { draftId: liveId, format: draft.format })
+        leavingRef.current = true
+        setShowSubmit(false)
         toast({
           message: "Sent for review. We'll email you when a moderator acts.",
           variant: 'success',
         })
         navigate('/create')
       },
+      onError: (err) => {
+        submittingRef.current = false
+        setSubmitting(false)
+        // A server-side validation answer means the joke needs editing: close
+        // the dialog so the editor is usable. A network failure keeps it open
+        // so the creator can simply confirm again.
+        if ((err as { response?: unknown } | null)?.response) setShowSubmit(false)
+        toast({ message: submitErrorMessage(err), variant: 'error' })
+      },
     })
-    setShowSubmit(false)
   }
 
   // ── Footer ────────────────────────────────────────────────────────────────────
@@ -230,7 +288,7 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
         <Button
           variant="pill"
           size="sm"
-          disabled={!canSubmit || liveId == null}
+          disabled={!canSubmit || liveId == null || submitting}
           onClick={() => setShowSubmit(true)}
           style={{ height: isMobile ? 44 : undefined }}
         >
@@ -333,6 +391,7 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
             open={showSubmit}
             onClose={() => setShowSubmit(false)}
             onConfirm={handleSubmit}
+            pending={submitting}
           />
         </div>
       </FlowAppShell>
