@@ -1364,13 +1364,22 @@ function StatsRow({
   if (!tasteProfile) return null
 
   // Combine themes + categories + formats into a single pill cloud, biggest first.
-  // Real data only — no fabricated fallback pills.
+  // Real data only — no fabricated fallback pills. A theme and a category can
+  // share a name ("Puns"), so pills are de-duplicated by label, keeping the
+  // larger count (COPY-009; the data rename is tracked separately).
+  const seenLabels = new Set<string>()
   const themes = [
     ...tasteProfile.top_themes,
     ...tasteProfile.top_categories,
     ...tasteProfile.top_formats,
   ]
     .sort((a, b) => b.count - a.count)
+    .filter((p) => {
+      const key = p.label.trim().toLocaleLowerCase()
+      if (seenLabels.has(key)) return false
+      seenLabels.add(key)
+      return true
+    })
     .slice(0, 12)
     .map((p, i) => ({ t: p.label, s: p.count, big: i < 3 }))
 

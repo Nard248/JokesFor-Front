@@ -17,12 +17,13 @@ const m = vi.hoisted(() => ({
   inProgress: undefined as unknown,
   jokesters: undefined as unknown,
   streak: {} as Record<string, unknown>,
+  taste: undefined as unknown,
 }))
 
 vi.mock('@/features/auth', () => ({ useAuth: () => ({ user: m.user }) }))
 vi.mock('@/features/profile', () => ({ usePublicIdentity: () => ({ data: m.identity }) }))
 vi.mock('@/components/FlowAppShell', () => ({ FlowAppShell: ({ children }: { children: ReactNode }) => <>{children}</> }))
-vi.mock('@/features/insights', () => ({ useTodayAugmented: () => m.today, useTomorrowTeaser: () => ({}), useTasteProfile: () => ({}) }))
+vi.mock('@/features/insights', () => ({ useTodayAugmented: () => m.today, useTomorrowTeaser: () => ({}), useTasteProfile: () => ({ data: m.taste }) }))
 vi.mock('@/features/streak', () => ({ useStreak: () => m.streak }))
 vi.mock('@/features/mystery-box', () => ({ useRollMysteryBox: () => ({ mutate: m.roll, isPending: false }) }))
 vi.mock('@/features/packs', () => ({ useFeaturedPack: () => ({ data: m.featuredPack }), usePacksInProgress: () => ({ data: m.inProgress }) }))
@@ -63,6 +64,7 @@ beforeEach(() => {
   m.inProgress = undefined
   m.jokesters = undefined
   m.streak = {}
+  m.taste = undefined
 })
 
 describe('home greeting (VIS-001)', () => {
@@ -231,5 +233,19 @@ describe('streak rail cells (A11Y-009)', () => {
     // Non-colour cue: the frozen day carries a (decorative) snowflake glyph.
     expect(frozen.querySelector('svg')).not.toBeNull()
     expect(screen.getByRole('img', { name: 'Dec 3: not read yet' }).querySelector('svg')).toBeNull()
+  })
+})
+
+describe('taste pills (COPY-009)', () => {
+  it('shows a label once even when a theme and a category share it', () => {
+    m.taste = {
+      top_themes: [{ label: 'Puns', count: 3 }, { label: 'Work', count: 2 }],
+      top_categories: [{ label: 'Puns', count: 3 }, { label: 'Dad jokes', count: 1 }],
+      top_formats: [{ label: 'One-liner', count: 4 }],
+      jokes_read: 9, jokes_saved: 1, peak_read_hour: null, top_vibe: null, daily_reads_28d: [],
+    }
+    renderHome()
+    expect(screen.getAllByText('Puns')).toHaveLength(1)
+    for (const label of ['Work', 'Dad jokes', 'One-liner']) expect(screen.getByText(label)).toBeInTheDocument()
   })
 })
