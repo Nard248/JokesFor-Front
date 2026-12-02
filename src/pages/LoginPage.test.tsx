@@ -90,6 +90,12 @@ describe('LoginPage — labelled fields and field errors (A11Y-005)', () => {
     const describedBy = emailInput.getAttribute('aria-describedby') ?? ''
     expect(document.getElementById(describedBy.split(' ')[0])?.textContent).toBe('Enter your email address.')
     expect(screen.getByText('Enter your password.')).toBeTruthy()
+    // Announced: focus may already be on the email field, so a focus move
+    // alone would not read the message.
+    expect(screen.getAllByRole('alert').map((el) => el.textContent)).toEqual([
+      'Enter your email address.',
+      'Enter your password.',
+    ])
     expect(document.activeElement).toBe(emailInput)
     expect(mutate).not.toHaveBeenCalled()
   })

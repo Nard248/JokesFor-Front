@@ -547,7 +547,7 @@ function FormField({
       </div>
       {children}
       {error && (
-        <p id={`${htmlFor}-error`} style={{ margin: '6px 0 0', fontSize: 13, color: '#A02B16' }}>
+        <p id={`${htmlFor}-error`} role="alert" style={{ margin: '6px 0 0', fontSize: 13, color: '#A02B16' }}>
           {error}
         </p>
       )}
