@@ -1,13 +1,25 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import type { AppealDTO } from '@/lib/api'
 
 const mockMutate = vi.fn()
 const mockReset = vi.fn()
 let mutationState: { isPending: boolean; isError: boolean; error: unknown }
+let myAppeals: AppealDTO[] | undefined
 
 vi.mock('@/features/appeals', () => ({
   useCreateAppeal: () => ({ mutate: mockMutate, reset: mockReset, ...mutationState }),
+  useMyAppeals: () => ({ data: myAppeals }),
 }))
+
+function appeal(over: Partial<AppealDTO>): AppealDTO {
+  return {
+    id: 1, action_type: 'rejection', status: 'pending', reason_text: 'r',
+    target_type: 'submission', target_id: 42, target_preview: '',
+    created_at: '2026-12-01T00:00:00Z', resolved_at: null, resolution_note: '',
+    ...over,
+  }
+}
 
 import { AppealButton } from './AppealButton'
 
@@ -15,6 +27,7 @@ beforeEach(() => {
   mockMutate.mockReset()
   mockReset.mockReset()
   mutationState = { isPending: false, isError: false, error: undefined }
+  myAppeals = []
 })
 
 describe('AppealButton', () => {
@@ -64,6 +77,36 @@ describe('AppealButton', () => {
     expect(status.textContent).toMatch(/Appeal submitted/)
     expect(status.contains(document.activeElement)).toBe(true)
     expect(document.activeElement).not.toBe(document.body)
+  })
+
+  // UXC-011 / SWARM-019: after appealing, the notice kept offering "Appeal".
+  describe('when an appeal is already pending', () => {
+    it('renders a disabled "Appeal pending" for the same submission', () => {
+      myAppeals = [appeal({ target_type: 'submission', target_id: 42 })]
+      render(<AppealButton submissionId={42} label="Appeal" />)
+      const pending = screen.getByTestId('appeal-pending')
+      expect(pending.textContent).toBe('Appeal pending')
+      expect((pending as HTMLButtonElement).disabled).toBe(true)
+      expect(screen.queryByTestId('appeal-button')).toBeNull()
+    })
+
+    it('renders a disabled "Appeal pending" for the same removed joke', () => {
+      myAppeals = [appeal({ action_type: 'takedown', target_type: 'joke', target_id: 5 })]
+      render(<AppealButton jokeId={5} />)
+      expect((screen.getByTestId('appeal-pending') as HTMLButtonElement).disabled).toBe(true)
+    })
+
+    it('still offers Appeal for a different target, or when the earlier appeal is resolved', () => {
+      myAppeals = [
+        appeal({ target_type: 'submission', target_id: 41 }),
+        // a joke and a submission can share an id: target_type must match too
+        appeal({ target_type: 'joke', target_id: 42 }),
+        appeal({ target_type: 'submission', target_id: 42, status: 'upheld' }),
+      ]
+      render(<AppealButton submissionId={42} />)
+      expect(screen.getByTestId('appeal-button')).toBeTruthy()
+      expect(screen.queryByTestId('appeal-pending')).toBeNull()
+    })
   })
 
   it('posts the reason for a rejection appeal with submissionId', () => {

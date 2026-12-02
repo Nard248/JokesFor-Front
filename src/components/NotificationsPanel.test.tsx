@@ -76,6 +76,23 @@ describe('NotificationsPanel', () => {
       expect(cta.textContent).toBe('Appeal')
     })
 
+    // UXC-011: name the removed joke so the author knows which one it was.
+    it('quotes the removed joke next to the reason', () => {
+      notifications = [
+        {
+          id: 15, verb: 'joke_removed', read: false, created_at: 'x', actor: null,
+          joke: { id: 99, preview: 'Why did the scarecrow win an award?' },
+          data: { reason: 'spam' },
+        },
+      ]
+      renderPanel()
+      const quote = screen.getByTestId('notification-quote')
+      expect(quote.textContent).toContain('Why did the scarecrow win an award?')
+      // Truncated visually, full value on hover.
+      expect(quote.getAttribute('title')).toBe('Why did the scarecrow win an award?')
+      expect(screen.getByText(/Reason: Spam/)).toBeTruthy()
+    })
+
     it('falls back to the original copy when data is absent (older notifications, no crash)', () => {
       notifications = [
         { id: 4, verb: 'joke_removed', read: false, created_at: 'x', actor: null, joke: { id: 5, preview: 'An old joke' } },
@@ -104,6 +121,26 @@ describe('NotificationsPanel', () => {
       expect(cta.getAttribute('data-joke-id')).toBeNull()
       expect(cta.textContent).toBe('Appeal')
       expect(screen.queryByRole('link', { name: /review & appeal/i })).toBeNull()
+    })
+
+    // UXC-011: the notice opens the rejected submission (reason + appeal live there).
+    it('with submission_id: links the notice to /create/<id>/view and closes the panel on click', () => {
+      const onClose = vi.fn()
+      notifications = [
+        {
+          id: 16, verb: 'joke_rejected', read: false, created_at: 'x', actor: null, joke: null,
+          data: { submission_id: 501, rejection_reason: 'Too similar to an existing joke.' },
+        },
+      ]
+      render(
+        <MemoryRouter>
+          <NotificationsPanel onClose={onClose} />
+        </MemoryRouter>,
+      )
+      const link = screen.getByRole('link', { name: 'View submission' })
+      expect(link.getAttribute('href')).toBe('/create/501/view')
+      fireEvent.click(link)
+      expect(onClose).toHaveBeenCalled()
     })
 
     it('without submission_id: falls back to the review-and-appeal link (older notices, no id to appeal directly from the inbox)', () => {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Modal } from '@/components/ui/modal'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
-import { useCreateAppeal } from '@/features/appeals'
+import { useCreateAppeal, useMyAppeals } from '@/features/appeals'
 
 interface AppealButtonProps {
   /** Set for a takedown appeal (removed joke). Exactly one of jokeId/submissionId is passed. */
@@ -30,12 +30,20 @@ function extractAppealError(error: unknown): string {
 /**
  * Appeal CTA + modal — opens a small "reason" form and POSTs it via
  * useCreateAppeal(). Used on the rejected SubmissionDetailPage state and on
- * removal/rejection inbox notifications. Always rendered (no per-target
- * "already appealed" lookup); a duplicate-open-appeal 400 from the backend is
- * simply surfaced as the error message.
+ * removal/rejection inbox notifications. When the caller already has a
+ * pending appeal for the same target (from /users/me/appeals/) it renders a
+ * disabled "Appeal pending" instead (UXC-011); a duplicate-open-appeal 400
+ * from the backend is still surfaced as the error message.
  */
 export function AppealButton({ jokeId, submissionId, label = 'Appeal this decision', compact }: AppealButtonProps) {
   const createAppeal = useCreateAppeal()
+  const { data: myAppeals } = useMyAppeals()
+  const hasPendingAppeal = !!myAppeals?.some(
+    (a) =>
+      a.status === 'pending' &&
+      ((jokeId !== undefined && a.target_type === 'joke' && a.target_id === jokeId) ||
+        (submissionId !== undefined && a.target_type === 'submission' && a.target_id === submissionId)),
+  )
   const [open, setOpen] = useState(false)
   const [reasonText, setReasonText] = useState('')
   const [done, setDone] = useState(false)
@@ -84,7 +92,25 @@ export function AppealButton({ jokeId, submissionId, label = 'Appeal this decisi
   return (
     <>
       {status}
-      {!done && (
+      {!done && hasPendingAppeal && (
+        <button
+          type="button"
+          data-testid="appeal-pending"
+          disabled
+          style={{
+            background: 'none',
+            border: 0,
+            cursor: 'default',
+            padding: 0,
+            color: 'var(--color-text-muted)',
+            fontWeight: 700,
+            fontSize: compact ? 12 : 14,
+          }}
+        >
+          Appeal pending
+        </button>
+      )}
+      {!done && !hasPendingAppeal && (
         <button
           type="button"
           data-testid="appeal-button"

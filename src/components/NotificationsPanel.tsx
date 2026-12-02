@@ -23,6 +23,8 @@ type PanelItem = {
   sub: string
   tone: 'purple' | 'lime' | 'amber'
   appeal?: AppealAction
+  /** The joke the notice is about, quoted so the author can tell which one it was. */
+  quote?: string
   /** In-app destination shown as a text link under the item (e.g. a community). */
   link?: { to: string; label: string }
 }
@@ -62,6 +64,8 @@ function mapNotification(n: NotificationDTO): PanelItem {
         title: 'A joke was removed',
         sub,
         tone: 'amber',
+        // Name the joke (UXC-011). Without a reason the preview already is the sub.
+        quote: reason ? n.joke?.preview || undefined : undefined,
         appeal: n.joke ? { kind: 'joke', jokeId: n.joke.id } : undefined,
       }
     }
@@ -74,6 +78,9 @@ function mapNotification(n: NotificationDTO): PanelItem {
         sub: reason || 'It did not meet our guidelines.',
         tone: 'amber',
         appeal: submissionId !== undefined ? { kind: 'submission', submissionId } : { kind: 'review' },
+        // Open the rejected submission itself (reason + appeal live there) so
+        // authors with several entries can tell which one it was (UXC-011).
+        link: submissionId !== undefined ? { to: `/create/${submissionId}/view`, label: 'View submission' } : undefined,
       }
     }
     case 'appeal_resolved': {
@@ -269,6 +276,24 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
                 <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 13, color: '#1A1A1A' }}>
                   {it.title}
                 </div>
+                {it.quote && (
+                  <div
+                    data-testid="notification-quote"
+                    title={it.quote}
+                    style={{
+                      fontSize: 12,
+                      fontStyle: 'italic',
+                      color: 'var(--color-text-secondary)',
+                      marginTop: 2,
+                      lineHeight: 1.4,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    &ldquo;{it.quote}&rdquo;
+                  </div>
+                )}
                 {it.sub && (
                   <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2, lineHeight: 1.4 }}>{it.sub}</div>
                 )}
