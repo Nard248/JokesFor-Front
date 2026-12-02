@@ -82,6 +82,14 @@ export function JokeDetailPage() {
 
   const jokeId = Number(id)
 
+  // A shared or QR link opens this page with no in-app history: going back
+  // would leave the app. React Router records the in-app depth as `idx`.
+  const goBack = () => {
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
+    if (idx > 0) navigate(-1)
+    else navigate('/explore')
+  }
+
   // Single GET that also logs the JokeView server-side (debounced 60 sec).
   const { data: joke, isLoading } = useQuery({
     queryKey: ['joke', jokeId, source],
@@ -120,7 +128,7 @@ export function JokeDetailPage() {
         <div style={{ padding: '40px 0', maxWidth: 1100, margin: '0 auto' }}>
           <button
             type="button"
-            onClick={() => navigate(-1)}
+            onClick={goBack}
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 700,

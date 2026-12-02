@@ -2,7 +2,7 @@
  * JokeDetailPage reader states: signed-out engagement (UXR-001).
  */
 import React from 'react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -84,13 +84,14 @@ function Where() {
   return <output data-testid="where">{loc.pathname}</output>
 }
 
-function renderPage(path = '/jokes/7') {
+function renderPage(path: string | string[] = '/jokes/7') {
+  const entries = Array.isArray(path) ? path : [path]
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <HelmetProvider>
       <QueryClientProvider client={qc}>
         <ToastProvider>
-          <MemoryRouter initialEntries={[path]}>
+          <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
             <Routes>
               <Route path="/jokes/:id" element={<JokeDetailPage />} />
               <Route path="*" element={<p>Elsewhere</p>} />
@@ -162,5 +163,23 @@ describe('JokeDetailPage — saved state (UXR-003)', () => {
     expect(await screen.findByText('Saved to your library.')).toBeInTheDocument()
     expect(screen.queryByText(/couldn't save/i)).toBeNull()
     expect(screen.getByRole('button', { name: 'Saved' })).toBeInTheDocument()
+  })
+})
+
+describe('JokeDetailPage — Back (UXR-007)', () => {
+  afterEach(() => window.history.replaceState(null, ''))
+
+  it('opened from a shared link (no in-app history), Back goes to Explore', async () => {
+    window.history.replaceState({ idx: 0 }, '')
+    renderPage('/jokes/7')
+    fireEvent.click(await screen.findByRole('button', { name: /back/i }))
+    expect(screen.getByTestId('where').textContent).toBe('/explore')
+  })
+
+  it('opened from inside the app, Back returns to the previous page', async () => {
+    window.history.replaceState({ idx: 1 }, '')
+    renderPage(['/search', '/jokes/7'])
+    fireEvent.click(await screen.findByRole('button', { name: /back/i }))
+    expect(screen.getByTestId('where').textContent).toBe('/search')
   })
 })
