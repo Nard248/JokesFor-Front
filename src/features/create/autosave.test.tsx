@@ -136,6 +136,38 @@ describe('useAutosave — new draft creation', () => {
   })
 })
 
+// ── Seeded knock-knock opener is not "meaningful" (UXC-015) ──────────────────
+// A new knock draft starts with "Knock, knock. / Who's there?" already written.
+// Picking a tag (or the ?theme= seed) before writing must not create a server
+// draft made only of that opener; the first line the creator writes does.
+
+describe('useAutosave — seeded knock-knock draft', () => {
+  it('a non-text dispatch on a fresh knock draft does not create a draft; writing a line does', async () => {
+    const { wrapper } = makeWrapper()
+    const { result } = renderHook(
+      () => useAutosave({ draftId: null, formatSlug: 'knock' }),
+      { wrapper }
+    )
+    expect(result.current.draft.lines).toEqual(['Knock, knock.', "Who's there?", '', ''])
+
+    await act(async () => {
+      result.current.dispatch({ type: 'setTags', field: 'themes', value: ['work'] })
+    })
+    expect(contentAdapter.createDraft).not.toHaveBeenCalled()
+
+    await act(async () => {
+      result.current.dispatch({
+        type: 'setLines',
+        lines: ['Knock, knock.', "Who's there?", 'Lettuce.', ''],
+      })
+    })
+    await waitFor(
+      () => expect(contentAdapter.createDraft).toHaveBeenCalledTimes(1),
+      { timeout: 3000 }
+    )
+  })
+})
+
 // ── Test 2: 800ms debounce + PATCH ───────────────────────────────────────────
 // Fake timers — assert directly after advanceTimersByTimeAsync (no waitFor).
 

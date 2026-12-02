@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { ChevronUp, ChevronDown, X } from 'lucide-react'
 import { Textarea } from '@/components/ui/textarea'
 
@@ -14,6 +15,19 @@ export interface DialogueLineProps {
 }
 
 const CHAR_LIMIT = 200
+
+const CONTROL_STYLE: CSSProperties = {
+  border: 'none',
+  background: 'transparent',
+  padding: 0,
+  borderRadius: 10,
+  width: 44,
+  height: 44,
+  flexShrink: 0,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+}
 
 export function DialogueLine({
   index,
@@ -63,83 +77,59 @@ export function DialogueLine({
         {speaker}
       </div>
 
-      {/* Textarea + counter */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
+      {/* Textarea, then a row with the line controls and the counter */}
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
         <Textarea
           variant="pill"
+          aria-label={`Line ${index + 1} (Speaker ${speaker})`}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           maxLength={CHAR_LIMIT}
           rows={2}
           style={{ padding: '8px 14px', borderRadius: 12, fontSize: 14 }}
         />
-        <div
-          style={{
-            fontSize: 11,
-            color: isNearLimit ? '#D97706' : '#9CA3AF',
-            textAlign: 'right',
-          }}
-        >
-          {charCount} / {CHAR_LIMIT}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          {/* Reorder + Remove buttons: real 44×44 boxes (3.2 touch targets).
+              Side by side, so their hit areas never overlap the way three
+              stacked 24px buttons with an expanded hit area would. */}
+          <button
+            type="button"
+            aria-label="Move line up"
+            disabled={!canMoveUp}
+            onClick={onMoveUp}
+            style={{ ...CONTROL_STYLE, cursor: canMoveUp ? 'pointer' : 'not-allowed', color: canMoveUp ? '#6A1CF6' : '#D1D5DB' }}
+          >
+            <ChevronUp size={16} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="Move line down"
+            disabled={!canMoveDown}
+            onClick={onMoveDown}
+            style={{ ...CONTROL_STYLE, cursor: canMoveDown ? 'pointer' : 'not-allowed', color: canMoveDown ? '#6A1CF6' : '#D1D5DB' }}
+          >
+            <ChevronDown size={16} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="Remove line"
+            disabled={!canRemove}
+            onClick={onRemove}
+            style={{ ...CONTROL_STYLE, cursor: canRemove ? 'pointer' : 'not-allowed', color: canRemove ? '#DC2626' : '#D1D5DB' }}
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+          <div
+            style={{
+              marginLeft: 'auto',
+              fontSize: 11,
+              color: isNearLimit ? '#D97706' : '#9CA3AF',
+              textAlign: 'right',
+            }}
+          >
+            {charCount} / {CHAR_LIMIT}
+          </div>
         </div>
-      </div>
-
-      {/* Reorder + Remove buttons */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flexShrink: 0 }}>
-        <button
-          type="button"
-          aria-label="Move line up"
-          disabled={!canMoveUp}
-          onClick={onMoveUp}
-          style={{
-            border: 'none',
-            background: 'transparent',
-            cursor: canMoveUp ? 'pointer' : 'not-allowed',
-            padding: 4,
-            borderRadius: 6,
-            color: canMoveUp ? '#6A1CF6' : '#D1D5DB',
-            display: 'flex',
-            alignItems: 'center',
-          }}
-        >
-          <ChevronUp size={16} />
-        </button>
-        <button
-          type="button"
-          aria-label="Move line down"
-          disabled={!canMoveDown}
-          onClick={onMoveDown}
-          style={{
-            border: 'none',
-            background: 'transparent',
-            cursor: canMoveDown ? 'pointer' : 'not-allowed',
-            padding: 4,
-            borderRadius: 6,
-            color: canMoveDown ? '#6A1CF6' : '#D1D5DB',
-            display: 'flex',
-            alignItems: 'center',
-          }}
-        >
-          <ChevronDown size={16} />
-        </button>
-        <button
-          type="button"
-          aria-label="Remove line"
-          disabled={!canRemove}
-          onClick={onRemove}
-          style={{
-            border: 'none',
-            background: 'transparent',
-            cursor: canRemove ? 'pointer' : 'not-allowed',
-            padding: 4,
-            borderRadius: 6,
-            color: canRemove ? '#DC2626' : '#D1D5DB',
-            display: 'flex',
-            alignItems: 'center',
-          }}
-        >
-          <X size={16} />
-        </button>
       </div>
     </div>
   )

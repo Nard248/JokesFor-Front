@@ -114,4 +114,14 @@ describe('KnockEditor', () => {
     render(<KnockEditor draft={draft} dispatch={vi.fn()} errors={{ lines: 'Must have 4–8 lines' }} />)
     expect(screen.getByText('Must have 4–8 lines')).toBeInTheDocument()
   })
+
+  // UXC-015: a new knock-knock draft opens on 4 labelled lines, opener prefilled.
+  it('a new draft renders 4 labelled lines with the opener prefilled', () => {
+    render(<KnockEditor draft={emptyEditorDraft('knock')} dispatch={vi.fn()} />)
+    expect(screen.getByRole('textbox', { name: 'Line 1 (Speaker A)' })).toHaveValue('Knock, knock.')
+    expect(screen.getByRole('textbox', { name: 'Line 2 (Speaker B)' })).toHaveValue("Who's there?")
+    expect(screen.getByRole('textbox', { name: 'Line 3 (Speaker A)' })).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: 'Line 4 (Speaker B)' })).toHaveValue('')
+    expect(screen.getByText('4 of 4–8 lines')).toBeInTheDocument()
+  })
 })

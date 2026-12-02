@@ -50,12 +50,35 @@ function groupOf(fmt: FormatSlug): FormatGroup {
 }
 
 /**
+ * A new knock-knock draft opens on the four required lines with the fixed
+ * opener already written, so the creator types only the two lines that make
+ * the joke instead of pressing "+ Add line" four times (UXC-015). Seeded text
+ * alone never creates a server draft: useAutosave creates one only on the
+ * first dispatched change.
+ */
+export const KNOCK_SEED_LINES: readonly string[] = ['Knock, knock.', "Who's there?", '', '']
+
+/**
+ * True when `lines` holds something the creator wrote: a non-blank line that
+ * is not the seeded opener in its seeded position. Autosave uses this so that
+ * opening a new knock-knock editor (or picking a tag before writing) does not
+ * create a server draft made only of "Knock, knock. / Who's there?".
+ */
+export function hasAuthoredLines(lines: readonly string[] | null | undefined): boolean {
+  if (!lines) return false
+  return lines.some((line, i) => line.trim() !== '' && line !== KNOCK_SEED_LINES[i])
+}
+
+/**
  * Creates a blank EditorDraft for the given format.
  * - All string fields are ''.
  * - tags/arrays are [].
  * - ageRating is null.
  * - language defaults to 'en', source to 'original'.
- * - lines: [] for knock, null for everything else.
+ * - lines: KNOCK_SEED_LINES for knock, null for everything else.
+ *
+ * Only NEW drafts come through here: an existing draft is hydrated from the
+ * server (EditorPage → useAutosave `initial`), so its lines are never re-seeded.
  */
 export function emptyEditorDraft(format: FormatSlug): EditorDraft {
   return {
@@ -63,7 +86,7 @@ export function emptyEditorDraft(format: FormatSlug): EditorDraft {
     text: '',
     setup: '',
     punchline: '',
-    lines: format === 'knock' ? [] : null,
+    lines: format === 'knock' ? [...KNOCK_SEED_LINES] : null,
     themes: [],
     categories: [],
     cultures: [],

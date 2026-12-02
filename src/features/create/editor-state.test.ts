@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import {
   emptyEditorDraft,
   editorReducer,
+  hasAuthoredLines,
+  KNOCK_SEED_LINES,
   toJokePayload,
 } from './editor-state'
 import type { EditorDraft } from './editor-state'
@@ -24,10 +26,26 @@ describe('emptyEditorDraft', () => {
     expect(d.source).toBe('original')
   })
 
-  it('returns lines:[] for knock format', () => {
+  // UXC-015: a NEW knock draft opens on the 4 required lines, opener written.
+  it('seeds a new knock draft with the opener and two blank lines', () => {
     const d = emptyEditorDraft('knock')
     expect(d.format).toBe('knock')
-    expect(d.lines).toEqual([])
+    expect(d.lines).toEqual(['Knock, knock.', "Who's there?", '', ''])
+  })
+
+  it('gives every new knock draft its own lines array', () => {
+    const a = emptyEditorDraft('knock')
+    a.lines![2] = 'Lettuce.'
+    expect(emptyEditorDraft('knock').lines).toEqual(KNOCK_SEED_LINES)
+  })
+
+  it('does not re-seed a hydrated knock draft', () => {
+    const fromServer: EditorDraft = { ...emptyEditorDraft('knock'), lines: [] }
+    const next = editorReducer(emptyEditorDraft('knock'), { type: 'hydrate', draft: fromServer })
+    expect(next.lines).toEqual([])
+    const written: EditorDraft = { ...emptyEditorDraft('knock'), lines: ['Knock knock', 'Who?', 'Boo', 'Boo who?'] }
+    expect(editorReducer(emptyEditorDraft('knock'), { type: 'hydrate', draft: written }).lines)
+      .toEqual(['Knock knock', 'Who?', 'Boo', 'Boo who?'])
   })
 
   it('returns lines:null for all non-knock formats', () => {
@@ -297,5 +315,21 @@ describe('toJokePayload', () => {
     const payload = toJokePayload(d)
     expect(Object.keys(payload)).toHaveLength(6)
     expect(Object.keys(payload).sort()).toEqual(['format', 'lines', 'media', 'punchline', 'setup', 'text'])
+  })
+})
+
+// ── hasAuthoredLines ──────────────────────────────────────────────────────────
+
+describe('hasAuthoredLines', () => {
+  it('is false for null, empty and seed-only lines', () => {
+    expect(hasAuthoredLines(null)).toBe(false)
+    expect(hasAuthoredLines([])).toBe(false)
+    expect(hasAuthoredLines(emptyEditorDraft('knock').lines)).toBe(false)
+    expect(hasAuthoredLines(['Knock, knock.', "Who's there?", '  ', ''])).toBe(false)
+  })
+
+  it('is true once the creator writes a line', () => {
+    expect(hasAuthoredLines(['Knock, knock.', "Who's there?", 'Lettuce.', ''])).toBe(true)
+    expect(hasAuthoredLines(['Knock knock!', "Who's there?", '', ''])).toBe(true)
   })
 })

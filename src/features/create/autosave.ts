@@ -16,7 +16,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { contentAdapter } from './adapter'
 import { useCreateDraft } from './mutations'
 import { createKeys } from './queries'
-import { editorReducer, emptyEditorDraft, toJokePayload } from './editor-state'
+import { editorReducer, emptyEditorDraft, hasAuthoredLines, toJokePayload } from './editor-state'
 import type { EditorDraft, EditorAction } from './editor-state'
 import type { ContentDraft, FormatSlug } from './types'
 import { track } from './analytics'
@@ -81,7 +81,8 @@ function isMeaningful(draft: EditorDraft): boolean {
   if (p.text.trim()) return true
   if (p.setup.trim()) return true
   if (p.punchline.trim()) return true
-  if (p.lines && p.lines.some((l) => l.trim())) return true
+  // The seeded knock-knock opener is not the creator's writing (UXC-015).
+  if (hasAuthoredLines(p.lines)) return true
   // An upload before any typing (image format) should still create the draft.
   if (draft.media.length > 0) return true
   return false
