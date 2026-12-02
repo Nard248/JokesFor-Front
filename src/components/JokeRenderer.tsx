@@ -84,6 +84,50 @@ function DurationChip({ label }: { label: string }) {
 }
 
 /**
+ * The keyboard-operable reveal / advance control (A11Y-001). The surrounding
+ * body stays tappable anywhere for pointer users; this real `<button>` is the
+ * focusable equivalent, so Tab + Enter/Space reveals the payoff or steps a
+ * knock-knock chain. `preventDefault()` stops an enclosing `<Link>` from
+ * navigating on the same click; the body handler skips default-prevented
+ * clicks so a button press fires the reveal exactly once.
+ */
+function RevealCue({
+  label, onActivate, style,
+}: {
+  label: string
+  onActivate: () => void
+  style?: React.CSSProperties
+}) {
+  return (
+    <button
+      type="button"
+      lang="en"
+      className="eyebrow-mono tap44"
+      onClick={(e) => {
+        e.preventDefault()
+        onActivate()
+      }}
+      style={{
+        marginTop: 14,
+        minHeight: 24,
+        padding: 0,
+        display: 'inline-flex',
+        alignItems: 'center',
+        background: 'none',
+        border: 'none',
+        color: '#6A1CF6',
+        cursor: 'pointer',
+        textAlign: 'left',
+        ...style,
+      }}
+    >
+      {label}
+      <span aria-hidden="true">&nbsp;→</span>
+    </button>
+  )
+}
+
+/**
  * Pure, format-aware joke body renderer. Single source of rendering truth shared by
  * FlowJokeCard (reader) and the creator editor PreviewPane (always-revealed preview).
  */
@@ -137,6 +181,14 @@ export function JokeRenderer({
     onReveal?.()
   }
 
+  // Pointer tap anywhere on the body. A click that came from the RevealCue
+  // button is already default-prevented (and handled there), so skip it.
+  const onBodyClick = (enabled: boolean, action: () => void) => (e: React.MouseEvent) => {
+    if (!enabled || e.defaultPrevented) return
+    e.preventDefault()
+    action()
+  }
+
   // Advance the knock-knock chain; fire the reveal callback when the last
   // line (the payoff) becomes visible.
   const advanceKnock = () => {
@@ -152,7 +204,7 @@ export function JokeRenderer({
     const punchSize = big ? 44 : 22
     const canReveal = interactive && !revealed
     return (
-      <div className={className} onClick={() => canReveal && revealSetup()} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
+      <div className={className} onClick={onBodyClick(canReveal, revealSetup)} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
         <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: 1.3, marginTop: 14 }}>
           {payload.setup}
         </div>
@@ -160,7 +212,7 @@ export function JokeRenderer({
           style={{ marginTop: 12, fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: punchSize, letterSpacing: '-0.02em', color: skin.fg, lineHeight: 1.05 }}>
           {payload.punchline}
         </div>
-        {canReveal && <div lang="en" className="eyebrow-mono" style={{ marginTop: 14, color: '#6A1CF6' }}>Tap to reveal punchline →</div>}
+        {canReveal && <RevealCue label="Reveal punchline" onActivate={revealSetup} />}
       </div>
     )
   }
@@ -200,14 +252,20 @@ export function JokeRenderer({
   if (fmt === 'knock') {
     const canAdvance = interactive && knockStep < lines.length - 1
     return (
-      <div className={className} onClick={() => canAdvance && advanceKnock()}
+      <div className={className} onClick={onBodyClick(canAdvance, advanceKnock)}
         style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 6, cursor: canAdvance ? 'pointer' : 'default' }}>
         {visibleKnock.map((l, i) => (
           <div key={i} style={{ alignSelf: i % 2 === 0 ? 'flex-start' : 'flex-end', maxWidth: '82%', padding: '7px 11px', borderRadius: 13, background: i % 2 === 0 ? '#F2E9FF' : '#1A1A1A', color: i % 2 === 0 ? '#6A1CF6' : '#fff', fontSize: 13, fontFamily: 'var(--font-display)', fontWeight: i === lines.length - 1 ? 800 : 600 }}>
             {l}
           </div>
         ))}
-        {canAdvance && <div lang="en" className="eyebrow-mono" style={{ marginTop: 6, color: '#6A1CF6' }}>Tap to advance · {knockStep + 1}/{lines.length}</div>}
+        {canAdvance && (
+          <RevealCue
+            label={`Next line (${knockStep + 2} of ${lines.length})`}
+            onActivate={advanceKnock}
+            style={{ marginTop: 6, alignSelf: 'flex-start' }}
+          />
+        )}
       </div>
     )
   }
@@ -240,7 +298,7 @@ export function JokeRenderer({
       }
     }
     return (
-      <div className={className} onClick={() => canReveal && revealSetup()} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
+      <div className={className} onClick={onBodyClick(canReveal, revealSetup)} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
         <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: 1.3, marginTop: 14 }}>
           {payload.setup}
         </div>
@@ -280,7 +338,7 @@ export function JokeRenderer({
             <span>{carouselIndex + 1}/{media.length}</span> · swipe
           </div>
         )}
-        {canReveal && <div lang="en" className="eyebrow-mono" style={{ marginTop: 14, color: '#6A1CF6' }}>Tap to reveal →</div>}
+        {canReveal && <RevealCue label="Reveal punchline" onActivate={revealSetup} />}
       </div>
     )
   }
@@ -299,7 +357,7 @@ export function JokeRenderer({
     // the plain-video reveal only.
     const durationLabel = !isGif ? formatDuration(first?.duration_ms) : null
     return (
-      <div className={className} onClick={() => canReveal && revealSetup()} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
+      <div className={className} onClick={onBodyClick(canReveal, revealSetup)} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
         <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: 1.3, marginTop: 14 }}>
           {payload.setup}
         </div>
@@ -340,7 +398,7 @@ export function JokeRenderer({
           )}
           {revealed && durationLabel && <DurationChip label={durationLabel} />}
         </div>
-        {canReveal && <div lang="en" className="eyebrow-mono" style={{ marginTop: 14, color: '#6A1CF6' }}>Tap to reveal →</div>}
+        {canReveal && <RevealCue label="Reveal punchline" onActivate={revealSetup} />}
       </div>
     )
   }
@@ -352,7 +410,7 @@ export function JokeRenderer({
     const titleSize = big ? 24 : 16
     const durationLabel = formatDuration(first?.duration_ms)
     return (
-      <div className={className} onClick={() => canReveal && revealSetup()} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
+      <div className={className} onClick={onBodyClick(canReveal, revealSetup)} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
         <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: 1.3, marginTop: 14 }}>
           {payload.setup}
         </div>
@@ -386,7 +444,7 @@ export function JokeRenderer({
           )}
           {revealed && durationLabel && <DurationChip label={durationLabel} />}
         </div>
-        {canReveal && <div lang="en" className="eyebrow-mono" style={{ marginTop: 14, color: '#6A1CF6' }}>Tap to reveal →</div>}
+        {canReveal && <RevealCue label="Reveal punchline" onActivate={revealSetup} />}
       </div>
     )
   }

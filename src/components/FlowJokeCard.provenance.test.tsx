@@ -73,7 +73,7 @@ describe('FlowJokeCard — provenance badges', () => {
     const article = container.querySelector('article')!
     expect(article).toHaveAttribute('lang', 'es')
     expect(screen.getByText('¿Qué le dijo una pared a otra?').closest('[lang]')).toBe(article)
-    expect(screen.getByText('Tap to reveal punchline →')).toHaveAttribute('lang', 'en')
+    expect(screen.getByRole('button', { name: 'Reveal punchline' })).toHaveAttribute('lang', 'en')
     expect(screen.getByTestId('joke-provenance')).toHaveAttribute('lang', 'en')
     expect(screen.getByRole('button', { name: 'LOL' }).closest('[lang]')).toHaveAttribute('lang', 'en')
   })

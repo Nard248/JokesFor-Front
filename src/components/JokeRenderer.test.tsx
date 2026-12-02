@@ -18,7 +18,7 @@ test('setup is revealed (no blur gate) when revealed=true', () => {
     />,
   )
   expect(screen.getByText('Outstanding in his field.')).toBeInTheDocument()
-  expect(screen.queryByText(/tap to reveal/i)).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /reveal punchline/i })).not.toBeInTheDocument()
 })
 
 test('knock renders all lines when interactive=false', () => {

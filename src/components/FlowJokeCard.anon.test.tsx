@@ -111,7 +111,7 @@ describe('FlowJokeCard — free anonymous reading', () => {
 
   it.each([imageJoke, videoJoke, audioJoke])('allows free $fmt reveals despite an exhausted legacy quota', (joke) => {
     renderCard(joke)
-    expect(screen.getByText(/tap to reveal/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reveal punchline' })).toBeInTheDocument()
     expect(screen.queryByText(/unlock with supporter/i)).toBeNull()
   })
 })
