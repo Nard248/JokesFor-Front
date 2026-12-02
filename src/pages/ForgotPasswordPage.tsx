@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ArrowRight, Mail, Check, ArrowLeft } from 'lucide-react'
 import type { AxiosError } from 'axios'
 import { usePasswordReset, usePasswordResetConfirm } from '@/features/auth'
+import { Seo } from '@/lib/seo'
 
 interface ApiError {
   detail?: string
@@ -42,6 +43,12 @@ export function ForgotPasswordPage() {
         padding: '40px 24px',
       }}
     >
+      {/* canonicalPath is static on purpose: never echo the uid/token into meta tags. */}
+      <Seo
+        title={isStep2 ? 'Choose a new password · JokesFor' : 'Reset your password · JokesFor'}
+        description="Reset your JokesFor password."
+        canonicalPath={isStep2 ? '/reset-password' : '/forgot-password'}
+      />
       <div style={{ maxWidth: 480, width: '100%' }}>
         <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: '#1A1A1A', marginBottom: 32 }}>
           <img src="/Logos/appicon_purple.svg" alt="" style={{ width: 36, height: 36, borderRadius: 9 }} />

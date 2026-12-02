@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router'
+import { HelmetProvider } from 'react-helmet-async'
 
 const { mutate } = vi.hoisted(() => ({ mutate: vi.fn() }))
 
@@ -24,9 +25,11 @@ function failLoginWith(data: unknown) {
 
 function renderPage() {
   return render(
-    <MemoryRouter initialEntries={['/login']}>
-      <LoginPage />
-    </MemoryRouter>,
+    <HelmetProvider>
+      <MemoryRouter initialEntries={['/login']}>
+        <LoginPage />
+      </MemoryRouter>
+    </HelmetProvider>,
   )
 }
 
@@ -52,12 +55,14 @@ describe('LoginPage — no fabricated stats', () => {
 describe('LoginPage — forgot password link (UXR-008)', () => {
   it('points to /forgot-password and navigates there', () => {
     render(
-      <MemoryRouter initialEntries={['/login']}>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/forgot-password" element={<div>forgot-password-page</div>} />
-        </Routes>
-      </MemoryRouter>,
+      <HelmetProvider>
+        <MemoryRouter initialEntries={['/login']}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/forgot-password" element={<div>forgot-password-page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </HelmetProvider>,
     )
     const link = screen.getByRole('link', { name: /forgot password/i })
     expect(link.getAttribute('href')).toBe('/forgot-password')
@@ -155,5 +160,15 @@ describe('LoginPage — neutral heading, no delivery-time promise (COPY-018, COP
   it('does not promise a 9:00 AM update', () => {
     renderPage()
     expect(screen.queryByText(/9:00/)).toBeNull()
+  })
+})
+
+describe('LoginPage — page heading and title (A11Y-014)', () => {
+  it('has exactly one h1, the sign-in heading, and a specific document title', async () => {
+    renderPage()
+    const h1s = screen.getAllByRole('heading', { level: 1 })
+    expect(h1s).toHaveLength(1)
+    expect(h1s[0].textContent).toBe('Sign in to JokesFor')
+    await waitFor(() => expect(document.title).toBe('Sign in · JokesFor'))
   })
 })

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
+import { HelmetProvider } from 'react-helmet-async'
 
 const { requestReset, confirmReset } = vi.hoisted(() => ({
   requestReset: vi.fn(),
@@ -16,9 +17,11 @@ import { ForgotPasswordPage } from './ForgotPasswordPage'
 
 function renderAt(path: string) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <ForgotPasswordPage />
-    </MemoryRouter>,
+    <HelmetProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <ForgotPasswordPage />
+      </MemoryRouter>
+    </HelmetProvider>,
   )
 }
 
@@ -48,5 +51,20 @@ describe('ForgotPasswordPage — labelled fields (A11Y-005)', () => {
     renderAt('/reset-password?uid=MQ&token=abc-123')
     expect(screen.getByLabelText('New password').getAttribute('type')).toBe('password')
     expect(screen.getByLabelText('Confirm password').getAttribute('type')).toBe('password')
+  })
+})
+
+describe('ForgotPasswordPage — page heading and title (A11Y-014)', () => {
+  it('request step has one h1 and its own document title', async () => {
+    renderAt('/forgot-password')
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    await waitFor(() => expect(document.title).toBe('Reset your password · JokesFor'))
+  })
+
+  it('reset step has one h1, its own title, and never puts the token in the canonical URL', async () => {
+    renderAt('/reset-password?uid=MQ&token=secret-token-123')
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    await waitFor(() => expect(document.title).toBe('Choose a new password · JokesFor'))
+    expect(document.head.innerHTML).not.toContain('secret-token-123')
   })
 })

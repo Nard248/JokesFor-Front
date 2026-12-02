@@ -5,6 +5,7 @@ import type { AxiosError } from 'axios'
 import { useLogin } from '@/features/auth'
 import { getGoogleAuthUrl, clearSignupDob } from '@/features/auth/google-oauth'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
+import { Seo } from '@/lib/seo'
 
 /**
  * LoginPage — split-canvas redesign per
@@ -128,6 +129,11 @@ export function LoginPage() {
         background: '#FBFAF7',
       }}
     >
+      <Seo
+        title="Sign in · JokesFor"
+        description="Sign in to JokesFor to save jokes, follow creators and write your own."
+        canonicalPath="/login"
+      />
       {/* ── Left: brand canvas — hidden on mobile so the form is full-width ── */}
       {!isMobile && <BrandPanel />}
 
@@ -142,7 +148,7 @@ export function LoginPage() {
           justifyContent: isMobile ? 'flex-start' : 'center',
         }}
       >
-        <h2
+        <h1
           style={{
             margin: 0,
             fontFamily: 'var(--font-display)',
@@ -154,7 +160,7 @@ export function LoginPage() {
           }}
         >
           Sign in to JokesFor
-        </h2>
+        </h1>
         <p style={{ marginTop: 8, fontSize: 18, color: '#52525B' }}>
           Save jokes, follow creators and write your own.
         </p>
@@ -396,13 +402,15 @@ function BrandPanel() {
         >
           Today's joke · Volume I
         </span>
-        <h1
+        {/* Display tagline, not a heading: the form's "Sign in to JokesFor" is
+            the page h1 (the brand pane is hidden on phones). */}
+        <p
           style={{
             color: '#fff',
             fontFamily: 'var(--font-display)',
             fontWeight: 900,
             fontSize: 'clamp(3rem, 6vw, 4.5rem)',
-            marginTop: 18,
+            margin: '18px 0 0',
             lineHeight: 0.98,
             letterSpacing: '-0.02em',
           }}
@@ -411,7 +419,7 @@ function BrandPanel() {
           <em className="wink" style={{ color: '#CAFD00' }}>
             For any moment.
           </em>
-        </h1>
+        </p>
 
         {/* Embedded JOTD preview */}
         <div
