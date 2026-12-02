@@ -795,7 +795,7 @@ function MysteryBox({ roll, isPending }: { roll: () => void; isPending: boolean 
       >
         Roll for a <em className="wink" style={{ color: '#5F4200' }}>random</em> joke.
       </h2>
-      <p style={{ fontSize: 13, marginTop: 6, marginBottom: 14, color: '#5F4200', opacity: 0.8 }}>
+      <p style={{ fontSize: 13, marginTop: 6, marginBottom: 14, color: '#5F4200' }}>
         Find another joke from your vibes.
       </p>
       <button
@@ -1446,7 +1446,7 @@ function StatsRow({
                 fontFamily: 'var(--font-mono)',
                 fontSize: 10,
                 letterSpacing: '0.18em',
-                color: 'rgba(255, 255, 255, 0.4)',
+                color: 'rgba(255, 255, 255, 0.6)',
               }}
             >
               {last28DaysLabel()}
@@ -1500,7 +1500,7 @@ function StatsRow({
                 }}
               >
                 {p.t}
-                <span style={{ opacity: 0.7, marginLeft: 6, fontFamily: 'var(--font-mono)', fontSize: 10 }}>{p.s}</span>
+                <span style={{ marginLeft: 6, fontFamily: 'var(--font-mono)', fontSize: 10 }}>{p.s}</span>
               </span>
             )
           })}
