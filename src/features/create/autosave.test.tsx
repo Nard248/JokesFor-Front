@@ -699,3 +699,31 @@ describe('useAutosave — age rating (UXC-001)', () => {
     expect(result.current.draft.ageRating).toBe('adult')
   })
 })
+
+// ── UXC-002: each saved PATCH refreshes the detail cache and the Studio list ──
+
+describe('useAutosave — query cache after a PATCH (UXC-002)', () => {
+  it('writes the PATCH response into the detail cache and invalidates the list', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    ;(contentAdapter.patchDraft as ReturnType<typeof vi.fn>).mockImplementation(async (id: number) => ({
+      ...makeDraftResult(id),
+      text: 'Saved on server',
+    }))
+    const { wrapper, qc } = makeWrapper()
+    const invalidate = vi.spyOn(qc, 'invalidateQueries')
+    const { result } = renderHook(
+      () => useAutosave({ draftId: 42, formatSlug: 'oneliner' }),
+      { wrapper }
+    )
+    await act(async () => {
+      result.current.dispatch({ type: 'setField', field: 'text', value: 'Saved on server' })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+
+    expect(result.current.saveState).toBe('saved')
+    expect(qc.getQueryData<{ text: string }>(['create', 'drafts', 42])?.text).toBe('Saved on server')
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['create', 'drafts'], exact: true })
+  })
+})

@@ -364,7 +364,7 @@ interface ExistingEditorProps {
 
 function ExistingEditor({ draftId }: ExistingEditorProps) {
   const navigate = useNavigate()
-  const { data: draft, isLoading, isError } = useDraft(draftId)
+  const { data: draft, isLoading, isError, isFetchedAfterMount } = useDraft(draftId)
 
   // Redirect to view-only page if draft is no longer editable
   useEffect(() => {
@@ -373,7 +373,12 @@ function ExistingEditor({ draftId }: ExistingEditorProps) {
     }
   }, [draft, draftId, navigate])
 
-  if (isLoading) {
+  // Wait for the refetch that runs on every mount (useDraft: refetchOnMount
+  // 'always') before seeding the editor. EditorInner copies `initial` into its
+  // reducer once, so seeding it from a stale cache entry (e.g. one written
+  // before the last autosave) would show old text and the next keystroke would
+  // overwrite the saved joke (UXC-002).
+  if (isLoading || (!isFetchedAfterMount && !isError)) {
     return (
       <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
         <FlowAppShell>

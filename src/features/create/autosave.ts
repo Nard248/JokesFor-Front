@@ -15,7 +15,7 @@ import { useCreateDraft } from './mutations'
 import { createKeys } from './queries'
 import { editorReducer, emptyEditorDraft, toJokePayload } from './editor-state'
 import type { EditorDraft, EditorAction } from './editor-state'
-import type { FormatSlug } from './types'
+import type { ContentDraft, FormatSlug } from './types'
 import { track } from './analytics'
 
 export type SaveState = 'idle' | 'debouncing' | 'saving' | 'saved' | 'error'
@@ -102,8 +102,8 @@ export function useAutosave(args: {
   // ── Core PATCH runner (stable, reads refs) ──────────────────────────────────
   // We call contentAdapter.patchDraft directly so the promise resolves in a
   // single microtask tick — making timer-based tests deterministic.
-  // After success we invalidate the TanStack Query detail cache so any
-  // useQuery(detail) subscribers stay in sync.
+  // After success we write the PATCH response into the detail cache and
+  // invalidate the drafts list so useQuery subscribers stay in sync.
   //
   // Changes queued while a PATCH is in flight (dirtyRef) are flushed by looping,
   // and only after a SUCCESSFUL patch (Fix 2): an error ends the run and leaves
@@ -117,12 +117,13 @@ export function useAutosave(args: {
     try {
       for (;;) {
         if (mountedRef.current) setSaveState('saving')
+        let saved: ContentDraft
         try {
           const current = draftRef.current
           // Never send age_rating: null — the server rejects it (400) and every
           // autosave would fail. A null rating means "not chosen yet"; the
           // server keeps its default (adopted into local state on create).
-          await contentAdapter.patchDraft(id, {
+          saved = await contentAdapter.patchDraft(id, {
             format: current.format,
             text: current.text,
             setup: current.setup,
@@ -142,8 +143,18 @@ export function useAutosave(args: {
           if (mountedRef.current) setSaveState('error')
           return
         }
-        // Keep the TanStack Query cache fresh
-        queryClient.invalidateQueries({ queryKey: createKeys.drafts.detail(id) })
+        // Keep the TanStack Query cache fresh: the detail entry becomes the
+        // server's copy of what we just saved (so a same-session reopen is never
+        // blank or stale) and the Studio list refetches its excerpt/timestamp.
+        // A mock/legacy adapter may resolve without a body; fall back to a refetch.
+        if (saved) {
+          queryClient.setQueryData<ContentDraft>(createKeys.drafts.detail(id), saved)
+        } else {
+          queryClient.invalidateQueries({ queryKey: createKeys.drafts.detail(id) })
+        }
+        // `exact`: the list key prefixes every detail key; a prefix match would
+        // refetch the open draft after each autosave.
+        queryClient.invalidateQueries({ queryKey: createKeys.drafts.list, exact: true })
         // Fix 4: guard against stale state updates after unmount
         if (mountedRef.current) {
           setLastSavedAt(Date.now())

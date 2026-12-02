@@ -112,9 +112,10 @@ import { contentAdapter } from '@/features/create/adapter'
  * makeDataRouterWrapper — wraps EditorPage in a createMemoryRouter so that
  * useBlocker (which requires a data router) works correctly in tests.
  */
-function makeDataRouterWrapper(initialPath: string) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-
+function makeDataRouterWrapper(
+  initialPath: string,
+  qc: QueryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const router = createMemoryRouter(
     [
       { path: '/create/new/:formatSlug', element: <EditorPage /> },
@@ -367,5 +368,34 @@ describe('EditorPage — language and country metadata', () => {
     expect(mockAutosaveReturn?.draft.language).toBe('es')
     fireEvent.click(screen.getByRole('button', { name: 'España' }))
     expect(mockAutosaveReturn?.draft.countries).toEqual(['ES'])
+  })
+})
+
+describe('EditorPage — reopening a draft in the same session (UXC-002)', () => {
+  it('waits for the refetch and seeds the editor with the server text, not a stale cache entry', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const serverDraft = await contentAdapter.getDraft(1)
+    // A stale detail entry, e.g. the empty create response from earlier in the session.
+    qc.setQueryData(['create', 'drafts', 1], { ...serverDraft, setup: '', punchline: '', text: '' })
+
+    let resolveFetch: (d: typeof serverDraft) => void = () => {}
+    vi.spyOn(contentAdapter, 'getDraft').mockReturnValue(
+      new Promise((resolve) => {
+        resolveFetch = resolve
+      }),
+    )
+    render(makeDataRouterWrapper('/create/1', qc))
+
+    // While the refetch is in flight the editor is NOT mounted from the stale entry.
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByTestId('editor-pane')).toBeNull()
+    expect(mockAutosaveReturn).toBeNull()
+
+    resolveFetch({ ...serverDraft, setup: 'Server setup', punchline: 'Server punchline' })
+    await waitFor(() => {
+      expect(screen.getByTestId('editor-pane')).toBeDefined()
+    })
+    expect(mockAutosaveReturn?.draft.setup).toBe('Server setup')
+    expect(mockAutosaveReturn?.draft.punchline).toBe('Server punchline')
   })
 })

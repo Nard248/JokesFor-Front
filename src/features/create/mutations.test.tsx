@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import { renderHook, waitFor, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import React from 'react'
@@ -33,8 +34,9 @@ test('useCreateDraft().mutateAsync("oneliner") resolves a ContentDraft with form
   expect(typeof draft!.id).toBe('number')
 })
 
-test('useCreateDraft writes the detail cache on success', async () => {
+test('useCreateDraft does NOT seed the detail cache, and refreshes the list (UXC-002)', async () => {
   const { wrapper, qc } = makeWrapper()
+  const invalidate = vi.spyOn(qc, 'invalidateQueries')
   const { result } = renderHook(() => useCreateDraft(), { wrapper })
 
   let draft: ContentDraft | undefined
@@ -42,9 +44,24 @@ test('useCreateDraft writes the detail cache on success', async () => {
     draft = await result.current.mutateAsync('oneliner')
   })
 
-  const cached = qc.getQueryData<ContentDraft>(createKeys.drafts.detail(draft!.id))
-  expect(cached).toBeDefined()
-  expect(cached!.id).toBe(draft!.id)
+  // The empty create response must not become the detail entry: the editor
+  // types into local state, so it would go stale and a same-session reopen
+  // would render a blank draft.
+  expect(qc.getQueryData<ContentDraft>(createKeys.drafts.detail(draft!.id))).toBeUndefined()
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: createKeys.drafts.list })
+})
+
+test('usePatchDraft invalidates the drafts list after a PATCH (UXC-002)', async () => {
+  const { wrapper, qc } = makeWrapper()
+  const invalidate = vi.spyOn(qc, 'invalidateQueries')
+  const { result } = renderHook(() => usePatchDraft(1), { wrapper })
+
+  await act(async () => {
+    await result.current.mutateAsync({ setup: 'Changed' })
+  })
+
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: createKeys.drafts.list, exact: true })
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: createKeys.drafts.detail(1) })
 })
 
 test('usePatchDraft optimistically updates the detail cache before settling', async () => {
