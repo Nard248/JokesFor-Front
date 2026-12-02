@@ -19,6 +19,12 @@ vi.mock('@/features/auth/store', () => ({
 
 vi.mock('@/hooks/useBreakpoint', () => ({ useBreakpoint: () => ({ isMobile: true }) }))
 
+const mockToast = vi.fn()
+vi.mock('@/components/ui/toast', async () => {
+  const React = await import('react')
+  return { ToastContext: React.createContext({ toast: (...a: unknown[]) => mockToast(...a) }) }
+})
+
 const mockNavigate = vi.fn()
 vi.mock('react-router', async (importOriginal) => {
   const original = await importOriginal<typeof import('react-router')>()
@@ -63,6 +69,10 @@ describe('BlockButton', () => {
     expect(mockBlock.mock.calls[0][0]).toEqual(maya)
     expect(onBlocked).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('dialog')).toBeNull()
+    // 3.4 system status: the redirect away is not the only feedback.
+    expect(mockToast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringMatching(/You blocked @mayaokafor/), variant: 'success' }),
+    )
   })
 
   it('adds the @ when the handle arrives without one', () => {

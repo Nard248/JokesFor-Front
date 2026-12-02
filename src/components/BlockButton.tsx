@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
+import { ToastContext } from '@/components/ui/toast'
 import { useMyBlocks, useBlockUser, useUnblockUser } from '@/features/moderation'
 import { useAuthStore } from '@/features/auth/store'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
@@ -27,6 +28,7 @@ export function BlockButton({ user, onBlocked }: { user: BlockedUser; onBlocked?
   const { data: blocks } = useMyBlocks()
   const block = useBlockUser()
   const unblock = useUnblockUser()
+  const toastCtx = useContext(ToastContext)
   const [confirmOpen, setConfirmOpen] = useState(false)
 
   const isBlocked = !!blocks?.some((b) => b.id === user.id)
@@ -53,6 +55,11 @@ export function BlockButton({ user, onBlocked }: { user: BlockedUser; onBlocked?
     block.mutate(user, {
       onSuccess: () => {
         setConfirmOpen(false)
+        // Say it happened (3.4): the profile page redirects away on block.
+        toastCtx?.toast({
+          message: `You blocked ${handle}. Unblock any time in Settings → Blocked users.`,
+          variant: 'success',
+        })
         onBlocked?.()
       },
     })

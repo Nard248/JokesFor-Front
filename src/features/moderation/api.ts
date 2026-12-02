@@ -28,7 +28,10 @@ export function useBlockUser() {
     onSuccess: () => {
       // Blocking changes feeds, follow state, and profiles — refetch broadly.
       queryClient.invalidateQueries({ queryKey: moderationKeys.blocks() })
-      queryClient.invalidateQueries({ queryKey: ['creator-profile'] })
+      // Mark profiles stale without refetching the one on screen: the blocked
+      // profile now 404s, and the page leaves it right after blocking, so an
+      // eager refetch only logged a console 404 (3.5).
+      queryClient.invalidateQueries({ queryKey: ['creator-profile'], refetchType: 'none' })
       queryClient.invalidateQueries({ queryKey: ['jokes'] })
     },
   })
