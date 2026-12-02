@@ -1,6 +1,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { HelmetProvider } from 'react-helmet-async'
 import { MemoryRouter, useLocation } from 'react-router'
 import type { Joke, JokeSearchParams, PaginatedResponse } from '@/lib/api'
 import { EMPTY_SELECTION } from '@/features/discovery/selection'
@@ -79,10 +80,12 @@ function LocationState() {
 
 function renderPage(path = '/explore') {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <ExplorePage />
-      <LocationState />
-    </MemoryRouter>,
+    <HelmetProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <ExplorePage />
+        <LocationState />
+      </MemoryRouter>
+    </HelmetProvider>,
   )
 }
 
@@ -329,6 +332,16 @@ describe('ExplorePage — real backend search', () => {
     expect(screen.getByText('Explore · 3 jokes')).toBeDefined()
     const button = screen.getByRole('button', { name: /loading/i })
     expect((button as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('ExplorePage — page identity (A11Y-014)', () => {
+  it('has one h1 and a specific document title', async () => {
+    renderPage()
+    const headings = screen.getAllByRole('heading', { level: 1 })
+    expect(headings).toHaveLength(1)
+    expect(headings[0]).toHaveTextContent('Find a joke for any moment.')
+    await waitFor(() => expect(document.title).toBe('Explore Jokes · JokesFor'))
   })
 })
 

@@ -13,6 +13,7 @@ import { usePagedJokes } from '@/features/discovery/usePagedJokes'
 import { useFormats } from '@/features/create/queries'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Seo } from '@/lib/seo'
 
 /**
  * Explore — three-axis chip-rail filter + format-aware masonry results.
@@ -125,6 +126,11 @@ export function ExplorePage() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
+      <Seo
+        title="Explore Jokes · JokesFor"
+        description="Browse jokes by format, theme and category. Stack filters to find the right joke for any moment."
+        canonicalPath="/explore"
+      />
       <FlowAppShell active="explore">
         <div style={{ padding: '40px 0' }}>
           {/* Hero */}
@@ -134,7 +140,7 @@ export function ExplorePage() {
                 Explore{countLabel ? ` · ${countLabel}` : ''}
                 {!countLabel && isLoading && <Skeleton data-testid="explore-count-skeleton" className="h-3 w-20" />}
               </div>
-              <h2
+              <h1
                 style={{
                   marginTop: 8,
                   fontFamily: 'var(--font-display)',
@@ -146,7 +152,7 @@ export function ExplorePage() {
                 }}
               >
                 Find a joke <em className="wink">for any moment.</em>
-              </h2>
+              </h1>
               <p style={{ marginTop: 14, fontSize: 18, color: '#52525B', maxWidth: 520 }}>
                 Filter by format (how it lands), theme (what it's about), and category (how it feels). Stack as many as you like.
               </p>
