@@ -60,7 +60,7 @@ const UNDER_13_MSG = 'You must be at least 13 years old to use Jokes For.'
 type FieldKey = 'firstName' | 'handle' | 'email' | 'dob' | 'password'
 type FieldErrors = Partial<Record<FieldKey, string>>
 const FIELD_ORDER: FieldKey[] = ['firstName', 'handle', 'email', 'dob', 'password']
-type FocusTarget = FieldKey | 'alert'
+type FocusTarget = FieldKey | 'alert' | 'heading'
 
 // Full-page redirect (Google OAuth). Kept outside the component so the React
 // compiler's immutability rule does not treat it as a render-time mutation.
@@ -115,6 +115,9 @@ export function RegisterPage() {
   // form re-mounting after a server error on step 2).
   const pendingFocus = useRef<FocusTarget | null>(null)
   const alertRef = useRef<HTMLDivElement>(null)
+  // Step changes move focus to the step's heading so screen-reader users hear
+  // that the next step appeared (A11Y-013).
+  const headingRef = useRef<HTMLHeadingElement>(null)
 
   // Step 2 fields (cosmetic in iteration 2)
   const [pronouns, setPronouns] = useState<PronounId | null>(null)
@@ -129,7 +132,10 @@ export function RegisterPage() {
     const target = pendingFocus.current
     if (!target) return
     pendingFocus.current = null
-    const el = target === 'alert' ? alertRef.current : document.getElementById(ids[target])
+    const el =
+      target === 'alert' ? alertRef.current
+      : target === 'heading' ? headingRef.current
+      : document.getElementById(ids[target])
     if (!el) return
     el.focus({ preventScroll: true })
     // jsdom has no scrollIntoView; real browsers centre the target so a phone
@@ -190,6 +196,7 @@ export function RegisterPage() {
     if (showFieldErrors(errs)) return
     setFieldErrors({})
     setError(null)
+    pendingFocus.current = 'heading'
     setStep(2)
   }
 
@@ -218,6 +225,11 @@ export function RegisterPage() {
   const backToStep1 = () => {
     setReturnedToStep1(true)
     setStep(1)
+  }
+
+  const handleBack = () => {
+    pendingFocus.current = 'heading'
+    backToStep1()
   }
 
   const handleFinish = () => {
@@ -302,7 +314,9 @@ export function RegisterPage() {
         <span className="eyebrow-mono" style={{ marginTop: 36, display: 'block' }}>
           Step {step} of 2 · Create account
         </span>
-        <h2
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
           style={{
             marginTop: 8,
             fontFamily: 'var(--font-display)',
@@ -322,7 +336,7 @@ export function RegisterPage() {
               A few things, <em className="wink">then jokes.</em>
             </>
           )}
-        </h2>
+        </h1>
         <p style={{ marginTop: 8, fontSize: 18, color: '#52525B' }}>
           {step === 1 ? 'Two quick questions, then we hand you the keys.' : "We'll personalize the daily joke around these."}
         </p>
@@ -491,7 +505,7 @@ export function RegisterPage() {
           </form>
         ) : (
           <div style={{ marginTop: 28, display: 'flex', flexDirection: 'column', gap: 18 }}>
-            <FormField label="What do we call you in jokes?">
+            <ChoiceGroup legend="What do we call you in jokes?">
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginTop: 6 }}>
                 {PRONOUN_OPTIONS.map((p) => {
                   const on = pronouns === p.id
@@ -518,9 +532,9 @@ export function RegisterPage() {
                   )
                 })}
               </div>
-            </FormField>
+            </ChoiceGroup>
 
-            <FormField label="Where will you tell these jokes most?">
+            <ChoiceGroup legend="Where will you tell these jokes most?">
               <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 10, marginTop: 6 }}>
                 {VENUE_OPTIONS.map((v) => {
                   const on = venue === v.id
@@ -549,7 +563,7 @@ export function RegisterPage() {
                   )
                 })}
               </div>
-            </FormField>
+            </ChoiceGroup>
 
             <label
               style={{
@@ -580,7 +594,7 @@ export function RegisterPage() {
             </label>
 
             <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-              <button type="button" className="btn-flow-ghost" onClick={backToStep1} style={{ height: 52 }}>
+              <button type="button" className="btn-flow-ghost" onClick={handleBack} style={{ height: 52 }}>
                 <ArrowLeft size={14} /> Back
               </button>
               <button
@@ -773,6 +787,28 @@ function FormField({
         </p>
       )}
     </div>
+  )
+}
+
+// A step-2 question: a fieldset whose legend names the group of toggle
+// buttons, so the question is announced with each option (A11Y-013).
+function ChoiceGroup({ legend, children }: { legend: string; children: React.ReactNode }) {
+  return (
+    <fieldset style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+      <legend
+        style={{
+          fontFamily: 'var(--font-display)',
+          fontWeight: 700,
+          fontSize: 13,
+          color: '#1A1A1A',
+          padding: 0,
+          marginBottom: 8,
+        }}
+      >
+        {legend}
+      </legend>
+      {children}
+    </fieldset>
   )
 }
 

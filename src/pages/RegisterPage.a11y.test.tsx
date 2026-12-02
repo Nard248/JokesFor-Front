@@ -163,3 +163,32 @@ test('a non-field server error is shown in a focused alert', async () => {
   expect(alert).toHaveTextContent(/unable to create account/i)
   await waitFor(() => expect(alert).toHaveFocus())
 })
+
+// A11Y-014: the page has one h1. A11Y-013: focus follows step changes.
+test('the page heading is an h1 and receives focus on each step change', async () => {
+  const user = userEvent.setup()
+  setup()
+  expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+
+  await fillValidStep1(user)
+  await clickContinue(user)
+  const step2Heading = screen.getByRole('heading', { level: 1 })
+  expect(step2Heading).toHaveTextContent(/a few things/i)
+  await waitFor(() => expect(step2Heading).toHaveFocus())
+
+  await user.click(screen.getByRole('button', { name: /back/i }))
+  const step1Heading = screen.getByRole('heading', { level: 1 })
+  await waitFor(() => expect(step1Heading).toHaveFocus())
+  // Values typed on step 1 survive the round trip.
+  expect(screen.getByLabelText('Email')).toHaveValue('a@b.com')
+})
+
+test('each step-2 question is a named group', async () => {
+  const user = userEvent.setup()
+  setup()
+  await fillValidStep1(user)
+  await clickContinue(user)
+  const pronouns = screen.getByRole('group', { name: /what do we call you/i })
+  expect(pronouns).toContainElement(screen.getByRole('button', { name: 'they/them' }))
+  expect(screen.getByRole('group', { name: /where will you tell/i })).toBeInTheDocument()
+})
