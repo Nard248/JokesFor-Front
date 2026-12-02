@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Flag, Check } from 'lucide-react'
 import { Modal } from '@/components/ui/modal'
@@ -14,6 +14,7 @@ export function ReportJokeButton({ jokeId }: { jokeId: number }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const navigate = useNavigate()
   const report = useReportJoke()
+  const detailsId = useId()
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState<ReportReason | null>(null)
   const [description, setDescription] = useState('')
@@ -69,12 +70,21 @@ export function ReportJokeButton({ jokeId }: { jokeId: number }) {
             options={REPORT_REASONS.map((r) => ({ value: r.value, label: r.label }))}
             label="Why are you reporting this?"
           />
-          <Textarea
-            placeholder="Add any details (optional)"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            maxLength={500}
-          />
+          <div>
+            <label
+              htmlFor={detailsId}
+              style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--color-text-primary)', marginBottom: 6 }}
+            >
+              What&apos;s wrong? (optional)
+            </label>
+            <Textarea
+              id={detailsId}
+              placeholder="Add any details"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              maxLength={500}
+            />
+          </div>
           {report.isError && (
             <div role="alert" className="text-sm text-red-700">Could not submit. Please try again.</div>
           )}

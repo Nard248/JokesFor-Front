@@ -54,4 +54,12 @@ describe('ReportJokeButton', () => {
     expect(mockReportMutate).toHaveBeenCalledTimes(1)
     expect(mockReportMutate.mock.calls[0][0]).toMatchObject({ joke: 5, reason: 'spam' })
   })
+
+  // A11Y-005: the optional details field had only a placeholder.
+  it('the details textarea has a programmatic label', () => {
+    render(<ReportJokeButton jokeId={5} />)
+    fireEvent.click(screen.getByTestId('report-joke-button'))
+    const field = screen.getByLabelText("What's wrong? (optional)")
+    expect(field.tagName).toBe('TEXTAREA')
+  })
 })
