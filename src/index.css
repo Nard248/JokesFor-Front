@@ -28,6 +28,12 @@
   --color-border: #E3E2E2;
   --color-border-muted: #DDDCDC;
 
+  /* Status colours (VIS-013). The dominant values already used for error and
+     success copy; new code uses these instead of one-off reds/greens. */
+  --color-danger: #A02B16;
+  --color-danger-bg: rgba(214, 67, 43, 0.08);
+  --color-success: #1E7A34;
+
   /* Border radii */
   --radius-card: 48px;
   --radius-card-md: 32px;

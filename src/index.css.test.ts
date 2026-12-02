@@ -71,4 +71,10 @@ describe('index.css global contract', () => {
     expect(hover).toMatch(/article button:not\(:disabled\):hover/)
     expect(hover).toMatch(/inset 0 0 0 1px var\(--color-purple-light\)/)
   })
+
+  it('VIS-013: danger / success status tokens exist', () => {
+    expect(css).toMatch(/--color-danger:\s*#A02B16;/)
+    expect(css).toMatch(/--color-danger-bg:\s*rgba\(214, 67, 43, 0\.08\);/)
+    expect(css).toMatch(/--color-success:\s*#1E7A34;/)
+  })
 })
