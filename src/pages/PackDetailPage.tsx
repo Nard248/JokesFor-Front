@@ -4,6 +4,7 @@ import { FlowAppShell } from '@/components/FlowAppShell'
 import { FlowJokeCard } from '@/components/FlowJokeCard'
 import { jokeToFlowData } from '@/components/flowJokeData'
 import { usePack, useRecordPackProgress } from '@/features/packs'
+import { useAuth } from '@/features/auth'
 import { Seo, truncate } from '@/lib/seo'
 
 // Neutral in every content mode (English-only MVP, decisions.md D-02 / item 7).
@@ -23,6 +24,11 @@ export function PackDetailPage() {
   const navigate = useNavigate()
   const { data: pack, isLoading, isError } = usePack(slug)
   const recordProgress = useRecordPackProgress(slug ?? '')
+  const { isAuthenticated } = useAuth()
+  // Progress is per account: anonymous readers would only get a 401.
+  const saveProgress = (entryOrder: number) => {
+    if (isAuthenticated) recordProgress.mutate(entryOrder)
+  }
 
   if (isError) {
     return (
@@ -85,7 +91,7 @@ export function PackDetailPage() {
   const handleStartReading = () => {
     // Record progress at entry 1 if not started yet, then jump to first joke detail.
     if (lastReadEntry === 0 && entries.length > 0) {
-      recordProgress.mutate(1)
+      saveProgress(1)
     }
     if (entries[0]) {
       navigate(`/jokes/${entries[0].joke.id}?source=pack`)
@@ -260,7 +266,7 @@ export function PackDetailPage() {
                     joke={entry.joke}
                     // last_read_entry 0 means "not started": nothing is read yet.
                     isRead={lastReadEntry > 0 && entry.order <= lastReadEntry}
-                    onOpen={() => recordProgress.mutate(entry.order)}
+                    onOpen={() => saveProgress(entry.order)}
                   />
                 ))}
               </div>

@@ -36,7 +36,8 @@ vi.mock('@/features/telemetry', () => ({
   recordShare: vi.fn(),
 }))
 vi.mock('@/lib/telemetry', () => ({ trackReveal: vi.fn() }))
-vi.mock('@/features/auth', () => ({ useAuth: () => ({ isAuthenticated: false, user: null }) }))
+const isAuthenticatedMock = vi.fn(() => true)
+vi.mock('@/features/auth', () => ({ useAuth: () => ({ isAuthenticated: isAuthenticatedMock(), user: null }) }))
 
 import { PackDetailPage } from './PackDetailPage'
 
@@ -81,6 +82,7 @@ beforeEach(() => {
   recordProgressSpy.mockReset()
   reactSpy.mockReset()
   mockUsePack.mockReset()
+  isAuthenticatedMock.mockReturnValue(true)
 })
 
 describe('PackDetailPage hero contrast (A11Y-008)', () => {
@@ -199,5 +201,25 @@ describe('PackDetailPage unavailable and empty copy', () => {
     expect(screen.getByRole('status')).toHaveTextContent('This pack is unavailable.')
     expect(screen.queryByRole('button', { name: /Start reading/ })).not.toBeInTheDocument()
     expect(screen.queryAllByTestId('pack-entry')).toHaveLength(0)
+  })
+})
+
+describe('PackDetailPage progress for anonymous readers', () => {
+  it('opens the joke without posting progress (which would 401)', () => {
+    isAuthenticatedMock.mockReturnValue(false)
+    mockUsePack.mockReturnValue({ data: makePack(), isLoading: false, isError: false })
+    renderPage()
+    fireEvent.click(screen.getByRole('link', { name: 'Open joke 01' }))
+    expect(screen.getByText('Joke detail page')).toBeInTheDocument()
+    expect(recordProgressSpy).not.toHaveBeenCalled()
+  })
+
+  it('Start reading opens the first joke without posting progress', () => {
+    isAuthenticatedMock.mockReturnValue(false)
+    mockUsePack.mockReturnValue({ data: makePack(), isLoading: false, isError: false })
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: /Start reading/ }))
+    expect(navigateSpy).toHaveBeenCalledWith('/jokes/130?source=pack')
+    expect(recordProgressSpy).not.toHaveBeenCalled()
   })
 })
