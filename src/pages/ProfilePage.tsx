@@ -297,7 +297,7 @@ export function ProfilePage() {
                       <div style={{ marginTop: 8, fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 13, letterSpacing: '-0.005em' }}>
                         {a.title}
                       </div>
-                      <div style={{ fontSize: 11, marginTop: 2, opacity: a.unlocked ? 0.85 : 1 }}>{a.description}</div>
+                      <div style={{ fontSize: 11, marginTop: 2 }}>{a.description}</div>
                       {!a.unlocked && (
                         <div
                           style={{
@@ -308,8 +308,7 @@ export function ProfilePage() {
                             fontFamily: 'var(--font-mono)',
                             fontSize: 11,
                             fontWeight: 700,
-                            letterSpacing: '0.06em',
-                            textTransform: 'uppercase',
+                            letterSpacing: '0.02em',
                           }}
                         >
                           <Lock size={12} aria-hidden="true" /> Locked
@@ -319,8 +318,8 @@ export function ProfilePage() {
                   )
                 })}
                 {(!achievements || achievements.length === 0) && (
-                  <div style={{ padding: 18, borderRadius: 14, background: '#F2F0F0', textAlign: 'center', color: '#6B7280' }}>
-                    <Award size={24} style={{ margin: '0 auto', display: 'block' }} />
+                  <div style={{ padding: 18, borderRadius: 14, background: '#F2F0F0', textAlign: 'center', color: 'var(--color-text-secondary)' }}>
+                    <Award size={24} aria-hidden="true" style={{ margin: '0 auto', display: 'block' }} />
                     <div style={{ marginTop: 8, fontSize: 13 }}>No achievements yet.</div>
                   </div>
                 )}
@@ -376,7 +375,6 @@ function ProfileStat({ icon, value, label, accent }: { icon: React.ReactNode; va
             fontSize: 10,
             letterSpacing: '0.18em',
             textTransform: 'uppercase',
-            opacity: 0.85,
             marginTop: 4,
           }}
         >
