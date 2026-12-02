@@ -3,8 +3,8 @@
  * (WP-07). Every data hook is mocked; each test sets only what it needs.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { render, screen, fireEvent } from '@testing-library/react'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 
@@ -12,6 +12,9 @@ const m = vi.hoisted(() => ({
   user: {} as Record<string, unknown>,
   identity: undefined as unknown,
   today: {} as Record<string, unknown>,
+  roll: vi.fn(),
+  featuredPack: undefined as unknown,
+  inProgress: undefined as unknown,
 }))
 
 vi.mock('@/features/auth', () => ({ useAuth: () => ({ user: m.user }) }))
@@ -19,8 +22,8 @@ vi.mock('@/features/profile', () => ({ usePublicIdentity: () => ({ data: m.ident
 vi.mock('@/components/FlowAppShell', () => ({ FlowAppShell: ({ children }: { children: ReactNode }) => <>{children}</> }))
 vi.mock('@/features/insights', () => ({ useTodayAugmented: () => m.today, useTomorrowTeaser: () => ({}), useTasteProfile: () => ({}) }))
 vi.mock('@/features/streak', () => ({ useStreak: () => ({}) }))
-vi.mock('@/features/mystery-box', () => ({ useRollMysteryBox: () => ({ mutate: vi.fn(), isPending: false }) }))
-vi.mock('@/features/packs', () => ({ useFeaturedPack: () => ({}), usePacksInProgress: () => ({}) }))
+vi.mock('@/features/mystery-box', () => ({ useRollMysteryBox: () => ({ mutate: m.roll, isPending: false }) }))
+vi.mock('@/features/packs', () => ({ useFeaturedPack: () => ({ data: m.featuredPack }), usePacksInProgress: () => ({ data: m.inProgress }) }))
 vi.mock('@/features/jokes', () => ({ useJokeSearch: () => ({}) }))
 vi.mock('@/features/saved-jokes', () => ({ useSaveJoke: () => ({ mutate: vi.fn() }) }))
 vi.mock('@/features/daily-joke', () => ({ useDailyJokeHistory: () => ({}) }))
@@ -30,11 +33,19 @@ import { FlowCanvasPage } from './FlowCanvasPage'
 
 const newStudent = { first_name: '', username: 'ani.karapetyan.2026@overnight.invalid', email: 'ani.karapetyan.2026@overnight.invalid' }
 
+function Where() {
+  const location = useLocation()
+  return <div data-testid="location">{location.pathname + location.search}</div>
+}
+
 function renderHome() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter>
-        <FlowCanvasPage />
+      <MemoryRouter initialEntries={['/flow-canvas']}>
+        <Routes>
+          <Route path="/flow-canvas" element={<FlowCanvasPage />} />
+          <Route path="*" element={<Where />} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -44,6 +55,9 @@ beforeEach(() => {
   m.user = newStudent
   m.identity = undefined
   m.today = {}
+  m.roll = vi.fn()
+  m.featuredPack = undefined
+  m.inProgress = undefined
 })
 
 describe('home greeting (VIS-001)', () => {
@@ -68,5 +82,29 @@ describe('home greeting (VIS-001)', () => {
     const greeting = screen.getByText(/^Good (morning|afternoon|evening),/).closest('h1, h2') as HTMLElement
     expect(greeting.style.overflowWrap).toBe('anywhere')
     expect((greeting.parentElement as HTMLElement).style.minWidth).toMatch(/^0(px)?$/)
+  })
+})
+
+describe('home quick actions (QA-009, COPY-007)', () => {
+  it('the hero Mystery box button rolls and opens the joke it lands on', () => {
+    m.roll.mockImplementation((_: unknown, opts: { onSuccess: (d: unknown) => void }) => opts.onSuccess({ joke: { id: 4242 } }))
+    renderHome()
+    fireEvent.click(screen.getByRole('button', { name: /mystery box/i }))
+    expect(m.roll).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('location').textContent).toBe('/jokes/4242?source=mystery')
+  })
+
+  it('shows no dead Yesterday, Skip, Save list or taste-profile buttons', () => {
+    m.featuredPack = { slug: 'office-banter-tuesday', title: 'Office banter Tuesday', description: 'Desk jokes.', jokes: [] }
+    m.inProgress = [{ slug: 'office-banter-tuesday', title: 'Office banter Tuesday', joke_count: 5, user_progress: { last_read_entry: 2, total_entries: 5 } }]
+    renderHome()
+    // The pack sections did render…
+    expect(screen.getByRole('link', { name: /continue/i })).toHaveAttribute('href', '/packs/office-banter-tuesday')
+    // …and call the weekly object a pack.
+    expect(screen.getByRole('link', { name: /read pack/i })).toHaveAttribute('href', '/packs/office-banter-tuesday')
+    expect(screen.queryByRole('link', { name: /read collection/i })).toBeNull()
+    for (const label of [/yesterday/i, /^skip$/i, /save list/i, /taste profile/i]) {
+      expect(screen.queryByRole('button', { name: label })).toBeNull()
+    }
   })
 })

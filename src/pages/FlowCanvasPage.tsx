@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
-import { Bookmark, BookmarkCheck, Share2, History, Dice5, Sparkles, ArrowRight, Music } from 'lucide-react'
+import { Link, useNavigate } from 'react-router'
+import { Bookmark, BookmarkCheck, Share2, Dice5, Sparkles, ArrowRight, Music } from 'lucide-react'
 import { useAuth } from '@/features/auth'
 import { FlowJokeCard } from '@/components/FlowJokeCard'
 import { jokeToFlowData } from '@/components/flowJokeData'
@@ -51,6 +51,9 @@ export function FlowCanvasPage() {
   const [revealedJokeId, setRevealedJokeId] = useState<number | null>(null)
   const [savedJokeId, setSavedJokeId] = useState<number | null>(null)
   const saveJoke = useSaveJoke()
+  // One roll mutation shared by the hero "Mystery box" button and the
+  // Mystery box card, so both show the same pending state (QA-009).
+  const mystery = useMysteryRoll()
 
   // Real-API data sources for the Today hub.
   const { data: today, isLoading: loadingToday, isError: todayError, error: todayErrorDetail } = useTodayAugmented()
@@ -108,11 +111,16 @@ export function FlowCanvasPage() {
               </p>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" className="btn-flow-ghost" style={{ height: isMobile ? 44 : undefined }}>
-                <History size={14} /> Yesterday
-              </button>
-              <button type="button" className="btn-flow-ghost" style={{ height: isMobile ? 44 : undefined }}>
-                <Dice5 size={14} /> Mystery box{' '}
+              {/* "Yesterday" had no destination yet; hidden until one exists (QA-009). */}
+              <button
+                type="button"
+                className="btn-flow-ghost"
+                onClick={mystery.roll}
+                disabled={mystery.isPending}
+                aria-busy={mystery.isPending || undefined}
+                style={{ height: isMobile ? 44 : undefined }}
+              >
+                <Dice5 size={14} /> {mystery.isPending ? 'Rolling…' : 'Mystery box'}{' '}
                 <span className="tag-flow lime" style={{ marginLeft: 6 }}>
                   FREE
                 </span>
@@ -229,7 +237,7 @@ export function FlowCanvasPage() {
             {/* Right rail: streak + mystery box + tomorrow teaser */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
               <StreakRail days={streak?.current_count ?? 0} streakState={streak} />
-              <MysteryBox />
+              <MysteryBox roll={mystery.roll} isPending={mystery.isPending} />
               <TomorrowTeaser tomorrow={tomorrow} />
             </div>
           </div>
@@ -662,19 +670,20 @@ function StreakRail({ days, streakState }: { days: number; streakState: ReturnTy
   )
 }
 
-function MysteryBox() {
-  const roll = useRollMysteryBox()
-
-  const handleRoll = () => {
-    if (roll.isPending) return
-    roll.mutate(undefined, {
-      onSuccess: (data) => {
-        // For now, just navigate to the joke detail. Phase 7 introduces a modal.
-        window.location.href = `/jokes/${data.joke.id}?source=mystery`
-      },
+/** Roll the mystery box and open the joke it lands on. */
+function useMysteryRoll() {
+  const mutation = useRollMysteryBox()
+  const navigate = useNavigate()
+  const roll = () => {
+    if (mutation.isPending) return
+    mutation.mutate(undefined, {
+      onSuccess: (data) => navigate(`/jokes/${data.joke.id}?source=mystery`),
     })
   }
+  return { roll, isPending: mutation.isPending }
+}
 
+function MysteryBox({ roll, isPending }: { roll: () => void; isPending: boolean }) {
   return (
     <div style={{ padding: 24, borderRadius: 18, background: '#FFC965', color: '#5F4200', position: 'relative', overflow: 'hidden' }}>
       <span className="eyebrow-mono" style={{ color: '#5F4200' }}>
@@ -698,8 +707,8 @@ function MysteryBox() {
       </p>
       <button
         type="button"
-        onClick={handleRoll}
-        disabled={roll.isPending}
+        onClick={roll}
+        disabled={isPending}
         style={{
           background: '#5F4200',
           color: '#FFC965',
@@ -710,14 +719,14 @@ function MysteryBox() {
           fontFamily: 'var(--font-sans)',
           fontWeight: 700,
           fontSize: 14,
-          cursor: roll.isPending ? 'wait' : 'pointer',
-          opacity: roll.isPending ? 0.5 : 1,
+          cursor: isPending ? 'wait' : 'pointer',
+          opacity: isPending ? 0.5 : 1,
           display: 'inline-flex',
           alignItems: 'center',
           gap: 8,
         }}
       >
-        <Dice5 size={14} /> {roll.isPending ? 'Rolling…' : 'Roll'}
+        <Dice5 size={14} /> {isPending ? 'Rolling…' : 'Roll'}
       </button>
     </div>
   )
@@ -801,10 +810,8 @@ function ContinueBanner({ pack }: { pack?: { slug: string; title: string; joke_c
           Finish <em className="wink">"{pack.title}"</em> — {remaining} {remaining === 1 ? 'joke' : 'jokes'} left.
         </div>
       </div>
+      {/* "Skip" had no behaviour; hidden until dismissing a pack exists (QA-009). */}
       <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" className="btn-flow-ghost" style={{ height: 42, fontSize: 13 }}>
-          <History size={14} /> Skip
-        </button>
         <Link to={`/packs/${pack.slug}`} className="btn-flow-primary" style={{ height: 42, fontSize: 13, textDecoration: 'none' }}>
           Continue <ArrowRight size={14} />
         </Link>
@@ -1175,28 +1182,9 @@ function TopJokestersAndSpecial({
                 textDecoration: 'none',
               }}
             >
-              Read collection <ArrowRight size={14} />
+              Read pack <ArrowRight size={14} />
             </Link>
-            <button
-              type="button"
-              style={{
-                height: 44,
-                padding: '0 24px',
-                background: 'transparent',
-                color: '#5F4200',
-                border: '1px solid #5F4200',
-                borderRadius: 9999,
-                fontFamily: 'var(--font-sans)',
-                fontWeight: 600,
-                fontSize: 13,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
-            >
-              <Bookmark size={14} /> Save list
-            </button>
+            {/* "Save list" had no behaviour; hidden until packs can be saved (QA-009). */}
           </div>
         </div>
         <div
@@ -1398,13 +1386,8 @@ function StatsRow({
             )
           })}
         </div>
-        <button
-          type="button"
-          className="btn-flow-ghost"
-          style={{ marginTop: 18, height: 40, fontSize: 13, width: '100%', justifyContent: 'center' }}
-        >
-          See full taste profile <ArrowRight size={14} />
-        </button>
+        {/* "See full taste profile" had no behaviour and no page shows a fuller
+            taste profile yet (/profile has none), so it is hidden (QA-009). */}
       </div>
     </div>
   )
