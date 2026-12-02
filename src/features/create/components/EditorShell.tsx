@@ -82,7 +82,7 @@ export function EditorShell({
             fontSize: 14,
             fontWeight: mobilePane === 'edit' ? 700 : 400,
             background: mobilePane === 'edit' ? '#fff' : 'transparent',
-            color: mobilePane === 'edit' ? '#1A1A1A' : '#6B7280',
+            color: mobilePane === 'edit' ? '#1A1A1A' : 'var(--color-text-secondary)',
             cursor: 'pointer',
             boxShadow: mobilePane === 'edit' ? '0 1px 4px rgba(0,0,0,0.08)' : 'none',
           }}
@@ -101,7 +101,7 @@ export function EditorShell({
             fontSize: 14,
             fontWeight: mobilePane === 'preview' ? 700 : 400,
             background: mobilePane === 'preview' ? '#fff' : 'transparent',
-            color: mobilePane === 'preview' ? '#1A1A1A' : '#6B7280',
+            color: mobilePane === 'preview' ? '#1A1A1A' : 'var(--color-text-secondary)',
             cursor: 'pointer',
             boxShadow: mobilePane === 'preview' ? '0 1px 4px rgba(0,0,0,0.08)' : 'none',
           }}
