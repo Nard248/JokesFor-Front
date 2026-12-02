@@ -10,6 +10,7 @@ import { useBrowseSelection } from '@/features/discovery/context'
 import { EMPTY_SELECTION, selectionParams, selectionUrl } from '@/features/discovery/selection'
 import { useDiscoveryStore } from '@/features/discovery/store'
 import { usePagedJokes } from '@/features/discovery/usePagedJokes'
+import { useFormats } from '@/features/create/queries'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
 
 /**
@@ -17,9 +18,9 @@ import { useBreakpoint } from '@/hooks/useBreakpoint'
  * Per Docs/JokesFor/parts/flow-screens.jsx (07 · EXPLORE).
  *
  * Three filter axes:
- *   - FORMAT  ("how it lands"): one-liner, setup, knock, story, anti, observ
+ *   - FORMAT  ("how it lands"): every format from /formats/ (text and media)
  *   - THEME   ("what it's about"): work, family, food, tech, school, …
- *   - CATEGORY ("how it feels"): wholesome, office, dad, kid, nerd, surreal, dark, edgy
+ *   - CATEGORY ("how it feels"): wholesome, office, dad, puns, nerd, surreal, dark, edgy
  *
  * Results render as a 3-column masonry of FlowJokeCard. Stack any chips.
  */
@@ -28,6 +29,7 @@ export function ExplorePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { isMobile, isTablet } = useBreakpoint()
   const masonryCols = isMobile ? 1 : isTablet ? 2 : 3
+  const formats = useFormatOptions()
   // The URL owns the filters (as SearchPage does), so refresh, Back from a
   // joke and shared links keep them. Values are backend slugs, comma-joined.
   const fmts = useMemo(() => splitSlugs(searchParams.get('joke_format')), [searchParams])
@@ -166,7 +168,7 @@ export function ExplorePage() {
             }}
           >
             <FilterRow label="Format" sub="How it lands" eyebrowColor="#1A1A1A" isMobile={isMobile}>
-              {FORMATS.map((f) => (
+              {formats.map((f) => (
                 <ChipFilter
                   key={f.id}
                   active={fmts.includes(f.id)}
@@ -216,7 +218,7 @@ export function ExplorePage() {
               <>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {fmts.map((id) => {
-                    const f = FORMATS.find((x) => x.id === id)
+                    const f = formats.find((x) => x.id === id)
                     return (
                       <Chip
                         key={'f' + id}
@@ -518,10 +520,31 @@ function splitSlugs(value: string | null): string[] {
 // when the adapter gets backend wiring.
 // ──────────────────────────────────────────────────────────────────────────
 
-// `id` is the backend joke_format slug written to the URL and sent to the API.
-const FORMATS: { id: string; label: string }[] = ([
-  'oneliner', 'setup', 'knock', 'story', 'anti', 'observ',
-] as FlowJokeFormat[]).map((f) => ({ id: FLOW_FORMAT_TO_BACKEND_SLUG[f], label: FORMAT_LABEL[f] }))
+// Display order for the format chips: text formats first, then media. `id` is
+// the backend joke_format slug written to the URL and sent to the API.
+const FORMAT_ORDER: FlowJokeFormat[] = ['oneliner', 'setup', 'knock', 'story', 'anti', 'observ', 'image', 'audio', 'video']
+const FALLBACK_FORMATS: FormatOption[] = FORMAT_ORDER.map((f) => ({ id: FLOW_FORMAT_TO_BACKEND_SLUG[f], label: FORMAT_LABEL[f] }))
+
+interface FormatOption { id: string; label: string }
+
+/**
+ * Every format the server publishes (all 9, media included), in FORMAT_ORDER
+ * with any new server format last. Until /formats/ answers, or if it fails,
+ * the local list of the same 9 keeps the chips usable.
+ */
+function useFormatOptions(): FormatOption[] {
+  const { data } = useFormats()
+  return useMemo(() => {
+    if (!data?.length) return FALLBACK_FORMATS
+    const rank = (slug: string) => {
+      const index = FORMAT_ORDER.indexOf(slug as FlowJokeFormat)
+      return index === -1 ? FORMAT_ORDER.length : index
+    }
+    return [...data]
+      .sort((a, b) => rank(a.slug) - rank(b.slug))
+      .map((format) => ({ id: FLOW_FORMAT_TO_BACKEND_SLUG[format.slug] ?? format.slug, label: format.name }))
+  }, [data])
+}
 
 const THEMES = [
   { id: 'work', label: 'Work' },
@@ -539,14 +562,14 @@ const THEMES = [
 ]
 
 // `id` is the exact backend tone slug sent as `tones`. Verified against
-// /jokes/?tones=… — `office`/`kid` returned 0 rows, the real slugs are
-// `office-proper` (10) and `kid-safe` (22).
+// /jokes/?tones=… — `office` returned 0 rows, the real slug is
+// `office-proper`. `kid-safe` is not offered: audience suitability is an age
+// rating, not a category (decisions.md D-09, display-only).
 const CATEGORIES = [
   { id: 'wholesome', label: 'Wholesome' },
   { id: 'office-proper', label: 'Office-proper' },
   { id: 'dad', label: 'Dad' },
   { id: 'puns', label: 'Puns' },
-  { id: 'kid-safe', label: 'Kid-safe' },
   { id: 'nerd', label: 'Nerd' },
   { id: 'surreal', label: 'Surreal' },
   { id: 'dark', label: 'Dark' },

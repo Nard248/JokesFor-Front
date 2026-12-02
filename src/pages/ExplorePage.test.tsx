@@ -27,6 +27,23 @@ vi.mock('@/features/jokes', () => ({
   useJokeSearch: (params: JokeSearchParams) => mockUseJokeSearch(params),
 }))
 
+// /formats/ as the server returns it (alphabetical by name, all 9 formats).
+const SERVER_FORMATS = [
+  { id: 5, name: 'Anti-joke', slug: 'anti' },
+  { id: 9, name: 'Audio', slug: 'audio' },
+  { id: 7, name: 'Image', slug: 'image' },
+  { id: 3, name: 'Knock-knock', slug: 'knock' },
+  { id: 6, name: 'Observational', slug: 'observ' },
+  { id: 1, name: 'One-liner', slug: 'oneliner' },
+  { id: 2, name: 'Setup → Punchline', slug: 'setup' },
+  { id: 4, name: 'Story', slug: 'story' },
+  { id: 8, name: 'Video', slug: 'video' },
+]
+const mockUseFormats = vi.fn()
+vi.mock('@/features/create/queries', () => ({
+  useFormats: () => mockUseFormats(),
+}))
+
 import { ExplorePage } from './ExplorePage'
 
 function makeJoke(id: number): Joke {
@@ -72,6 +89,7 @@ function lastParams(): JokeSearchParams {
 beforeEach(() => {
   vi.clearAllMocks()
   useDiscoveryStore.getState().setSelection(EMPTY_SELECTION)
+  mockUseFormats.mockReturnValue({ data: SERVER_FORMATS, isLoading: false, isError: false })
   mockUseJokeSearch.mockReturnValue({
     data: page([makeJoke(11), makeJoke(12)]),
     isLoading: false,
@@ -131,13 +149,39 @@ describe('ExplorePage — real backend search', () => {
     expect(lastParams().tones).toBe('puns')
   })
 
-  it('sends the REAL tone slug for remapped Category chips (office-proper / kid-safe)', () => {
+  it('sends the REAL tone slug for remapped Category chips (office-proper)', () => {
     renderPage()
-    // These chips used to send `office` / `kid`, which return 0 rows.
+    // This chip used to send `office`, which returns 0 rows.
     fireEvent.click(screen.getByRole('button', { name: 'Office-proper' }))
     expect(lastParams().tones).toBe('office-proper')
-    fireEvent.click(screen.getByRole('button', { name: 'Kid-safe' }))
-    expect(lastParams().tones).toBe('office-proper,kid-safe')
+    fireEvent.click(screen.getByRole('button', { name: 'Dad' }))
+    expect(lastParams().tones).toBe('office-proper,dad')
+  })
+
+  it('does not offer Kid-safe as a category: it is an age rating (D-09)', () => {
+    renderPage()
+    expect(screen.queryByRole('button', { name: 'Kid-safe' })).toBeNull()
+    expect(screen.getByText('Category')).toBeInTheDocument()
+  })
+
+  it('offers all 9 formats from /formats/, media included, and filters on them', () => {
+    renderPage()
+    for (const name of ['One-liner', 'Setup → Punchline', 'Knock-knock', 'Story', 'Anti-joke', 'Observational', 'Image', 'Audio', 'Video']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Video' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Image' }))
+    expect(lastParams().joke_format).toBe('video,image')
+  })
+
+  it('keeps every format chip usable when /formats/ fails', () => {
+    mockUseFormats.mockReturnValue({ data: undefined, isLoading: false, isError: true })
+    renderPage()
+    for (const name of ['One-liner', 'Knock-knock', 'Image', 'Audio', 'Video']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Audio' }))
+    expect(lastParams().joke_format).toBe('audio')
   })
 
   it('renders a loading skeleton while fetching', () => {
