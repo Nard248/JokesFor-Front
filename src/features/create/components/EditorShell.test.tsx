@@ -114,4 +114,9 @@ describe('EditorShell heading and footer', () => {
     render(<EditorShell {...makeProps()} />)
     expect(screen.getByTestId('editor-footer').style.position).toBe('')
   })
+
+  it('the inactive Edit/Preview toggle uses the secondary text token (contrast >= 4.5:1 on its grey track)', () => {
+    render(<EditorShell {...makeProps()} />)
+    expect(screen.getByRole('button', { name: /^preview$/i }).style.color).toBe('var(--color-text-secondary)')
+  })
 })
