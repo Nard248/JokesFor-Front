@@ -47,12 +47,15 @@ interface FlowJokeCardProps {
    * has a numeric backend id) the card logs a real impression once it's seen
    * and a real reveal when the punchline is uncovered. */
   source?: TelemetrySource
+  /** Hide the reaction row and Save/Share footer when the page around the
+   * card already offers them (the joke page hero). */
+  hideActions?: boolean
 }
 
 /** Formats whose payoff starts hidden behind a tap-to-reveal. */
 const REVEAL_FORMATS = new Set<string>(['setup', 'image', 'video', 'audio'])
 
-export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeCardProps) {
+export function FlowJokeCard({ joke, big = false, className, source, hideActions = false }: FlowJokeCardProps) {
   const skin = SKIN[joke.fmt] ?? SKIN.setup
   const saveJoke = useSaveJoke()
   const unsaveJoke = useUnsaveJoke()
@@ -68,7 +71,7 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
   // Saved state comes from the server (one shared index for every card), so it
   // survives a reload. A tap shows its result at once; the optimistic value is
   // dropped as soon as the server answer it was based on changes.
-  const savedIndex = useSavedJokeIndex(isAuthenticated && numericId !== undefined)
+  const savedIndex = useSavedJokeIndex(isAuthenticated && numericId !== undefined && !hideActions)
   const savedRowId = numericId !== undefined ? savedIndex.data?.[numericId] : undefined
   const [optimistic, setOptimistic] = useState<{ saved: boolean; basis: number | undefined } | null>(null)
   const saved = optimistic && optimistic.basis === savedRowId ? optimistic.saved : savedRowId !== undefined
@@ -241,7 +244,7 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
       </div>
 
       {/* Reaction row: only for real jokes with numeric IDs (skip previews/mocks). */}
-      {typeof joke.id === 'number' && (
+      {!hideActions && typeof joke.id === 'number' && (
         <ReactionRow
           jokeId={joke.id}
           isAnti={isAnti}
@@ -253,6 +256,7 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
       {/* Footer: actions. Engagement stat literals were removed — the card has
           no real per-joke laugh/save counts yet, so showing them would be fake.
           The reaction row above shows the real counts. */}
+      {!hideActions && (
       <footer lang="en"
         style={{
           display: 'flex',
@@ -310,6 +314,7 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
           </button>
         </div>
       </footer>
+      )}
       {prompt && <SignUpPrompt action={prompt} onClose={() => setPrompt(null)} />}
     </article>
   )

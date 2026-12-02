@@ -354,7 +354,7 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
         {/* Body */}
         {locked ? (
           (joke.media?.length ?? 0) > 0 ? (
-            flowData ? <FlowJokeCard joke={flowData} big source={source} /> : null
+            flowData ? <FlowJokeCard joke={flowData} big source={source} hideActions /> : null
           ) : (
           <div data-testid="detail-locked">
             {joke.setup && (
@@ -400,7 +400,7 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
           </div>
           )
         ) : (joke.media?.length ?? 0) > 0 ? (
-          flowData ? <FlowJokeCard joke={flowData} big source={source} /> : null
+          flowData ? <FlowJokeCard joke={flowData} big source={source} hideActions /> : null
         ) : joke.setup && joke.punchline ? (
           <>
             <span lang="en" className="eyebrow-mono" style={{ color: '#6A1CF6' }}>
@@ -436,7 +436,7 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
             </div>
           </>
         ) : joke.lines && joke.lines.length > 0 && flowData ? (
-          <FlowJokeCard joke={flowData} big />
+          <FlowJokeCard joke={flowData} big hideActions />
         ) : (
           <div
             style={{

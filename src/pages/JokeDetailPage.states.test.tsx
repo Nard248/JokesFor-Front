@@ -250,3 +250,30 @@ describe('JokeDetailPage — "Why you got this one" (COPY-003)', () => {
     expect(screen.queryByText(/the obvious/i)).toBeNull()
   })
 })
+
+describe('JokeDetailPage — one set of actions (UXR-022)', () => {
+  const knock = {
+    ...JOKE,
+    setup: null,
+    punchline: null,
+    text: 'Knock knock.',
+    format: { id: 5, name: 'Knock-knock', slug: 'knock' },
+    lines: ['Knock knock.', "Who's there?", 'Lettuce.', 'Lettuce who?', "Lettuce in, it's cold!"],
+  }
+  const image = {
+    ...JOKE,
+    punchline: null,
+    format: { id: 6, name: 'Image', slug: 'image' },
+    media: [{ kind: 'image', url: 'https://cdn.example.com/a.jpg', width: 800, height: 600 }],
+  }
+
+  it.each([['knock-knock', knock], ['image', image]])('a %s joke page has exactly one Save and one Share', async (_name, joke) => {
+    getJokeMock.mockResolvedValue({ data: joke })
+    renderPage()
+    await screen.findByRole('button', { name: 'Save to library' })
+    expect(screen.getAllByRole('button', { name: /^save/i })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: /^share/i })).toHaveLength(1)
+    // Reactions live in "How the internet laughed" only.
+    expect(screen.getAllByRole('button', { name: /LOL/ })).toHaveLength(1)
+  })
+})
