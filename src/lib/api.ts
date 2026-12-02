@@ -856,7 +856,9 @@ export interface CreatorOverview {
   published_jokes: number
   reach: number
   views: number
-  /** null when there are no views yet (no denominator). */
+  /** Share of impressions with a same-reader, same-day open. null when there are no impressions. */
+  open_rate?: number | null
+  /** Share of views that revealed the punchline. null when there are no views yet (no denominator). */
   payoff_rate: number | null
   reactions: number
   favorites: number

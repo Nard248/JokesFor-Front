@@ -403,7 +403,8 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
             gap: 12,
           }}
         >
-          <KpiCard label="Open rate" value={pct(overview.payoff_rate)} hero />
+          <KpiCard label="Open rate" value={pct(overview.open_rate)} hero />
+          <KpiCard label="Punchline reveal rate" value={pct(overview.payoff_rate)} />
           <KpiCard label="Reach" value={fmt(overview.reach)} />
           <KpiCard label="Views" value={fmt(overview.views)} />
           <KpiCard label="Reactions" value={fmt(overview.reactions)} />
@@ -611,7 +612,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
                       { label: 'Reactions', val: fmt(joke.reactions) },
                       { label: 'Saves', val: fmt(joke.saves) },
                       { label: 'Share initiations', val: fmt(joke.shares) },
-                      { label: 'Open rate', val: pct(joke.payoff_rate) },
+                      { label: 'Punchline reveal rate', val: pct(joke.payoff_rate) },
                       { label: 'Avg visible sample', val: secs(joke.avg_read_seconds) },
                       { label: 'Dwell rate', val: pct(joke.read_rate) },
                       // Wave-2 watch-time telemetry (media jokes only). The backend

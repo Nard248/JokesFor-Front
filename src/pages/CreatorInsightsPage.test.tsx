@@ -415,3 +415,39 @@ it('withholds unavailable content text without presenting a purchase gate', () =
   expect(screen.getByText('Content unavailable with current safety settings.')).toBeInTheDocument()
   expect(screen.queryByText(/subscribe to unlock/i)).not.toBeInTheDocument()
 })
+
+/** The value rendered in the KPI tile with this exact label (the KPI grid precedes the per-joke chips). */
+function kpiValue(label: string): string | null | undefined {
+  const [labelEl] = screen.getAllByText(label, { exact: true })
+  return labelEl.nextElementSibling?.textContent
+}
+
+function withData(data: Partial<CreatorInsights>) {
+  mockUseCreatorInsights.mockReturnValue({
+    data: { ...MOCK_DATA, ...data }, isLoading: false, isError: false, error: null, refetch: vi.fn(),
+  })
+}
+
+describe('Creator insight metric binding (UXC-007 / SWARM-010)', () => {
+  it('binds "Open rate" to open_rate and shows payoff_rate as "Punchline reveal rate"', () => {
+    withData({ overview: { ...MOCK_DATA.overview, open_rate: 0.513, payoff_rate: 0.249 } })
+    render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
+    expect(kpiValue('Open rate')).toBe('51%')
+    expect(kpiValue('Punchline reveal rate')).toBe('25%')
+  })
+
+  it('labels the per-joke payoff_rate chip "Punchline reveal rate", not "Open rate"', () => {
+    withData({ overview: { ...MOCK_DATA.overview, open_rate: 0.513 } })
+    render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
+    // One KPI tile plus one chip per top joke.
+    expect(screen.getAllByText('Punchline reveal rate')).toHaveLength(1 + MOCK_DATA.top_jokes.length)
+    expect(screen.getAllByText('Open rate')).toHaveLength(1)
+    expect(screen.getByText('70%')).toBeInTheDocument() // first joke payoff_rate 0.7
+  })
+
+  it('shows an em-dash for Open rate when open_rate is missing or null', () => {
+    withData({ overview: { ...MOCK_DATA.overview, open_rate: null } })
+    render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
+    expect(kpiValue('Open rate')).toBe('—')
+  })
+})
