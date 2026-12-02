@@ -79,6 +79,9 @@ export function BillingPage() {
   const hasLiveSubscription = sub ? LIVE_PAID_STATUSES.includes(sub.status) : false
   const canManageBilling = hasLiveSubscription || !!sub?.stripe_customer_id
   const availablePlans = (plansQuery.data ?? []).filter((plan) => plan.slug !== 'supporter')
+  // When the user's own plan card is on screen it already lists what they
+  // have, so the "Your creator tools" panel does not repeat that list.
+  const currentPlanCardShown = !plansQuery.isError && availablePlans.some((plan) => plan.slug === currentPlanSlug)
 
   // Human-friendly line describing the subscription's renewal / cancellation state.
   const subscriptionStatusLine = (() => {
@@ -367,7 +370,7 @@ export function BillingPage() {
 
           {/* Entitlements */}
           {!isLoading && entitlementsQuery.data && (
-            <EntitlementsPanel entitlements={entitlementsQuery.data} />
+            <EntitlementsPanel entitlements={entitlementsQuery.data} showFeatures={!currentPlanCardShown} />
           )}
         </div>
       </FlowAppShell>
@@ -397,7 +400,10 @@ function PlanCard({
   onManage: () => void
 }) {
   const isFree = plan.slug === 'free'
+  const displayName = planDisplayName(plan.slug, plan.name)
   const priceLabel = plan.amount_display?.trim() || (isFree ? 'Free' : '—')
+  // "Free" as the title and again as the price says nothing new.
+  const showPrice = priceLabel.toLowerCase() !== displayName.trim().toLowerCase()
 
   return (
     <div
@@ -446,22 +452,24 @@ function PlanCard({
             letterSpacing: '-0.01em',
           }}
         >
-          {planDisplayName(plan.slug, plan.name)}
+          {displayName}
         </div>
         <div style={{ fontSize: 13, color: '#52525B', marginTop: 4 }}>{plan.description}</div>
       </div>
 
-      <div
-        style={{
-          fontFamily: 'var(--font-display)',
-          fontWeight: 800,
-          fontSize: 28,
-          color: isCurrent ? '#6A1CF6' : '#1A1A1A',
-        }}
-        data-testid={`plan-price-${plan.slug}`}
-      >
-        {priceLabel}
-      </div>
+      {showPrice && (
+        <div
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontWeight: 800,
+            fontSize: 28,
+            color: isCurrent ? '#6A1CF6' : '#1A1A1A',
+          }}
+          data-testid={`plan-price-${plan.slug}`}
+        >
+          {priceLabel}
+        </div>
+      )}
 
       {/* Feature list */}
       <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -506,15 +514,17 @@ function PlanCard({
       ) : hasLiveSubscription ? (
         // A live paid subscription already exists — never open a second checkout.
         // Route plan changes (and downgrades) through the Customer Portal.
+        // Secondary on purpose: the page's one primary is "Manage billing" in
+        // the subscription strip, not a card for a plan the user is not on.
         <button
           type="button"
           onClick={onManage}
           disabled={isManaging}
-          className="btn-flow-primary"
+          className="btn-flow-ghost"
           style={{ width: '100%', height: 44, fontSize: 14, marginTop: 4 }}
           data-testid={`manage-plan-btn-${plan.slug}`}
         >
-          {isManaging ? 'Opening…' : 'Manage subscription'}
+          {isManaging ? 'Opening…' : isFree ? 'Downgrade in billing portal' : 'Switch in billing portal'}
         </button>
       ) : !isFree && plan.purchase_available !== true ? (
         <div>
@@ -541,7 +551,9 @@ function PlanCard({
 // EntitlementsPanel
 // ────────────────────────────────────────────────────────────────────────────
 
-function EntitlementsPanel({ entitlements }: { entitlements: BillingEntitlements }) {
+function EntitlementsPanel({ entitlements, showFeatures }: { entitlements: BillingEntitlements; showFeatures: boolean }) {
+  const toolLimits = Object.entries(entitlements.limits).filter(([key]) => !SERVICE_LIMITS.has(key))
+  const hasList = showFeatures || toolLimits.length > 0
   return (
     <section
       data-testid="entitlements-panel"
@@ -553,7 +565,7 @@ function EntitlementsPanel({ entitlements }: { entitlements: BillingEntitlements
         borderRadius: 24,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, marginBottom: 18 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, marginBottom: hasList ? 18 : 0 }}>
         <div
           style={{
             width: 40,
@@ -588,9 +600,9 @@ function EntitlementsPanel({ entitlements }: { entitlements: BillingEntitlements
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
-        {/* Features */}
-        <div>
+      {hasList && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
+        {/* Features — only when no plan card above already lists them. */}
+        {showFeatures && <div>
           <div className="eyebrow-mono" style={{ marginBottom: 10 }}>
             Features
           </div>
@@ -610,15 +622,15 @@ function EntitlementsPanel({ entitlements }: { entitlements: BillingEntitlements
               </li>
             ))}
           </ul>
-        </div>
+        </div>}
 
         {/* Paid tool limits, when the server defines any. */}
-        {Object.keys(entitlements.limits).some((key) => !SERVICE_LIMITS.has(key)) && <div>
+        {toolLimits.length > 0 && <div>
           <div className="eyebrow-mono" style={{ marginBottom: 10 }}>
             Additional tool limits
           </div>
           <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {Object.entries(entitlements.limits).filter(([key]) => !SERVICE_LIMITS.has(key)).map(([key, val]) => (
+            {toolLimits.map(([key, val]) => (
               <li
                 key={key}
                 data-testid={`entitlement-limit-${key}`}
@@ -632,7 +644,7 @@ function EntitlementsPanel({ entitlements }: { entitlements: BillingEntitlements
             ))}
           </ul>
         </div>}
-      </div>
+      </div>}
     </section>
   )
 }

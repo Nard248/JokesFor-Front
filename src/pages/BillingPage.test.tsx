@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { BillingPlan, MySubscription, BillingEntitlements } from '@/features/billing'
@@ -157,8 +157,19 @@ describe('BillingPage', () => {
 
     it('renders amount_display for each plan without hardcoding prices', () => {
       render(<BillingPage />, { wrapper: makeWrapper() })
-      expect(screen.getByTestId('plan-price-free').textContent).toBe('Free')
       expect(screen.getByTestId('plan-price-creator_pro').textContent).toBe('$12.99 / mo')
+      // VIS-011: a price that only repeats the plan name ("Free" / "Free") is hidden.
+      expect(screen.queryByTestId('plan-price-free')).toBeNull()
+      expect(within(screen.getByTestId('plan-card-free')).getAllByText('Free')).toHaveLength(1)
+    })
+
+    it('still shows a free plan price when it says something the name does not', () => {
+      mockUseBillingPlans.mockReturnValue({
+        data: MOCK_PLANS.map((plan) => plan.slug === 'free' ? { ...plan, name: 'Starter', amount_display: 'Free' } : plan),
+        isLoading: false, isError: false,
+      })
+      render(<BillingPage />, { wrapper: makeWrapper() })
+      expect(screen.getByTestId('plan-price-free').textContent).toBe('Free')
     })
 
     it('shows "Current plan" badge on the active plan', () => {
@@ -329,10 +340,20 @@ describe('BillingPage', () => {
     })
 
     it('includes basic insights despite stale plan feature flags', () => {
+      // The current plan (Supporter) has no card, so the panel lists the features.
+      mockUseMySubscription.mockReturnValue({ data: MOCK_SUBSCRIPTION_ACTIVE, isLoading: false })
       render(<BillingPage />, { wrapper: makeWrapper() })
       expect(screen.getByTestId('entitlement-feature-creator_analytics')).toHaveTextContent('Included')
       expect(screen.queryByTestId('entitlement-feature-daily_joke_preview')).toBeNull()
       expect(screen.queryByTestId('entitlement-feature-mature_content_addon')).toBeNull()
+    })
+
+    it('does not repeat the feature list when the current plan card already shows it (VIS-011)', () => {
+      render(<BillingPage />, { wrapper: makeWrapper() })
+      expect(screen.getByTestId('entitlements-panel')).toBeInTheDocument()
+      expect(screen.queryByTestId('entitlement-feature-creator_analytics')).toBeNull()
+      // "Basic creator insights · Included" appears once per plan card, never a third time.
+      expect(screen.getAllByText('Basic creator insights · Included')).toHaveLength(2)
     })
 
     it('does not present service quotas as subscription benefits', () => {
@@ -444,5 +465,40 @@ describe('creator tooling benefit labels', () => {
     render(<BillingPage />, { wrapper: makeWrapper() })
     expect(screen.getByText('Creator Pro')).toBeInTheDocument()
     expect(screen.queryByText('Creator Pro (Monthly)')).not.toBeInTheDocument()
+  })
+})
+
+describe('billing button hierarchy (VIS-011, SWARM-035)', () => {
+  beforeEach(setupDefaults)
+
+  const PRO_SUBSCRIPTION: MySubscription = {
+    plan_slug: 'creator_pro',
+    plan_name: 'Creator Pro',
+    status: 'active',
+    current_period_end: '2026-12-20T00:00:00Z',
+    cancel_at_period_end: false,
+    stripe_customer_id: 'cus_pro',
+  }
+
+  it('a Creator Pro subscriber sees exactly one primary button: Manage billing', () => {
+    mockUseMySubscription.mockReturnValue({ data: PRO_SUBSCRIPTION, isLoading: false })
+    const { container } = render(<BillingPage />, { wrapper: makeWrapper() })
+    const primaries = container.querySelectorAll('.btn-flow-primary')
+    expect(primaries).toHaveLength(1)
+    expect(primaries[0]).toHaveTextContent('Manage billing')
+  })
+
+  it("the Free card's portal action is secondary and says where it goes", () => {
+    mockUseMySubscription.mockReturnValue({ data: PRO_SUBSCRIPTION, isLoading: false })
+    render(<BillingPage />, { wrapper: makeWrapper() })
+    const freeAction = screen.getByTestId('manage-plan-btn-free')
+    expect(freeAction).toHaveClass('btn-flow-ghost')
+    expect(freeAction).not.toHaveClass('btn-flow-primary')
+    expect(freeAction).toHaveTextContent('Downgrade in billing portal')
+  })
+
+  it('a free reader sees at most one primary button', () => {
+    const { container } = render(<BillingPage />, { wrapper: makeWrapper() })
+    expect(container.querySelectorAll('.btn-flow-primary').length).toBeLessThanOrEqual(1)
   })
 })
