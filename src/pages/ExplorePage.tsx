@@ -1,9 +1,9 @@
-import { useState, useMemo } from 'react'
+import { useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Search as SearchIcon, Dice5, Users } from 'lucide-react'
 import { FlowJokeCard } from '@/components/FlowJokeCard'
 import { jokeToFlowData } from '@/components/flowJokeData'
-import { type FlowJokeFormat, FLOW_FORMAT_TO_BACKEND_SLUG } from '@/components/jokeFormats'
+import { type FlowJokeFormat, FLOW_FORMAT_TO_BACKEND_SLUG, FORMAT_LABEL } from '@/components/jokeFormats'
 import { FlowAppShell } from '@/components/FlowAppShell'
 import type { JokeSearchParams } from '@/features/jokes'
 import { useBrowseSelection } from '@/features/discovery/context'
@@ -28,9 +28,23 @@ export function ExplorePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { isMobile, isTablet } = useBreakpoint()
   const masonryCols = isMobile ? 1 : isTablet ? 2 : 3
-  const [fmts, setFmts] = useState<Set<FlowJokeFormat>>(new Set())
-  const [themes, setThemes] = useState<Set<string>>(new Set())
-  const [cats, setCats] = useState<Set<string>>(new Set())
+  // The URL owns the filters (as SearchPage does), so refresh, Back from a
+  // joke and shared links keep them. Values are backend slugs, comma-joined.
+  const fmts = useMemo(() => splitSlugs(searchParams.get('joke_format')), [searchParams])
+  const themes = useMemo(() => splitSlugs(searchParams.get('context_tags')), [searchParams])
+  const cats = useMemo(() => splitSlugs(searchParams.get('tones')), [searchParams])
+  const toggleFilter = (key: FilterKey, value: string) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      const values = new Set(splitSlugs(prev.get(key)))
+      if (values.has(value)) values.delete(value)
+      else values.add(value)
+      if (values.size > 0) next.set(key, [...values].join(','))
+      else next.delete(key)
+      next.delete('page')
+      return next
+    }, { replace: true, preventScrollReset: true })
+  }
 
   // Build the real /jokes/ query from the three chip axes. `page` keeps the
   // query enabled even with no filters (so the default listing shows real
@@ -40,11 +54,9 @@ export function ExplorePage() {
   //   Category chips→ tones (comma slugs)
   const params = useMemo<JokeSearchParams>(() => {
     const p: JokeSearchParams = { ...selectionParams(selection), page_size: 30, ordering: '-created_at' }
-    if (fmts.size > 0) {
-      p.joke_format = Array.from(fmts).map((f) => FLOW_FORMAT_TO_BACKEND_SLUG[f]).join(',')
-    }
-    if (themes.size > 0) p.context_tags = Array.from(themes).join(',')
-    if (cats.size > 0) p.tones = Array.from(cats).join(',')
+    if (fmts.length > 0) p.joke_format = fmts.join(',')
+    if (themes.length > 0) p.context_tags = themes.join(',')
+    if (cats.length > 0) p.tones = cats.join(',')
     return p
   }, [fmts, themes, cats, selection])
 
@@ -53,13 +65,12 @@ export function ExplorePage() {
 
   const hasMore = jokes.length < totalCount
 
-  const activeCount = fmts.size + themes.size + cats.size + Object.values(selection).filter(Boolean).length
+  const activeCount = fmts.length + themes.length + cats.length + Object.values(selection).filter(Boolean).length
   const clearAll = () => {
-    setFmts(new Set())
-    setThemes(new Set())
-    setCats(new Set())
     useDiscoveryStore.getState().setSelection(EMPTY_SELECTION)
-    setSearchParams(selectionUrl(searchParams.toString(), EMPTY_SELECTION))
+    const next = selectionUrl(searchParams.toString(), EMPTY_SELECTION)
+    for (const key of FILTER_KEYS) next.delete(key)
+    setSearchParams(next, { replace: true, preventScrollReset: true })
   }
 
   return (
@@ -158,8 +169,8 @@ export function ExplorePage() {
               {FORMATS.map((f) => (
                 <ChipFilter
                   key={f.id}
-                  active={fmts.has(f.id)}
-                  onClick={() => toggleSet(setFmts, f.id)}
+                  active={fmts.includes(f.id)}
+                  onClick={() => toggleFilter('joke_format', f.id)}
                   color="#1A1A1A"
                   isMobile={isMobile}
                 >
@@ -171,8 +182,8 @@ export function ExplorePage() {
               {THEMES.map((t) => (
                 <ChipFilter
                   key={t.id}
-                  active={themes.has(t.id)}
-                  onClick={() => toggleSet(setThemes, t.id)}
+                  active={themes.includes(t.id)}
+                  onClick={() => toggleFilter('context_tags', t.id)}
                   color="#6A1CF6"
                   isMobile={isMobile}
                 >
@@ -184,8 +195,8 @@ export function ExplorePage() {
               {CATEGORIES.map((c) => (
                 <ChipFilter
                   key={c.id}
-                  active={cats.has(c.id)}
-                  onClick={() => toggleSet(setCats, c.id)}
+                  active={cats.includes(c.id)}
+                  onClick={() => toggleFilter('tones', c.id)}
                   color="#CAFD00"
                   isMobile={isMobile}
                 >
@@ -204,42 +215,42 @@ export function ExplorePage() {
             {activeCount > 0 && (
               <>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {Array.from(fmts).map((id) => {
+                  {fmts.map((id) => {
                     const f = FORMATS.find((x) => x.id === id)
                     return (
                       <Chip
                         key={'f' + id}
                         background="#1A1A1A"
                         color="#fff"
-                        onClick={() => toggleSet(setFmts, id)}
+                        onClick={() => toggleFilter('joke_format', id)}
                       >
-                        {f?.label} ✕
+                        {f?.label ?? id} ✕
                       </Chip>
                     )
                   })}
-                  {Array.from(themes).map((id) => {
+                  {themes.map((id) => {
                     const t = THEMES.find((x) => x.id === id)
                     return (
                       <Chip
                         key={'t' + id}
                         background="#6A1CF6"
                         color="#fff"
-                        onClick={() => toggleSet(setThemes, id)}
+                        onClick={() => toggleFilter('context_tags', id)}
                       >
-                        {t?.label} ✕
+                        {t?.label ?? id} ✕
                       </Chip>
                     )
                   })}
-                  {Array.from(cats).map((id) => {
+                  {cats.map((id) => {
                     const c = CATEGORIES.find((x) => x.id === id)
                     return (
                       <Chip
                         key={'c' + id}
                         background="#CAFD00"
                         color="#3A4A00"
-                        onClick={() => toggleSet(setCats, id)}
+                        onClick={() => toggleFilter('tones', id)}
                       >
-                        {c?.label} ✕
+                        {c?.label ?? id} ✕
                       </Chip>
                     )
                   })}
@@ -494,13 +505,12 @@ function EmptyState({ onClear }: { onClear: () => void }) {
 // Helpers
 // ──────────────────────────────────────────────────────────────────────────
 
-function toggleSet<T>(setter: (updater: (prev: Set<T>) => Set<T>) => void, value: T) {
-  setter((prev) => {
-    const next = new Set(prev)
-    if (next.has(value)) next.delete(value)
-    else next.add(value)
-    return next
-  })
+const FILTER_KEYS = ['joke_format', 'context_tags', 'tones'] as const
+type FilterKey = typeof FILTER_KEYS[number]
+
+/** A comma list from the URL → unique, trimmed slugs in the order chosen. */
+function splitSlugs(value: string | null): string[] {
+  return [...new Set((value ?? '').split(',').map((slug) => slug.trim()).filter(Boolean))]
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -508,14 +518,10 @@ function toggleSet<T>(setter: (updater: (prev: Set<T>) => Set<T>) => void, value
 // when the adapter gets backend wiring.
 // ──────────────────────────────────────────────────────────────────────────
 
-const FORMATS: { id: FlowJokeFormat; label: string }[] = [
-  { id: 'oneliner', label: 'One-liner' },
-  { id: 'setup', label: 'Setup → Punchline' },
-  { id: 'knock', label: 'Knock-knock' },
-  { id: 'story', label: 'Story' },
-  { id: 'anti', label: 'Anti-joke' },
-  { id: 'observ', label: 'Observational' },
-]
+// `id` is the backend joke_format slug written to the URL and sent to the API.
+const FORMATS: { id: string; label: string }[] = ([
+  'oneliner', 'setup', 'knock', 'story', 'anti', 'observ',
+] as FlowJokeFormat[]).map((f) => ({ id: FLOW_FORMAT_TO_BACKEND_SLUG[f], label: FORMAT_LABEL[f] }))
 
 const THEMES = [
   { id: 'work', label: 'Work' },
