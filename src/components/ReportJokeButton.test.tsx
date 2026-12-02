@@ -80,4 +80,25 @@ describe('ReportJokeButton', () => {
     })
     expect(screen.queryByText('Report this joke')).toBeNull()
   })
+
+  // VIS-019 / MOB-006: a bare 32px flag icon next to 48px labelled pills.
+  it('the trigger is a labelled 44px pill', () => {
+    render(<ReportJokeButton jokeId={5} />)
+    const trigger = screen.getByRole('button', { name: 'Report joke' })
+    expect(trigger.textContent).toBe('Report')
+    expect(trigger.style.height).toBe('44px')
+  })
+
+  it('after reporting it reads "Reported" and does not reopen the dialog', () => {
+    mockReportMutate.mockImplementation((_data, opts) => opts?.onSuccess?.())
+    render(<ReportJokeButton jokeId={5} />)
+    fireEvent.click(screen.getByTestId('report-joke-button'))
+    fireEvent.click(screen.getByText('Spam'))
+    fireEvent.click(screen.getByTestId('report-submit'))
+    const trigger = screen.getByRole('button', { name: 'Joke reported' })
+    expect(trigger.textContent).toBe('Reported')
+    expect(trigger.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(trigger)
+    expect(screen.queryByText('Report this joke')).toBeNull()
+  })
 })
