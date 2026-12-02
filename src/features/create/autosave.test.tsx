@@ -727,3 +727,116 @@ describe('useAutosave — query cache after a PATCH (UXC-002)', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['create', 'drafts'], exact: true })
   })
 })
+
+// ── QA-003: a failed save stays pending, explains itself, retries on 'online' ─
+
+describe('useAutosave — failed save and reconnect (QA-003)', () => {
+  it('counts the error state as pending changes', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    ;(contentAdapter.patchDraft as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('Network error'))
+    const { wrapper } = makeWrapper()
+    const { result } = renderHook(
+      () => useAutosave({ draftId: 42, formatSlug: 'oneliner' }),
+      { wrapper }
+    )
+    await act(async () => {
+      result.current.dispatch({ type: 'setField', field: 'text', value: 'Unsaved' })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+    expect(result.current.saveState).toBe('error')
+    expect(result.current.hasPendingChanges).toBe(true)
+  })
+
+  it("reports 'offline' when the browser is offline", async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const onLine = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+    ;(contentAdapter.patchDraft as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('Network Error'))
+    const { wrapper } = makeWrapper()
+    const { result } = renderHook(
+      () => useAutosave({ draftId: 42, formatSlug: 'oneliner' }),
+      { wrapper }
+    )
+    await act(async () => {
+      result.current.dispatch({ type: 'setField', field: 'text', value: 'Offline edit' })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+    expect(result.current.lastError).toBe('offline')
+    onLine.mockRestore()
+  })
+
+  it('reports the server message for a rejected save', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    ;(contentAdapter.patchDraft as ReturnType<typeof vi.fn>).mockRejectedValue({
+      response: { status: 400, data: { language: ['Unknown language.'] } },
+    })
+    const { wrapper } = makeWrapper()
+    const { result } = renderHook(
+      () => useAutosave({ draftId: 42, formatSlug: 'oneliner' }),
+      { wrapper }
+    )
+    await act(async () => {
+      result.current.dispatch({ type: 'setField', field: 'text', value: 'Rejected' })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+    expect(result.current.lastError).toBe('Unknown language.')
+  })
+
+  it("retries on the window 'online' event and clears the error", async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    ;(contentAdapter.patchDraft as ReturnType<typeof vi.fn>)
+      .mockRejectedValueOnce(new Error('Network error'))
+      .mockImplementation(async (id: number) => makeDraftResult(id))
+    const { wrapper } = makeWrapper()
+    const { result } = renderHook(
+      () => useAutosave({ draftId: 42, formatSlug: 'oneliner' }),
+      { wrapper }
+    )
+    await act(async () => {
+      result.current.dispatch({ type: 'setField', field: 'text', value: 'Back online' })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+    expect(result.current.saveState).toBe('error')
+    expect(contentAdapter.patchDraft).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+    })
+    await act(async () => {})
+
+    expect(contentAdapter.patchDraft).toHaveBeenCalledTimes(2)
+    expect((contentAdapter.patchDraft as ReturnType<typeof vi.fn>).mock.calls[1][1]).toMatchObject({ text: 'Back online' })
+    expect(result.current.saveState).toBe('saved')
+    expect(result.current.lastError).toBeNull()
+    expect(result.current.hasPendingChanges).toBe(false)
+  })
+
+  it("re-attempts a failed create on 'online'", async () => {
+    ;(contentAdapter.createDraft as ReturnType<typeof vi.fn>)
+      .mockRejectedValueOnce(new Error('Network error'))
+      .mockResolvedValue(makeDraftResult(101))
+    const { wrapper } = makeWrapper()
+    const { result } = renderHook(
+      () => useAutosave({ draftId: null, formatSlug: 'oneliner' }),
+      { wrapper }
+    )
+    await act(async () => {
+      result.current.dispatch({ type: 'setField', field: 'text', value: 'First words' })
+    })
+    await waitFor(() => expect(result.current.saveState).toBe('error'))
+    expect(result.current.hasPendingChanges).toBe(true)
+
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+    })
+    await waitFor(() => expect(result.current.draftId).toBe(101))
+    expect(contentAdapter.createDraft).toHaveBeenCalledTimes(2)
+  })
+})

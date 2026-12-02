@@ -7,6 +7,8 @@
  *  - Debounces 800ms after each dispatch, then runs a serialized PATCH queue
  *  - Exposes a save-state machine: idle → debouncing → saving → saved | error
  *  - retry() re-runs the last PATCH; flush() force-saves immediately
+ *  - A failed save stays pending (guards stay on) and is retried when the
+ *    browser comes back online; lastError says why it failed
  */
 import { useReducer, useRef, useState, useCallback, useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -26,9 +28,31 @@ export interface UseAutosave {
   saveState: SaveState
   lastSavedAt: number | null
   hasPendingChanges: boolean
+  /**
+   * Why the last save failed, or null: 'offline' (the browser is offline),
+   * 'network' (the request never got an answer), or a short server message.
+   */
+  lastError: string | null
   draftId: number | null
   retry: () => void
   flush: () => Promise<void>
+}
+
+/** Turns a failed save into the reason shown next to "Save failed". */
+export function describeSaveError(err: unknown): string {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline'
+  const response = (err as { response?: { status?: number; data?: unknown } } | null)?.response
+  if (!response) return 'network'
+  if ((response.status ?? 0) >= 500) return 'the server had a problem'
+  const data = response.data
+  if (data && typeof data === 'object') {
+    const values = Object.values(data as Record<string, unknown>)
+    for (const v of values) {
+      const first = Array.isArray(v) ? v[0] : v
+      if (typeof first === 'string' && first.trim()) return first.trim()
+    }
+  }
+  return 'the change was not accepted'
 }
 
 function isMeaningful(draft: EditorDraft): boolean {
@@ -64,6 +88,7 @@ export function useAutosave(args: {
   // ── Save state machine ──────────────────────────────────────────────────────
   const [saveState, setSaveState] = useState<SaveState>('idle')
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null)
+  const [lastError, setLastError] = useState<string | null>(null)
   // Render-visible mirror of dirtyRef (changes queued behind an in-flight PATCH).
   // The ref drives the async coordination; this state drives hasPendingChanges,
   // since a ref must not be read during render.
@@ -138,9 +163,13 @@ export function useAutosave(args: {
             source: current.source,
             media: current.media,
           })
-        } catch {
+        } catch (err) {
           // Fix 2: on error, leave the dirty queue as-is; recovery is via retry()
-          if (mountedRef.current) setSaveState('error')
+          // (or the window 'online' event).
+          if (mountedRef.current) {
+            setLastError(describeSaveError(err))
+            setSaveState('error')
+          }
           return
         }
         // Keep the TanStack Query cache fresh: the detail entry becomes the
@@ -158,6 +187,7 @@ export function useAutosave(args: {
         // Fix 4: guard against stale state updates after unmount
         if (mountedRef.current) {
           setLastSavedAt(Date.now())
+          setLastError(null)
           setSaveState('saved')
         }
         if (!dirtyRef.current) return
@@ -184,6 +214,32 @@ export function useAutosave(args: {
     }, 800)
   }, [runPatch, setDirty])
 
+  // ── Create the server draft (first meaningful change, or a retry) ─────────
+  const startCreate = useCallback(() => {
+    creatingRef.current = true
+    setSaveState('debouncing')
+    createDraftMutation.mutateAsync(formatSlug)
+      .then((created) => {
+        // Adopt the server's default age rating while the creator has not
+        // picked one, so the radio shows what will be saved.
+        if (draftRef.current.ageRating === null && created.ageRating) {
+          const adopt: EditorAction = { type: 'setMeta', field: 'ageRating', value: created.ageRating }
+          draftRef.current = editorReducer(draftRef.current, adopt)
+          dispatchRaw(adopt)
+        }
+        draftIdRef.current = created.id
+        setDraftId(created.id)
+        track('draft_created', { format: formatSlug })
+        onCreated?.(created.id)
+        schedulePatch()
+      })
+      .catch((err) => {
+        creatingRef.current = false
+        setLastError(describeSaveError(err))
+        setSaveState('error')
+      })
+  }, [createDraftMutation, formatSlug, onCreated, schedulePatch])
+
   // ── Public dispatch ─────────────────────────────────────────────────────────
   const dispatch = useCallback(
     (action: EditorAction) => {
@@ -193,27 +249,7 @@ export function useAutosave(args: {
 
       // Create draft on first meaningful change
       if (draftIdRef.current === null && isMeaningful(nextDraft) && !creatingRef.current) {
-        creatingRef.current = true
-        setSaveState('debouncing')
-        createDraftMutation.mutateAsync(formatSlug)
-          .then((created) => {
-            // Adopt the server's default age rating while the creator has not
-            // picked one, so the radio shows what will be saved.
-            if (draftRef.current.ageRating === null && created.ageRating) {
-              const adopt: EditorAction = { type: 'setMeta', field: 'ageRating', value: created.ageRating }
-              draftRef.current = editorReducer(draftRef.current, adopt)
-              dispatchRaw(adopt)
-            }
-            draftIdRef.current = created.id
-            setDraftId(created.id)
-            track('draft_created', { format: formatSlug })
-            onCreated?.(created.id)
-            schedulePatch()
-          })
-          .catch(() => {
-            creatingRef.current = false
-            setSaveState('error')
-          })
+        startCreate()
         return
       }
 
@@ -229,14 +265,31 @@ export function useAutosave(args: {
         }
       }
     },
-    [createDraftMutation, formatSlug, onCreated, schedulePatch, setDirty]
+    [startCreate, schedulePatch, setDirty]
   )
 
   // ── retry ───────────────────────────────────────────────────────────────────
+  // With no draft yet (the create failed) it re-attempts the create; with a
+  // PATCH already in flight it queues behind it instead of racing it.
   const retry = useCallback(() => {
-    if (draftIdRef.current === null) return
+    if (draftIdRef.current === null) {
+      if (!creatingRef.current && isMeaningful(draftRef.current)) startCreate()
+      return
+    }
+    if (inFlightRef.current) {
+      setDirty(true)
+      return
+    }
     runPatch()
-  }, [runPatch])
+  }, [runPatch, setDirty, startCreate])
+
+  // ── Retry automatically when the connection comes back (QA-003) ────────────
+  useEffect(() => {
+    if (saveState !== 'error') return
+    const onOnline = () => retry()
+    window.addEventListener('online', onOnline)
+    return () => window.removeEventListener('online', onOnline)
+  }, [saveState, retry])
 
   // ── flush ───────────────────────────────────────────────────────────────────
   // Fix 3: if a PATCH is already in-flight, do NOT start a second concurrent one.
@@ -264,8 +317,12 @@ export function useAutosave(args: {
 
   // Fix 1: hasPendingChanges must be true during a clean in-flight save,
   // not only when both in-flight AND dirty. hasQueuedChanges captures queued changes.
+  // QA-003: a failed save is still unsaved work — keep the leave guards on.
   const hasPendingChanges =
-    saveState === 'debouncing' || saveState === 'saving' || hasQueuedChanges
+    saveState === 'debouncing' ||
+    saveState === 'saving' ||
+    saveState === 'error' ||
+    hasQueuedChanges
 
   return {
     draft,
@@ -273,6 +330,7 @@ export function useAutosave(args: {
     saveState,
     lastSavedAt,
     hasPendingChanges,
+    lastError,
     draftId,
     retry,
     flush,
