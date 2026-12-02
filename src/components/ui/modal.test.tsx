@@ -53,3 +53,42 @@ test('restores focus to the trigger when closed', async () => {
   await user.keyboard('{Escape}')
   expect(screen.getByText('Open')).toHaveFocus()
 })
+
+// A11Y-002: the Report/Appeal/Delete-account dialogs keep their primary
+// button disabled until the form is valid. A disabled last button must not
+// count as "last", or Tab from the last *enabled* control leaves the dialog.
+test('Tab from the last enabled control wraps to the first when the last button is disabled', async () => {
+  const user = userEvent.setup()
+  render(
+    <Modal
+      open
+      onClose={() => {}}
+      title="t"
+      footer={<><button>Cancel</button><button disabled>Submit</button></>}
+    >
+      <textarea aria-label="Reason" />
+    </Modal>,
+  )
+  const reason = screen.getByLabelText('Reason')
+  expect(reason).toHaveFocus()
+  await user.tab()
+  expect(screen.getByText('Cancel')).toHaveFocus()
+  await user.tab()
+  expect(reason).toHaveFocus()
+  await user.tab({ shift: true })
+  expect(screen.getByText('Cancel')).toHaveFocus()
+})
+
+test('Tab with focus outside the panel moves focus to the first control in the dialog', async () => {
+  const user = userEvent.setup()
+  render(
+    <>
+      <button>Behind the scrim</button>
+      <Modal open onClose={() => {}} title="t"><button>First</button><button>Last</button></Modal>
+    </>,
+  )
+  screen.getByText('Behind the scrim').focus()
+  await user.tab()
+  expect(screen.getByText('First')).toHaveFocus()
+})
+

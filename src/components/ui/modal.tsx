@@ -4,6 +4,23 @@ import { cn } from '@/lib/utils'
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
 
+/** Tabbable elements inside `container`: enabled (a disabled Submit is
+ * skipped by the browser's own Tab order, so counting it as "last" let focus
+ * leak out of the dialog — A11Y-002), not `tabindex=-1`, not hidden inputs,
+ * and rendered. jsdom has no layout (every element has zero client rects), so
+ * when nothing measures as rendered we fall back to the enabled list. */
+function getFocusable(container: HTMLElement): HTMLElement[] {
+  const enabled = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+    (el) =>
+      !el.matches(':disabled') &&
+      el.getAttribute('tabindex') !== '-1' &&
+      !(el instanceof HTMLInputElement && el.type === 'hidden') &&
+      !el.closest('[hidden], [inert]'),
+  )
+  const rendered = enabled.filter((el) => el.getClientRects().length > 0)
+  return rendered.length > 0 ? rendered : enabled
+}
+
 export interface ModalProps {
   open: boolean
   onClose: () => void
@@ -27,7 +44,7 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
   React.useEffect(() => {
     if (!open) return
     lastFocused.current = document.activeElement as HTMLElement | null
-    panelRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus()
+    if (panelRef.current) getFocusable(panelRef.current)[0]?.focus()
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
@@ -74,11 +91,20 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
 
 function trapFocus(e: KeyboardEvent, container: HTMLElement | null) {
   if (!container) return
-  const focusable = container.querySelectorAll<HTMLElement>(FOCUSABLE)
-  if (focusable.length === 0) return
-  if (focusable.length === 1) { e.preventDefault(); focusable[0].focus(); return }
+  const focusable = getFocusable(container)
+  if (focusable.length === 0) { e.preventDefault(); return }
   const first = focusable[0]
   const last = focusable[focusable.length - 1]
-  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
-  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+  const active = document.activeElement
+  // Focus somewhere outside the panel (e.g. on BODY after a control inside
+  // was disabled or removed): pull it back in instead of letting Tab walk
+  // the page behind the scrim.
+  if (!active || !container.contains(active)) {
+    e.preventDefault()
+    ;(e.shiftKey ? last : first).focus()
+    return
+  }
+  if (focusable.length === 1) { e.preventDefault(); first.focus(); return }
+  if (e.shiftKey && active === first) { e.preventDefault(); last.focus() }
+  else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus() }
 }
