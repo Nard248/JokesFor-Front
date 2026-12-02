@@ -512,3 +512,25 @@ describe('Creator insight peak hour (COPY-017)', () => {
     expect(kpiValue('Peak hour (your time)')).toMatch(/^01[:.]30$/)
   })
 })
+
+describe('Creator insight contrast (A11Y-010)', () => {
+  it('renders the active period pill as white text on the primary purple', () => {
+    render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
+    const active = screen.getByRole('button', { name: 'Month' })
+    expect(active).toHaveAttribute('aria-pressed', 'true')
+    expect(active.style.background).toBe('var(--primary)')
+    expect(active.style.color).toBe('var(--primary-foreground)')
+  })
+
+  it('uses the opaque secondary-text token for KPI labels, never the low-contrast greys', () => {
+    render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
+    expect(screen.getByText('Reach').style.color).toBe('var(--color-text-secondary)')
+    expect(screen.getByText('Open rate').style.color).toBe('var(--primary-foreground)')
+    const html = document.body.innerHTML.toLowerCase()
+    expect(html).not.toContain('#a1a1aa')
+    expect(html).not.toContain('rgb(161, 161, 170)')
+    expect(html).not.toContain('rgba(255, 255, 255, 0.75)')
+    // Top-joke rank numbers: light purple on white was 2.6:1; the primary purple passes.
+    expect(screen.getByText('1').style.color).toBe('var(--primary)')
+  })
+})

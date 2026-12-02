@@ -150,7 +150,7 @@ function KpiCard({ label, value, hero }: { label: string; value: string; hero?: 
           fontWeight: 700,
           letterSpacing: '0.06em',
           textTransform: 'uppercase',
-          color: hero ? 'rgba(255,255,255,0.75)' : '#71717A',
+          color: hero ? 'var(--primary-foreground)' : 'var(--color-text-secondary)',
           marginBottom: 6,
           fontFamily: 'var(--font-sans)',
         }}
@@ -192,7 +192,7 @@ function AttentionStat({ label, value, hint }: { label: string; value: string; h
           fontWeight: 700,
           letterSpacing: '0.06em',
           textTransform: 'uppercase',
-          color: '#71717A',
+          color: 'var(--color-text-secondary)',
           marginBottom: 6,
           fontFamily: 'var(--font-sans)',
         }}
@@ -211,7 +211,7 @@ function AttentionStat({ label, value, hint }: { label: string; value: string; h
       >
         {value}
       </div>
-      <div style={{ fontSize: 12, color: '#A1A1AA', marginTop: 6, fontFamily: 'var(--font-sans)' }}>
+      <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 6, fontFamily: 'var(--font-sans)' }}>
         {hint}
       </div>
     </div>
@@ -247,7 +247,7 @@ function SuggestionCard({ s }: { s: CreatorSuggestion }) {
         {s.title}
       </div>
       <div style={{ fontSize: 13, color: '#52525B', lineHeight: 1.5 }}>{s.detail}</div>
-      {typeof s.data.sample_size === 'number' && <p style={{ color: '#71717A', fontSize: 12, marginBottom: 0 }}>{s.data.status === 'insufficient_data' ? 'Insufficient data' : 'Observed activity'} · Sample: {s.data.sample_size.toLocaleString()}</p>}
+      {typeof s.data.sample_size === 'number' && <p style={{ color: 'var(--color-text-secondary)', fontSize: 12, marginBottom: 0 }}>{s.data.status === 'insufficient_data' ? 'Insufficient data' : 'Observed activity'} · Sample: {s.data.sample_size.toLocaleString()}</p>}
     </div>
   )
 }
@@ -270,7 +270,7 @@ function TasteChip({ item }: { item: AudienceTasteItem }) {
       }}
     >
       {item.label}
-      <span style={{ fontSize: 11, color: '#71717A', fontWeight: 500 }}>{item.count}</span>
+      <span style={{ fontSize: 11, color: 'var(--color-text-secondary)', fontWeight: 500 }}>{item.count}</span>
     </span>
   )
 }
@@ -281,7 +281,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
       style={{
         fontSize: 12,
         fontWeight: 700,
-        color: '#71717A',
+        color: 'var(--color-text-secondary)',
         textTransform: 'uppercase',
         letterSpacing: '0.06em',
         marginBottom: 12,
@@ -315,7 +315,7 @@ function BarRow({ label, count, total }: { label: string; count: number; total: 
       <div style={{ flex: 1, height: 8, background: '#F4F4F5', borderRadius: 4, overflow: 'hidden' }}>
         <div style={{ height: '100%', width: `${widthPct}%`, background: '#AC8EFF', borderRadius: 4 }} />
       </div>
-      <div style={{ fontSize: 12, color: '#71717A', minWidth: 40, textAlign: 'right', fontFamily: 'var(--font-sans)' }}>
+      <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', minWidth: 40, textAlign: 'right', fontFamily: 'var(--font-sans)' }}>
         {fmt(count)}
       </div>
     </div>
@@ -475,7 +475,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
         >
           Attention
         </h2>
-        <p style={{ fontSize: 13, color: '#71717A', margin: '0 0 12px', fontFamily: 'var(--font-sans)' }}>
+        <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 12px', fontFamily: 'var(--font-sans)' }}>
           Visible reading samples and scroll depth from eligible readers. These are activity signals, not proof that a joke was read or enjoyed.
         </p>
         <div
@@ -517,7 +517,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
             style={{
               fontSize: 12,
               fontWeight: 700,
-              color: '#71717A',
+              color: 'var(--color-text-secondary)',
               textTransform: 'uppercase',
               letterSpacing: '0.06em',
               marginBottom: 12,
@@ -544,7 +544,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
             style={{
               fontSize: 12,
               fontWeight: 700,
-              color: '#71717A',
+              color: 'var(--color-text-secondary)',
               textTransform: 'uppercase',
               letterSpacing: '0.06em',
               marginBottom: 12,
@@ -623,7 +623,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
                     fontFamily: 'var(--font-display)',
                     fontWeight: 900,
                     fontSize: 20,
-                    color: '#AC8EFF',
+                    color: 'var(--primary)',
                     minWidth: 28,
                     lineHeight: 1.2,
                   }}
@@ -669,7 +669,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
                         ? [{ label: 'measured completion', val: pct(joke.watch_completion_rate) }]
                         : []),
                     ].map(({ label, val }) => (
-                      <span key={label} style={{ fontSize: 12, color: '#71717A', fontFamily: 'var(--font-sans)' }}>
+                      <span key={label} style={{ fontSize: 12, color: 'var(--color-text-secondary)', fontFamily: 'var(--font-sans)' }}>
                         <span style={{ fontWeight: 700, color: '#52525B' }}>{val}</span> {label}
                       </span>
                     ))}
@@ -699,7 +699,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {audience.top_themes.length > 0 && (
             <div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#71717A', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8, fontFamily: 'var(--font-sans)' }}>Themes</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8, fontFamily: 'var(--font-sans)' }}>Themes</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {audience.top_themes.map((t) => <TasteChip key={t.label} item={t} />)}
               </div>
@@ -707,7 +707,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
           )}
           {audience.top_categories.length > 0 && (
             <div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#71717A', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8, fontFamily: 'var(--font-sans)' }}>Categories</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8, fontFamily: 'var(--font-sans)' }}>Categories</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {audience.top_categories.map((t) => <TasteChip key={t.label} item={t} />)}
               </div>
@@ -715,7 +715,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
           )}
           {audience.top_formats.length > 0 && (
             <div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#71717A', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8, fontFamily: 'var(--font-sans)' }}>Formats</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8, fontFamily: 'var(--font-sans)' }}>Formats</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {audience.top_formats.map((t) => <TasteChip key={t.label} item={t} />)}
               </div>
@@ -818,9 +818,9 @@ export function CreatorInsightsPage() {
                 padding: isMobile ? '6px 18px' : '6px 16px',
                 minHeight: isMobile ? 44 : undefined,
                 borderRadius: 9999,
-                border: period === id ? '1px solid #AC8EFF' : '1px solid #E9E8E7',
-                background: period === id ? '#F7F0FF' : 'transparent',
-                color: period === id ? '#6A1CF6' : '#52525B',
+                border: period === id ? '1px solid var(--primary)' : '1px solid #E9E8E7',
+                background: period === id ? 'var(--primary)' : 'transparent',
+                color: period === id ? 'var(--primary-foreground)' : 'var(--color-text-secondary)',
                 fontFamily: 'var(--font-sans)',
                 fontWeight: period === id ? 700 : 500,
                 fontSize: 13,
