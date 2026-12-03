@@ -31,7 +31,14 @@ export function PreviewPane({ payload }: PreviewPaneProps) {
       >
         How readers will see it
       </p>
-      <JokeRenderer payload={payload} revealed interactive={false} big />
+      {/* Blank lines (the two seeded knock-knock lines not written yet) are not
+          shown: they rendered as empty speech bubbles in the preview. */}
+      <JokeRenderer
+        payload={payload.lines ? { ...payload, lines: payload.lines.filter((line) => line.trim() !== '') } : payload}
+        revealed
+        interactive={false}
+        big
+      />
     </div>
   )
 }
