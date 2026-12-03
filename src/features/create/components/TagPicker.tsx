@@ -70,12 +70,18 @@ export function TagPicker({ label, options, selected, onChange }: TagPickerProps
                   background: 'none',
                   border: 'none',
                   cursor: 'pointer',
-                  padding: '0 0 0 2px',
+                  // A 24x24 target (rule 3.2; the bare × was 12x16). The
+                  // negative margin keeps the chip its visual size.
+                  minWidth: 24,
+                  minHeight: 24,
+                  margin: '-4px -8px -4px -2px',
+                  padding: 0,
                   fontSize: 16,
                   lineHeight: 1,
                   color: '#3A4A00',
                   display: 'inline-flex',
                   alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 ×

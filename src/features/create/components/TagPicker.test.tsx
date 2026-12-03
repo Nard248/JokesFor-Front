@@ -145,3 +145,11 @@ describe('TagPicker focus (A11Y-004)', () => {
     expect(screen.getByRole('textbox').style.outline).toBe('')
   })
 })
+
+describe('TagPicker — selected chip remove target (WP-11 r1b, rule 3.2)', () => {
+  it('the × on a selected chip is at least 24x24', () => {
+    render(<TagPicker label="Themes" options={options} selected={['tech']} onChange={vi.fn()} />)
+    const remove = screen.getByRole('button', { name: 'Remove Technology' })
+    expect(remove).toHaveStyle({ minWidth: '24px', minHeight: '24px' })
+  })
+})
