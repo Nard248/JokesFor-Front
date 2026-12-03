@@ -24,6 +24,14 @@ import { FlowAppShell } from '@/components/FlowAppShell'
 import { useAuth } from '@/features/auth'
 import { useProfile, useActivity, useAchievements } from '@/features/profile'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
+import { FEATURES } from '@/lib/features'
+
+/**
+ * Decision D-05: while reader collections are off, a reader has no Favorites
+ * and no collections to open, so the "Collections" stat and the badge that
+ * can only be earned by favoriting are hidden rather than shown as dead ends.
+ */
+const RETIRED_WITHOUT_COLLECTIONS = new Set(['first_favorite'])
 
 /**
  * Achievement icons arrive from the API as lucide-style slugs
@@ -79,7 +87,10 @@ export function ProfilePage() {
   const { user } = useAuth()
   const { data: profile } = useProfile()
   const { data: activity } = useActivity(8)
-  const { data: achievements } = useAchievements()
+  const { data: allAchievements } = useAchievements()
+  const achievements = FEATURES.readerCollections
+    ? allAchievements
+    : allAchievements?.filter((a) => !RETIRED_WITHOUT_COLLECTIONS.has(a.id))
 
   const displayName = profile?.name ?? user?.first_name ?? user?.username ?? 'Friend'
   const handle = profile?.username ?? (user?.username ? `@${user.username}` : '@you')
@@ -183,7 +194,9 @@ export function ProfilePage() {
           {/* Stats row */}
           <div style={{ marginTop: 24, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
             <ProfileStat icon={<Bookmark size={18} />} value={profile?.stats ? String(profile.stats.jokesSaved) : '—'} label="Saved jokes" accent="purple" />
-            <ProfileStat icon={<FolderOpen size={18} />} value={profile?.stats ? String(profile.stats.collections) : '—'} label="Collections" accent="amber" />
+            {FEATURES.readerCollections && (
+              <ProfileStat icon={<FolderOpen size={18} />} value={profile?.stats ? String(profile.stats.collections) : '—'} label="Collections" accent="amber" />
+            )}
             <ProfileStat icon={<Flame size={18} />} value={profile?.stats ? String(profile.stats.daysActive) : '—'} label="Days active" accent="lime" />
           </div>
 

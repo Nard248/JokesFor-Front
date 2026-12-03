@@ -22,6 +22,11 @@ vi.mock('@/features/profile', () => ({
   useAchievements: () => ({ data: achievementsData }),
 }))
 
+// Reader collections flag (D-05). The pre-D-05 tests below run with it on,
+// which is the UI the flag restores; the D-05 block switches it off.
+const features = vi.hoisted(() => ({ readerCollections: true }))
+vi.mock('@/lib/features', () => ({ FEATURES: features }))
+
 import { ProfilePage } from './ProfilePage'
 
 function renderPage() {
@@ -37,6 +42,7 @@ beforeEach(() => {
   profileData = undefined
   activityData = []
   achievementsData = []
+  features.readerCollections = true
 })
 
 describe('ProfilePage — Edit profile navigation', () => {
@@ -172,5 +178,39 @@ describe('ProfilePage — no dead bio prompt (SWARM-029)', () => {
     profileData = undefined
     renderPage()
     expect(screen.queryByText(/No bio yet/i)).toBeNull()
+  })
+})
+
+describe('ProfilePage — reader collections off (D-05: one Saved destination)', () => {
+  const stats = { jokesSaved: 3, jokesShared: 0, collections: 1, daysActive: 7 }
+
+  it('hides the Collections stat a reader can no longer open', () => {
+    features.readerCollections = false
+    profileData = { name: 'New Reader', username: '@new', stats, humorDNA: [] }
+    renderPage()
+    expect(screen.queryByText('Collections')).toBeNull()
+    expect(screen.getByText('Saved jokes')).toBeTruthy()
+    expect(screen.getByText('3')).toBeTruthy()
+  })
+
+  it('hides the favorite badge that cannot be earned without Favorites', () => {
+    features.readerCollections = false
+    achievementsData = [
+      { id: 'first_save', title: 'First Save', description: 'Saved your first joke', icon: 'bookmark', unlocked: true },
+      { id: 'first_favorite', title: 'First Favorite', description: 'Favorited your first joke', icon: 'heart', unlocked: false },
+    ]
+    renderPage()
+    expect(screen.queryByText('First Favorite')).toBeNull()
+    expect(screen.getByText('First Save')).toBeTruthy()
+  })
+
+  it('shows both again when the flag is turned back on', () => {
+    profileData = { name: 'New Reader', username: '@new', stats, humorDNA: [] }
+    achievementsData = [
+      { id: 'first_favorite', title: 'First Favorite', description: 'Favorited your first joke', icon: 'heart', unlocked: false },
+    ]
+    renderPage()
+    expect(screen.getByText('Collections')).toBeTruthy()
+    expect(screen.getByText('First Favorite')).toBeTruthy()
   })
 })
