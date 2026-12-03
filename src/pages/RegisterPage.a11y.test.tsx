@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -308,4 +308,16 @@ test('the consent line is 14px with underlined Terms and Privacy links', () => {
 test('has its own page title, not the generic site title (A11Y-014)', async () => {
   setup()
   await waitFor(() => expect(document.title).toBe('Create your account · JokesFor'))
+})
+
+test('pressing Continue keeps focus in the field, so its blur validation cannot shift the button before the click lands', () => {
+  setup()
+  const firstName = screen.getByLabelText('First name')
+  firstName.focus()
+  const submit = screen
+    .getAllByRole('button', { name: /continue/i })
+    .find((b) => (b as HTMLButtonElement).type === 'submit')!
+  // Default prevented: the browser does not move focus to the button on press.
+  expect(fireEvent.mouseDown(submit)).toBe(false)
+  expect(firstName).toHaveFocus()
 })

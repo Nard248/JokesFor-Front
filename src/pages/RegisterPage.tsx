@@ -542,7 +542,16 @@ export function RegisterPage() {
               <PasswordStrength value={password} />
             </FormField>
 
-            <button type="submit" className="btn-flow-primary" style={{ height: 52, marginTop: 12 }}>
+            <button
+              type="submit"
+              className="btn-flow-primary"
+              style={{ height: 52, marginTop: 12 }}
+              // Keep focus in the field on press: its blur validation would
+              // otherwise insert an error above this button between pointer
+              // down and up, shifting it so the click (and the submit, with its
+              // focus-the-first-invalid-field step) never happened.
+              onMouseDown={(e) => e.preventDefault()}
+            >
               Continue <ArrowRight size={16} />
             </button>
           </form>
