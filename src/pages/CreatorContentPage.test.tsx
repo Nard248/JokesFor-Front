@@ -52,6 +52,9 @@ describe('Creator content workbench', () => {
     expect(screen.getByText('75% complete')).toBeInTheDocument()
     expect(screen.getByText(response.measurement_notes[0])).toBeInTheDocument()
     expect(screen.getByText(/26 jokes/)).toBeInTheDocument()
+    // Row actions are 44px targets, not 20px text links (WP-17 r1b, rule 3.2).
+    expect(screen.getByRole('link', { name: 'Private note' })).toHaveStyle({ minHeight: '44px' })
+    expect(screen.getByRole('link', { name: 'Review metadata' })).toHaveStyle({ minHeight: '44px' })
   })
   it('applies taxonomy, search and date filters using backend parameter names', async () => {
     renderPage()

@@ -26,6 +26,9 @@ function contentUnlocks(international: boolean): string[] {
   ]
 }
 const linkStyle: CSSProperties = { color: '#6A1CF6', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: 3 }
+// The per-row actions stand on their own line, so they are 44px targets, not
+// 20px text (rule 3.2).
+const rowLinkStyle: CSSProperties = { ...linkStyle, display: 'inline-flex', alignItems: 'center', minHeight: 44 }
 
 function ContentCard({ row }: { row: CreatorContentRow }) {
   const text = row.text || row.setup || `${row.format.name} #${row.id}`
@@ -54,7 +57,7 @@ function ContentCard({ row }: { row: CreatorContentRow }) {
         {row.metadata_missing.length > 0 && <p style={{ color: '#71717A', margin: '0 0 8px' }}>Missing: {row.metadata_missing.join(', ')}</p>}
         <p style={{ background: '#F7F0FF', borderRadius: 10, padding: 12, color: '#4B327A', margin: '12px 0 0' }}>{row.recommendation.detail}</p>
         <p style={{ color: '#71717A', marginBottom: 0 }}>{row.recommendation.sample_size.toLocaleString()} recorded views in this window. Metadata completeness is not a quality score.</p>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, marginTop: 18 }}><Link to={`/create/library?joke=${row.id}`} style={linkStyle}>Private note</Link><Link to={`/create/library?joke=${row.id}&tab=review`} style={linkStyle}>Review metadata</Link></div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, marginTop: 18 }}><Link to={`/create/library?joke=${row.id}`} style={rowLinkStyle}>Private note</Link><Link to={`/create/library?joke=${row.id}&tab=review`} style={rowLinkStyle}>Review metadata</Link></div>
       </div>
     </article>
   )
