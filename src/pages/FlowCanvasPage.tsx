@@ -1365,15 +1365,17 @@ function StatsRow({
   // No taste profile yet → hide the whole section rather than invent numbers.
   if (!tasteProfile) return null
 
-  // Combine themes + categories + formats into a single pill cloud, biggest first.
-  // Real data only — no fabricated fallback pills. A theme and a category can
-  // share a name ("Puns"), so pills are de-duplicated by label, keeping the
-  // larger count (COPY-009; the data rename is tracked separately).
+  // Combine themes + categories into a single pill cloud, biggest first.
+  // Formats ("Setup → Punchline", "Video") are not themes: they get their own
+  // line below the pills (COPY-009). Real data only — no fabricated fallback
+  // pills. A theme and a category can share a name ("Puns"), so pills are
+  // de-duplicated by label, keeping the larger count (the data rename is
+  // tracked separately).
   const seenLabels = new Set<string>()
+  const favouriteFormats = [...tasteProfile.top_formats].sort((a, b) => b.count - a.count).slice(0, 3)
   const themes = [
     ...tasteProfile.top_themes,
     ...tasteProfile.top_categories,
-    ...tasteProfile.top_formats,
   ]
     .sort((a, b) => b.count - a.count)
     .filter((p) => {
@@ -1507,6 +1509,12 @@ function StatsRow({
             )
           })}
         </div>
+        {favouriteFormats.length > 0 && (
+          <p data-testid="favourite-formats" style={{ marginTop: 16, marginBottom: 0, fontSize: 14, lineHeight: 1.5, color: '#52525B' }}>
+            <span style={{ fontWeight: 700, color: '#1A1A1A' }}>Favourite formats:</span>{' '}
+            {favouriteFormats.map((f) => `${f.label} (${f.count})`).join(' · ')}
+          </p>
+        )}
         {/* "See full taste profile" had no behaviour and no page shows a fuller
             taste profile yet (/profile has none), so it is hidden (QA-009). */}
       </div>

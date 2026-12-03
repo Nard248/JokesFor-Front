@@ -251,7 +251,19 @@ describe('taste pills (COPY-009)', () => {
     }
     renderHome()
     expect(screen.getAllByText('Puns')).toHaveLength(1)
-    for (const label of ['Work', 'Dad jokes', 'One-liner']) expect(screen.getByText(label)).toBeInTheDocument()
+    for (const label of ['Work', 'Dad jokes']) expect(screen.getByText(label)).toBeInTheDocument()
+  })
+
+  it('shows formats on their own line, not among the theme pills', () => {
+    m.taste = {
+      top_themes: [{ label: 'Work', count: 2 }],
+      top_categories: [{ label: 'Dad jokes', count: 1 }],
+      top_formats: [{ label: 'Setup → Punchline', count: 24 }, { label: 'Video', count: 7 }],
+      jokes_read: 9, jokes_saved: 1, peak_read_hour: null, top_vibe: null, daily_reads_28d: [],
+    }
+    renderHome()
+    expect(screen.queryByText('Setup → Punchline')).toBeNull()
+    expect(screen.getByTestId('favourite-formats').textContent).toBe('Favourite formats: Setup → Punchline (24) · Video (7)')
   })
 })
 
