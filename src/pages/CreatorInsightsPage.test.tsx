@@ -225,8 +225,8 @@ describe('CreatorInsightsPage', () => {
   it('renders the Attention read-time metrics (avg read time, read-through, completion)', () => {
     render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
     expect(screen.getByText('Attention')).toBeDefined()
-    expect(screen.getAllByText('Avg visible sample').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Dwell rate').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Avg reading time').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Reading time recorded').length).toBeGreaterThan(0)
     expect(screen.getByText(/completion \(story\)/i)).toBeDefined()
     // avg_read_seconds: 14 → "14s"; read_rate 0.58 → "58%"; completion 0.41 → "41%"
     expect(screen.getByText('14s')).toBeDefined()
@@ -267,8 +267,20 @@ describe('CreatorInsightsPage', () => {
     })
     render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
     // The Attention section still renders, with em-dashes for the null stats.
-    expect(screen.getAllByText('Avg visible sample').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Avg reading time').length).toBeGreaterThan(0)
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('per-joke counts are sentence case and agree with the number: "1 save", not "1 Saves" (VIS-017)', () => {
+    withData({ top_jokes: [{ ...MOCK_DATA.top_jokes[0], views: 84, reactions: 6, saves: 1, shares: 1 }] })
+    render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
+    const row = screen.getByText('84').parentElement!.parentElement!
+    expect(row).toHaveTextContent('84 views')
+    expect(row).toHaveTextContent('6 reactions')
+    expect(row).toHaveTextContent('1 save')
+    expect(row).not.toHaveTextContent('1 saves')
+    expect(row).toHaveTextContent('1 share')
+    expect(row.textContent).not.toMatch(/dwell|sample/i)
   })
 
   it('renders per-joke avg read + read rate in the top-jokes rows', () => {
@@ -276,8 +288,8 @@ describe('CreatorInsightsPage', () => {
     // First top joke: avg_read_seconds 18 → "18s", read_rate 0.64 → "64%"
     expect(screen.getByText('18s')).toBeDefined()
     expect(screen.getByText('64%')).toBeDefined()
-    expect(screen.getAllByText('Avg visible sample').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getAllByText('Dwell rate').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('Avg reading time').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('Reading time recorded').length).toBeGreaterThanOrEqual(1)
   })
 
   it('renders an em-dash for a null payoff_rate instead of crashing', () => {
@@ -444,8 +456,8 @@ describe('Creator insight metric binding (UXC-007 / SWARM-010)', () => {
   it('labels the per-joke payoff_rate chip "Punchline reveal rate", not "Open rate"', () => {
     withData({ overview: { ...MOCK_DATA.overview, open_rate: 0.513 } })
     render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
-    // One KPI tile plus one chip per top joke.
-    expect(screen.getAllByText('Punchline reveal rate')).toHaveLength(1 + MOCK_DATA.top_jokes.length)
+    // One KPI tile plus one chip per top joke (the chip is sentence case after its number).
+    expect(screen.getAllByText(/^punchline reveal rate$/i)).toHaveLength(1 + MOCK_DATA.top_jokes.length)
     expect(screen.getAllByText('Open rate')).toHaveLength(1)
     expect(screen.getByText('70%')).toBeInTheDocument() // first joke payoff_rate 0.7
   })

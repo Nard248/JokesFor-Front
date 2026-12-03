@@ -64,6 +64,11 @@ function fmt(n: number): string {
   return n.toLocaleString()
 }
 
+/** "1 save", "6 saves" — the noun after a count agrees with it (VIS-017). */
+function countNoun(n: number, singular: string, plural = `${singular}s`): string {
+  return n === 1 ? singular : plural
+}
+
 function pct(n: number | null | undefined): string {
   if (n === null || n === undefined || Number.isNaN(n)) return '—'
   return `${Math.round(n * 100)}%`
@@ -489,14 +494,14 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
           }}
         >
           <AttentionStat
-            label="Avg visible sample"
+            label="Avg reading time"
             value={secs(overview.avg_read_seconds)}
-            hint="Visible time per recorded dwell sample"
+            hint="How long a joke stayed on screen, on average"
           />
           <AttentionStat
-            label="Dwell rate"
+            label="Reading time recorded"
             value={pct(overview.read_rate)}
-            hint="Measured impressions with a matching dwell sample"
+            hint="Share of views where reading time was measured"
           />
           <AttentionStat
             label="Completion (story)"
@@ -653,13 +658,15 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
                   </div>
                   <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
                     {[
-                      { label: 'Views', val: fmt(joke.views) },
-                      { label: 'Reactions', val: fmt(joke.reactions) },
-                      { label: 'Saves', val: fmt(joke.saves) },
-                      { label: 'Share initiations', val: fmt(joke.shares) },
-                      { label: 'Punchline reveal rate', val: pct(joke.payoff_rate) },
-                      { label: 'Avg visible sample', val: secs(joke.avg_read_seconds) },
-                      { label: 'Dwell rate', val: pct(joke.read_rate) },
+                      // Sentence case after the number, and the noun agrees with
+                      // the count ("1 save", not "1 Saves") (VIS-017, COPY-011).
+                      { label: countNoun(joke.views, 'view'), val: fmt(joke.views) },
+                      { label: countNoun(joke.reactions, 'reaction'), val: fmt(joke.reactions) },
+                      { label: countNoun(joke.saves, 'save'), val: fmt(joke.saves) },
+                      { label: countNoun(joke.shares, 'share'), val: fmt(joke.shares) },
+                      { label: 'punchline reveal rate', val: pct(joke.payoff_rate) },
+                      { label: 'avg reading time', val: secs(joke.avg_read_seconds) },
+                      { label: 'reading time recorded', val: pct(joke.read_rate) },
                       // Wave-2 watch-time telemetry (media jokes only). The backend
                       // always emits these keys (null for text/image jokes), but
                       // current prod omits them entirely — so absence and null are
