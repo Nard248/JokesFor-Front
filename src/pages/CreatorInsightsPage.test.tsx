@@ -202,7 +202,9 @@ describe('CreatorInsightsPage', () => {
 
   it('renders the reactions & shares breakdown section with friendly labels', () => {
     render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
-    expect(screen.getByText(/reactions & share initiations/i)).toBeDefined()
+    expect(screen.getByText(/reactions & shares/i)).toBeDefined()
+    // COPY-011: one name for the concept, matching the per-joke '1 share' rows.
+    expect(screen.queryByText(/share initiations/i)).toBeNull()
     // 'lol' -> '😂 LOL', 'whatsapp' -> 'WhatsApp'
     expect(screen.getByText(/LOL/)).toBeDefined()
     expect(screen.getByText('WhatsApp')).toBeDefined()

@@ -19,7 +19,7 @@ function contentUnlocks(international: boolean): string[] {
     international
       ? 'Filter by format, language, theme, category and activity window'
       : 'Filter by format, theme, category and activity window',
-    'Sort by views, reactions, saves and share initiations',
+    'Sort by views, reactions, saves and shares',
     'Metadata completeness and discovery suggestions per joke',
     'CSV export of up to 1,000 matching jokes',
     'Write access to your private Library',
@@ -41,7 +41,7 @@ function ContentCard({ row }: { row: CreatorContentRow }) {
       </h2>
       {row.setup && row.punchline && <p style={{ color: '#52525B', margin: '0 0 16px' }}>{row.punchline.length > 240 ? `${row.punchline.slice(0, 237)}…` : row.punchline}</p>}
       <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 12, margin: '20px 0' }}>
-        {([['Views', row.views], ['Reactions', row.reactions], ['Saves', row.saves], ['Share initiations', row.share_initiations]] as const).map(([label, value]) => (
+        {([['Views', row.views], ['Reactions', row.reactions], ['Saves', row.saves], ['Shares', row.share_initiations]] as const).map(([label, value]) => (
           <div key={label}><dt style={{ color: '#71717A', fontSize: 12 }}>{label}</dt><dd style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 24, margin: '4px 0 0' }}>{value.toLocaleString()}</dd></div>
         ))}
       </dl>
@@ -134,7 +134,7 @@ export function CreatorContentPage() {
               <option value="">All categories</option>{categories.data?.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}
             </select></label>
             <label>Sort by<select aria-label="Sort by" style={fieldStyle} value={draft.sort} onChange={(e) => setField('sort', e.target.value as ContentSort)}>
-              <option value="newest">Newest published</option><option value="oldest">Oldest published</option><option value="views">Most views</option><option value="reactions">Most reactions</option><option value="saves">Most saves</option><option value="shares">Most share initiations</option>
+              <option value="newest">Newest published</option><option value="oldest">Oldest published</option><option value="views">Most views</option><option value="reactions">Most reactions</option><option value="saves">Most saves</option><option value="shares">Most shares</option>
             </select></label>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 16, alignItems: 'end' }}>

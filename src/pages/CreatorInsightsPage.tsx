@@ -471,7 +471,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
               returns with reader collections; saves are counted under Saves. */}
           {FEATURES.readerCollections && <KpiCard label="Favorites" value={fmt(overview.favorites)} />}
           <KpiCard label="Saves" value={fmt(overview.saves)} />
-          <KpiCard label="Share initiations" value={fmt(overview.shares)} />
+          <KpiCard label="Shares" value={fmt(overview.shares)} />
           <KpiCard label="Followers" value={fmt(overview.followers)} />
           {overview.peak_read_hour !== null && (
             <KpiCard label="Peak hour (your time)" value={localPeakTime(overview.peak_read_hour)} />
@@ -590,7 +590,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
               letterSpacing: '-0.01em',
             }}
           >
-            Reactions &amp; share initiations
+            Reactions &amp; shares
           </h2>
           <div
             style={{
@@ -603,7 +603,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
               <BreakdownPanel title="Reactions" rows={reactionRows} />
             )}
             {shareRows.length > 0 && (
-              <BreakdownPanel title="Share initiations by platform" rows={shareRows} />
+              <BreakdownPanel title="Shares by platform" rows={shareRows} />
             )}
           </div>
         </section>
