@@ -461,7 +461,7 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
                 fontSize: 'clamp(2rem, 5vw, 4rem)',
                 letterSpacing: '-0.025em',
                 color: '#1A1A1A',
-                lineHeight: 1.02,
+                lineHeight: 1.15,
               }}
             >
               ████ ███████ ██ ████
@@ -505,7 +505,7 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
                 fontSize: 'clamp(2rem, 5vw, 4rem)',
                 letterSpacing: '-0.025em',
                 color: '#1A1A1A',
-                lineHeight: 1.02,
+                lineHeight: 1.15,
                 marginTop: 8,
               }}
             >
@@ -525,7 +525,7 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
               fontSize: 'clamp(1.75rem, 4vw, 3rem)',
               letterSpacing: '-0.02em',
               color: '#1A1A1A',
-              lineHeight: 1.1,
+              lineHeight: 1.15,
             }}
           >
             {joke.text}
@@ -540,7 +540,7 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
                 fontSize: 'clamp(1.75rem, 4vw, 3rem)',
                 letterSpacing: '-0.02em',
                 color: '#1A1A1A',
-                lineHeight: 1.1,
+                lineHeight: 1.15,
               }}
             >
               {joke.text}
