@@ -455,6 +455,9 @@ interface ExistingEditorProps {
 function ExistingEditor({ draftId }: ExistingEditorProps) {
   const navigate = useNavigate()
   const { data: draft, isLoading, isError, isFetchedAfterMount } = useDraft(draftId)
+  // Saved categories come back as names; the editor needs the catalogue to
+  // seed them as slugs, so wait for it (or its failure) before seeding.
+  const { data: categoryCatalog = [], isPending: categoriesPending } = useTones()
 
   // Redirect to view-only page if draft is no longer editable
   useEffect(() => {
@@ -468,7 +471,7 @@ function ExistingEditor({ draftId }: ExistingEditorProps) {
   // reducer once, so seeding it from a stale cache entry (e.g. one written
   // before the last autosave) would show old text and the next keystroke would
   // overwrite the saved joke (UXC-002).
-  if (isLoading || (!isFetchedAfterMount && !isError)) {
+  if (isLoading || (!isFetchedAfterMount && !isError) || (categoriesPending && !isError)) {
     return (
       <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
         <FlowAppShell>
@@ -515,7 +518,7 @@ function ExistingEditor({ draftId }: ExistingEditorProps) {
     return null
   }
 
-  const initial = editorDraftFromSaved(draft)
+  const initial = editorDraftFromSaved(draft, categoryCatalog)
   return (
     <EditorInner
       key={draftId}

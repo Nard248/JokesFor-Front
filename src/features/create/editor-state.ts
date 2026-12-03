@@ -1,4 +1,4 @@
-import type { ContentDraft, FormatSlug, MediaAssetDTO } from './types'
+import type { ContentDraft, FormatSlug, MediaAssetDTO, Taxon } from './types'
 import type { JokePayload } from '@/components/JokeRenderer'
 
 /** The user-editable view-model (ContentDraft minus server-owned fields). */
@@ -98,6 +98,23 @@ export function emptyEditorDraft(format: FormatSlug): EditorDraft {
 }
 
 /**
+ * Maps saved category values (slugs or display names) to catalogue slugs.
+ * Values the catalogue does not know are dropped: the API would refuse them
+ * and the picker could not show or remove them. An empty catalogue (not
+ * loaded) leaves the values untouched.
+ */
+export function categorySlugs(values: readonly string[], catalog: readonly Taxon[]): string[] {
+  if (catalog.length === 0) return [...values]
+  const out: string[] = []
+  for (const value of values) {
+    const key = value.trim().toLowerCase()
+    const match = catalog.find((t) => t.slug === value) ?? catalog.find((t) => t.name.trim().toLowerCase() === key)
+    if (match && !out.includes(match.slug)) out.push(match.slug)
+  }
+  return out
+}
+
+/**
  * Seeds the editor from a saved draft.
  *
  * The server keeps a denormalised `text` on every submission ("setup
@@ -106,8 +123,13 @@ export function emptyEditorDraft(format: FormatSlug): EditorDraft {
  * lists it as forbidden. Carrying the server copy into the editor made a
  * reopened setup/knock/media draft fail validation on a field the creator
  * cannot see or clear, so Submit stayed unusable (r1b WP-20 regression).
+ *
+ * The draft API reads categories back as display names ("Puns") but only
+ * accepts slugs ("puns"). Pass the category catalogue to turn them back into
+ * slugs; otherwise every PATCH of a reopened draft with a category answered
+ * 400 "Object with slug=Puns does not exist." and the chip showed unselected.
  */
-export function editorDraftFromSaved(d: ContentDraft): EditorDraft {
+export function editorDraftFromSaved(d: ContentDraft, categoryCatalog: readonly Taxon[] = []): EditorDraft {
   return {
     format: d.format,
     text: groupOf(d.format) === 'text' ? d.text : '',
@@ -115,7 +137,7 @@ export function editorDraftFromSaved(d: ContentDraft): EditorDraft {
     punchline: d.punchline,
     lines: d.lines,
     themes: d.themes,
-    categories: d.categories,
+    categories: categorySlugs(d.categories, categoryCatalog),
     cultures: d.cultures,
     countries: d.countries ?? [],
     ageRating: d.ageRating,

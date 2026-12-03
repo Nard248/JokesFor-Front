@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   emptyEditorDraft,
+  categorySlugs,
   editorDraftFromSaved,
   editorReducer,
   hasAuthoredLines,
@@ -390,5 +391,24 @@ describe('editorDraftFromSaved', () => {
     for (const format of ['oneliner', 'observ', 'story'] as const) {
       expect(editorDraftFromSaved({ ...saved, format, text: 'A joke.' }).text).toBe('A joke.')
     }
+  })
+})
+
+describe('categorySlugs (r1b: reopened draft with a category could not autosave)', () => {
+  const catalog = [
+    { id: 1, slug: 'puns', name: 'Puns' },
+    { id: 2, slug: 'nerd', name: 'Nerd' },
+  ]
+
+  it('turns the display names the draft API returns into slugs', () => {
+    expect(categorySlugs(['Puns', 'Nerd'], catalog)).toEqual(['puns', 'nerd'])
+  })
+
+  it('keeps slugs, drops unknown values and duplicates', () => {
+    expect(categorySlugs(['puns', 'Puns', 'Bogus'], catalog)).toEqual(['puns'])
+  })
+
+  it('leaves values untouched when the catalogue has not loaded', () => {
+    expect(categorySlugs(['Puns'], [])).toEqual(['Puns'])
   })
 })
