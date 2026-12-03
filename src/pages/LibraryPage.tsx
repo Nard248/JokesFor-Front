@@ -2,6 +2,7 @@ import { useState, useMemo, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Search, Plus, ArrowRight, Bookmark } from 'lucide-react'
 import { FlowAppShell } from '@/components/FlowAppShell'
+import { Seo } from '@/lib/seo'
 import { FlowJokeCard } from '@/components/FlowJokeCard'
 import { savedJokeToFlowData } from '@/components/flowJokeData'
 import { useAuth } from '@/features/auth'
@@ -73,6 +74,7 @@ export function LibraryPage() {
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--color-flow-bg)' }}>
+      <Seo title="Saved jokes · JokesFor" canonicalPath="/library" />
       <FlowAppShell active="library">
         <div style={{ padding: '40px 0' }}>
           {isAuthenticated ? (

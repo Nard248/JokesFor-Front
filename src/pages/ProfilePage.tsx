@@ -21,6 +21,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { FlowAppShell } from '@/components/FlowAppShell'
+import { Seo } from '@/lib/seo'
 import { useAuth } from '@/features/auth'
 import { useProfile, useActivity, useAchievements } from '@/features/profile'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
@@ -103,6 +104,7 @@ export function ProfilePage() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
+      <Seo title="Your profile · JokesFor" canonicalPath="/profile" />
       <FlowAppShell active="library">
         <div style={{ padding: '40px 0', maxWidth: 1200, margin: '0 auto' }}>
           {/* Identity card */}

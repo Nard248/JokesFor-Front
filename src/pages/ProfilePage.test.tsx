@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('@/components/FlowAppShell', () => ({
@@ -212,5 +212,12 @@ describe('ProfilePage — reader collections off (D-05: one Saved destination)',
     renderPage()
     expect(screen.getByText('Collections')).toBeTruthy()
     expect(screen.getByText('First Favorite')).toBeTruthy()
+  })
+})
+
+describe('ProfilePage — page title (A11Y-014)', () => {
+  it('names the page in the document title', async () => {
+    renderPage()
+    await waitFor(() => expect(document.title).toBe('Your profile · JokesFor'))
   })
 })

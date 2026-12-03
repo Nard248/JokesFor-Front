@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('@/components/FlowAppShell', () => ({
@@ -222,5 +222,12 @@ describe('savedJokeToFlowData — real DB format slugs', () => {
     expect(
       savedJokeToFlowData({ id: 3, joke: { id: 3, text: 'x', setup: null, punchline: null, format: { slug: 'hologram' } } }),
     ).toBeNull()
+  })
+})
+
+describe('LibraryPage — page title (A11Y-014)', () => {
+  it('names the page in the document title', async () => {
+    renderPage()
+    await waitFor(() => expect(document.title).toBe('Saved jokes · JokesFor'))
   })
 })
