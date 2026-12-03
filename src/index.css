@@ -473,6 +473,12 @@ img, svg, video {
     box-shadow: 0 0 0 2px #fff;
   }
 
+  /* The consent banner is near-black (#1A1A1A): a dark ring there is
+     invisible, so its controls get the lime ring (3.3 visible focus). */
+  [data-consent-banner] :focus-visible {
+    outline-color: #CAFD00;
+  }
+
   /* Hover affordance for the inline-styled controls (VIS-005). Inline styles
      own background and border, so the hover is drawn with inset box-shadows:
      a 1px light-purple ring plus a faint tint. Elements that set their own

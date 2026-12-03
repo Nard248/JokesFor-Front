@@ -79,6 +79,7 @@ export function ConsentBanner() {
       ref={ref}
       role="region"
       aria-label="Cookie consent"
+      data-consent-banner=""
       style={{
         position: 'fixed',
         bottom: 0,
