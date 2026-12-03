@@ -570,11 +570,12 @@ function ModalField({ label, children }: { label: string; children: React.ReactN
     <label style={{ display: 'block' }}>
       <span
         style={{
+          // A field label, not an eyebrow: 14px sentence case (VIS-009; the
+          // 10px mono capitals were below even a caption size).
           display: 'block',
-          fontFamily: 'var(--font-mono)',
-          fontSize: 10,
-          letterSpacing: '0.14em',
-          textTransform: 'uppercase',
+          fontSize: 14,
+          fontWeight: 600,
+          lineHeight: 1.4,
           color: '#52525B',
           marginBottom: 6,
         }}
