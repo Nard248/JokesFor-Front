@@ -3,7 +3,8 @@ import { renderHook, waitFor, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query'
 import React from 'react'
 import { useCreateDraft, usePatchDraft, useSubmitDraft, useDeleteDraft } from './mutations'
-import { createKeys } from './queries'
+import { createKeys, useDraft } from './queries'
+import { contentAdapter } from './adapter'
 import { resetMockStore } from './mock'
 import type { ContentDraft } from './types'
 
@@ -132,22 +133,31 @@ test('useDeleteDraft().mutateAsync(id) resolves without throwing', async () => {
   })
 })
 
-test('useDeleteDraft drops the deleted draft from the cache instead of refetching it (no 404 after delete)', async () => {
+test('useDeleteDraft never refetches the deleted draft while its editor is still mounted (no 404 after delete)', async () => {
   resetMockStore()
   const { wrapper, qc } = makeWrapper()
-  qc.setQueryData(createKeys.drafts.detail(2), { id: 2 })
   qc.setQueryData(createKeys.drafts.list, [{ id: 2 }])
   const invalidate = vi.spyOn(qc, 'invalidateQueries')
-  const { result } = renderHook(() => useDeleteDraft(), { wrapper })
+  const getDraft = vi.spyOn(contentAdapter, 'getDraft')
+  // The mounted editor: an active useDraft observer on the same id.
+  const { result, rerender } = renderHook(() => ({ draft: useDraft(2), del: useDeleteDraft() }), { wrapper })
+  await waitFor(() => expect(result.current.draft.isSuccess).toBe(true))
+  const fetchesBefore = getDraft.mock.calls.length
 
   await act(async () => {
-    await result.current.mutateAsync(2)
+    await result.current.del.mutateAsync(2)
   })
+  // The editor re-renders (toast, navigation) before it unmounts.
+  rerender()
+  await new Promise((r) => setTimeout(r, 20))
+  rerender()
 
-  expect(qc.getQueryState(createKeys.drafts.detail(2))).toBeUndefined()
+  expect(getDraft.mock.calls.length).toBe(fetchesBefore)
   // Only the list is invalidated, never by a prefix that reaches the detail.
   expect(invalidate).toHaveBeenCalledWith({ queryKey: createKeys.drafts.list, exact: true })
+  expect(invalidate).not.toHaveBeenCalledWith(expect.objectContaining({ queryKey: createKeys.drafts.detail(2) }))
   expect(qc.getQueryState(createKeys.drafts.list)?.isInvalidated).toBe(true)
+  getDraft.mockRestore()
 })
 
 describe('editor mutations run (and can fail) while offline (QA-003)', () => {

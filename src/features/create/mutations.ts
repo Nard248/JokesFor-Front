@@ -78,10 +78,13 @@ export function useDeleteDraft() {
     mutationFn: (id: number) => contentAdapter.deleteDraft(id),
     networkMode: FAIL_WHEN_OFFLINE,
     onSuccess: (_data, id) => {
-      // Drop the deleted draft's detail entry instead of invalidating it: the
-      // editor that issued the delete is still mounted, so a prefix
-      // invalidation refetched GET /my-drafts/<id>/ and logged a 404.
-      queryClient.removeQueries({ queryKey: createKeys.drafts.detail(id), exact: true })
+      // Leave the deleted draft's detail entry alone (only stop a fetch in
+      // flight). The editor that issued the delete is still mounted on it:
+      // invalidating refetched GET /my-drafts/<id>/, and removing it made that
+      // mounted observer rebuild the entry on its next render and fetch it
+      // again; both logged a 404. Once the editor unmounts the entry is
+      // inactive and garbage-collected; reopening the id refetches on mount.
+      void queryClient.cancelQueries({ queryKey: createKeys.drafts.detail(id), exact: true })
       queryClient.invalidateQueries({ queryKey: createKeys.drafts.list, exact: true })
     },
   })
