@@ -279,6 +279,9 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
   // animation wouldn't re-fire. Keying by pathname forces a fresh mount per
   // route, which restarts the CSS animation. Costs ~one extra mount/unmount.
   const { pathname, search } = useLocation()
+  const inAccountArea = /^\/(profile|settings)(\/|$)/.test(pathname)
+  // White gap + ink ring: visible on the purple avatar and the page behind it.
+  const restingAvatarShadow = inAccountArea ? '0 0 0 2px #fff, 0 0 0 4px #1A1A1A' : 'none'
   const fromPath = activeFromPath(pathname, search)
   const current: ActiveKey | null = fromPath === undefined ? (active ?? null) : fromPath
 
@@ -443,11 +446,14 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
                 )}
               </div>
 
-              {/* Profile / account */}
+              {/* Profile / account. On account pages (/profile, /settings…) the
+                  header has no nav item to mark, so the avatar carries the
+                  "you are here" cue on tablet/desktop (3.4 active nav state). */}
               <div style={{ position: 'relative' }}>
                 <button
                   type="button"
-                  aria-label="Account menu"
+                  data-current={inAccountArea || undefined}
+                  aria-label={inAccountArea ? 'Account menu (you are in your account)' : 'Account menu'}
                   aria-haspopup="menu"
                   aria-expanded={openMenu === 'profile'}
                   onClick={() => toggle('profile')}
@@ -465,11 +471,11 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
                     fontFamily: 'var(--font-display)',
                     fontWeight: 800,
                     transition: 'box-shadow 0.12s ease, transform 0.12s ease',
-                    boxShadow: openMenu === 'profile' ? '0 0 0 4px #F2E9FF' : 'none',
+                    boxShadow: openMenu === 'profile' ? '0 0 0 4px #F2E9FF' : restingAvatarShadow,
                   }}
                   onMouseEnter={(e) => (e.currentTarget.style.boxShadow = '0 0 0 4px #F2E9FF')}
                   onMouseLeave={(e) => {
-                    if (openMenu !== 'profile') e.currentTarget.style.boxShadow = 'none'
+                    if (openMenu !== 'profile') e.currentTarget.style.boxShadow = restingAvatarShadow
                   }}
                 >
                   {initial ?? <User size={18} aria-hidden="true" />}

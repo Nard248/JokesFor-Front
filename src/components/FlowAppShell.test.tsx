@@ -582,3 +582,33 @@ describe('FlowAppShell — content gutter', () => {
     expect(main.style.paddingRight).toBe('clamp(16px, 2vw, 24px)')
   })
 })
+
+describe('FlowAppShell — account pages mark the avatar as the current area (tablet/desktop)', () => {
+  function renderAt(path: string) {
+    mockUseAuth.mockReturnValue({
+      user: { first_name: 'Test', username: 'testuser', email: 'test@example.com' },
+      isAuthenticated: true,
+      isLoading: false,
+    })
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <FlowAppShell>
+          <div>content</div>
+        </FlowAppShell>
+      </MemoryRouter>
+    )
+  }
+
+  it('on /settings/billing the avatar says and shows "you are here"', async () => {
+    renderAt('/settings/billing')
+    const avatar = await screen.findByRole('button', { name: 'Account menu (you are in your account)' })
+    expect(avatar).toHaveAttribute('data-current', 'true')
+    expect(avatar.style.boxShadow).toContain('#1A1A1A')
+  })
+
+  it('elsewhere the avatar carries no current cue', async () => {
+    renderAt('/explore')
+    const avatar = await screen.findByRole('button', { name: 'Account menu' })
+    expect(avatar).not.toHaveAttribute('data-current')
+  })
+})
