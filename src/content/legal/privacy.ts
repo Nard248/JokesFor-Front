@@ -1,22 +1,24 @@
 import { SUPPORT_EMAIL } from './contact'
-import { DRAFT_NOTICE, type LegalDoc } from './types'
+import { LEGAL_EFFECTIVE, LEGAL_VERSION, type LegalDoc } from './types'
 
 const privacy: LegalDoc = {
   title: 'Privacy Policy',
-  lastUpdated: '2026-09-27',
-  draftNotice: DRAFT_NOTICE,
+  lastUpdated: '2026-12-03',
+  version: LEGAL_VERSION,
+  effective: LEGAL_EFFECTIVE,
   sections: [
     {
       heading: 'Who We Are',
       body: [
-        'Jokes For ("we", "us", "our") operates a joke discovery and sharing service with tools for content creators.',
+        'JokesFor ("we", "us", "our") operates a joke discovery and sharing service with tools for content creators.',
         'This Privacy Policy explains how we collect, use, and protect your personal information when you use our service.',
       ],
     },
     {
       heading: 'Information We Collect',
       body: [
-        'Account information: When you register, we collect your email address and the username you choose.',
+        'Account information: When you register, we collect your email address, a password (stored only as a one-way hash) and your date of birth, which we use to apply the age requirement. We do not ask for a username. If you sign in with Google, we receive your email address and basic profile information from Google, and you do not set a password with us.',
+        'Profile and activity: Optionally, a display name, handle and bio. We also store the content you post and your reactions, saves and follows.',
         'Usage data: We may collect information about how you interact with the service, including jokes you view, save, or submit.',
         'Analytics data (with your consent): If you provide consent via our cookie banner and are 18 or older, we use Firebase Analytics to collect aggregated, pseudonymous usage statistics to improve the service.',
         'Creator audience measurement (with your account opt-in): For signed-in adults, we record eligible joke impressions, reveals, visible reading time and supported media playback, together with event and session identifiers, source screen, platform and timestamps. These records are linked to your account internally; creators receive aggregate insights, not individual audience identities.',
@@ -52,6 +54,17 @@ const privacy: LegalDoc = {
       ],
     },
     {
+      heading: 'Service Providers and Where Data Is Processed',
+      body: [
+        'We share personal data only with the service providers that run JokesFor for us:',
+        '- Google Cloud: hosting (Cloud Run), file storage (Cloud Storage) and automatic image screening (Vision SafeSearch).',
+        '- Neon: our database.',
+        '- Resend: sending service emails such as verification codes.',
+        '- Firebase (Google): analytics, only with your consent.',
+        'Your data is processed in the United States.',
+      ],
+    },
+    {
       heading: 'Data Retention',
       body: [
         'We retain your account information for as long as your account is active.',
@@ -81,6 +94,12 @@ const privacy: LegalDoc = {
       body: [
         'We use industry-standard security measures including HTTPS encryption, hashed passwords, and token-based authentication.',
         'No method of transmission over the internet is 100% secure. We strive to protect your data but cannot guarantee absolute security.',
+      ],
+    },
+    {
+      heading: 'Changes to This Policy',
+      body: [
+        'We announce material changes to this Privacy Policy in the app or by email before they take effect. The version and effective date at the top of this page show which version applies.',
       ],
     },
     {

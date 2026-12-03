@@ -1,16 +1,17 @@
 import { SUPPORT_EMAIL } from './contact'
-import { DRAFT_NOTICE, type LegalDoc } from './types'
+import { LEGAL_EFFECTIVE, LEGAL_VERSION, type LegalDoc } from './types'
 
 const cookie: LegalDoc = {
   title: 'Cookie Policy',
-  lastUpdated: '2026-06-16',
-  draftNotice: DRAFT_NOTICE,
+  lastUpdated: '2026-12-03',
+  version: LEGAL_VERSION,
+  effective: LEGAL_EFFECTIVE,
   sections: [
     {
       heading: 'What Are Cookies',
       body: [
         'Cookies are small text files stored on your device when you visit a website. We also use similar technologies such as localStorage for consent preferences.',
-        'This Cookie Policy explains what cookies Jokes For uses, why, and how you can control them.',
+        'This Cookie Policy explains what cookies JokesFor uses, why, and how you can control them.',
       ],
     },
     {
@@ -26,7 +27,7 @@ const cookie: LegalDoc = {
     {
       heading: 'Optional Analytics Cookies (Consent Required)',
       body: [
-        'We use Firebase Analytics (provided by Google) to collect aggregated, pseudonymous data about how users interact with Jokes For.',
+        'We use Firebase Analytics (provided by Google) to collect aggregated, pseudonymous data about how users interact with JokesFor.',
         'This helps us understand which features are popular, where users encounter problems, and how to improve the service.',
         'Analytics cookies are only activated when you explicitly click "Accept" on our consent banner AND are 18 years of age or older.',
         'If you click "Reject", no analytics cookies are set and no analytics data is collected.',
