@@ -158,6 +158,14 @@ describe('index.html static head', () => {
     expect(rule![1]).not.toMatch(/(^|[^-])height:\s*22px/)
   })
 
+  it('A11Y-003 regression: the search input opts out of the global white halo (it painted over the wrapper focus border)', () => {
+    const search = read('./pages/search.css').toString('utf8')
+    const rule = search.match(/\.joke-search-input-wrap input\s*\{([^}]*)\}/)
+    expect(rule).not.toBeNull()
+    expect(rule![1]).toMatch(/box-shadow:\s*none/)
+    expect(search).toMatch(/\.joke-search-input-wrap:focus-within\s*\{[^}]*border-color:\s*#6a1cf6/)
+  })
+
   it('MOB-006: dialog buttons are 44px tall on touch (coarse pointers only)', () => {
     const touch = mediaBlocks(css, /pointer:\s*coarse/).join('\n')
     expect(touch).toMatch(/\[role="dialog"\] button\s*\{\s*min-height:\s*44px;/)
