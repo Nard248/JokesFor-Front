@@ -79,6 +79,7 @@ export function SubmissionDetailPage() {
               fontWeight: 600,
               fontSize: 14,
               textDecoration: 'none',
+              minHeight: 44,
               marginBottom: 28,
             }}
           >
@@ -123,7 +124,7 @@ export function SubmissionDetailPage() {
               <p style={{ color: '#991B1B', fontWeight: 600, marginBottom: 12 }}>
                 Submission not found or failed to load.
               </p>
-              <Link to="/create" style={{ color: '#6A1CF6', fontWeight: 600, fontSize: 14 }}>
+              <Link to="/create" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, color: '#6A1CF6', fontWeight: 600, fontSize: 14 }}>
                 Back to your jokes
               </Link>
             </div>
@@ -353,6 +354,7 @@ export function SubmissionDetailPage() {
                         fontWeight: 700,
                         fontSize: 14,
                         textDecoration: 'none',
+                        minHeight: 44,
                       }}
                     >
                       Edit and resubmit

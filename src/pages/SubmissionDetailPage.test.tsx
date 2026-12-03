@@ -281,6 +281,19 @@ describe('SubmissionDetailPage', () => {
       expect(editLink.getAttribute('href')).toBe('/create/42')
     })
 
+    // MOB-006 (r1a v2): these links were 21px tall, under the 24px minimum.
+    it('the Edit and resubmit and Back links have a 44px hit area', () => {
+      const Wrapper = makeWrapper()
+      render(<SubmissionDetailPage />, { wrapper: Wrapper })
+
+      const edit = screen.getByRole('link', { name: /edit and resubmit/i })
+      const back = screen.getByRole('link', { name: /back to your jokes/i })
+      for (const link of [edit, back]) {
+        expect(link.style.minHeight).toBe('44px')
+        expect(link.style.display).toBe('inline-flex')
+      }
+    })
+
     it('shows an "Appeal this decision" CTA', () => {
       const Wrapper = makeWrapper()
       render(<SubmissionDetailPage />, { wrapper: Wrapper })

@@ -360,6 +360,7 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
               fontWeight: 600,
               fontSize: 14,
               textDecoration: 'none',
+              minHeight: 44,
               marginBottom: 24,
             }}
           >
@@ -518,7 +519,7 @@ function ExistingEditor({ draftId }: ExistingEditorProps) {
               <p style={{ color: '#991B1B', fontWeight: 600, marginBottom: 12 }}>
                 Draft not found or failed to load.
               </p>
-              <Link to="/create" style={{ color: '#6A1CF6', fontWeight: 600, fontSize: 14 }}>
+              <Link to="/create" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, color: '#6A1CF6', fontWeight: 600, fontSize: 14 }}>
                 Back to your jokes
               </Link>
             </div>
