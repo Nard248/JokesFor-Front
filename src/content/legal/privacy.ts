@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from './contact'
 import { DRAFT_NOTICE, type LegalDoc } from './types'
 
 const privacy: LegalDoc = {
@@ -65,7 +66,7 @@ const privacy: LegalDoc = {
         'You have the right to access, correct, or delete your personal data.',
         'You have the right to export your data in a portable format.',
         'You have the right to object to or restrict certain processing activities.',
-        'To exercise these rights, please contact us at privacy@jokesfor.com.',
+        `To exercise these rights, please contact us at ${SUPPORT_EMAIL}.`,
       ],
     },
     {
@@ -85,7 +86,7 @@ const privacy: LegalDoc = {
     {
       heading: 'Contact Us',
       body: [
-        'If you have questions about this Privacy Policy, please contact us at privacy@jokesfor.com.',
+        `If you have questions about this Privacy Policy, please contact us at ${SUPPORT_EMAIL}.`,
       ],
     },
   ],

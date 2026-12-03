@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from './contact'
 import { DRAFT_NOTICE, type LegalDoc } from './types'
 
 const terms: LegalDoc = {
@@ -74,7 +75,7 @@ const terms: LegalDoc = {
     {
       heading: 'Contact Us',
       body: [
-        'For questions about these Terms, please contact us at legal@jokesfor.com.',
+        `For questions about these Terms, please contact us at ${SUPPORT_EMAIL}.`,
       ],
     },
   ],

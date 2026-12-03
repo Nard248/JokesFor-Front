@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from './contact'
 import { DRAFT_NOTICE, type LegalDoc } from './types'
 
 const cookie: LegalDoc = {
@@ -49,7 +50,7 @@ const cookie: LegalDoc = {
     {
       heading: 'Contact Us',
       body: [
-        'If you have questions about this Cookie Policy, please contact us at privacy@jokesfor.com.',
+        `If you have questions about this Cookie Policy, please contact us at ${SUPPORT_EMAIL}.`,
       ],
     },
   ],
