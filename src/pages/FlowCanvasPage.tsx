@@ -341,6 +341,7 @@ export function FlowCanvasPage() {
 
 interface JotdBodyProps {
   joke?: {
+    id?: number
     setup: string | null
     punchline: string | null
     text: string
@@ -535,6 +536,17 @@ function JotdBody({ joke, loading, revealed, onReveal }: JotdBodyProps) {
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             />
           </MediaRevealTarget>
+        )}
+        {/* The hero has no player, so a revealed clip would be a dead end:
+            point to the joke page, which plays it (3.5 no dead ends). */}
+        {revealed && (first.kind === 'audio' || first.kind === 'video') && joke.id != null && (
+          <Link
+            to={`/jokes/${joke.id}`}
+            className="btn-flow-reward"
+            style={{ marginTop: 16, display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 44, textDecoration: 'none' }}
+          >
+            {first.kind === 'audio' ? 'Listen to the punchline' : 'Watch the punchline'} <ArrowRight size={16} aria-hidden />
+          </Link>
         )}
       </div>
     )

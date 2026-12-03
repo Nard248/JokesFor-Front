@@ -266,6 +266,28 @@ describe('reveal keeps keyboard focus in place', () => {
   })
 })
 
+// r1a v2: a revealed audio/video punchline on home was a music-note tile or
+// poster with no player and no way on.
+describe('revealed media punchline on home is not a dead end', () => {
+  it.each([['audio', 'Listen to the punchline'], ['video', 'Watch the punchline']] as const)(
+    'a revealed %s punchline links to the joke page that plays it', (kind, label) => {
+      m.today = {
+        data: {
+          joke: {
+            id: 11474, setup: 'What did the speaker say?', punchline: null, text: '',
+            format: { slug: kind, name: kind },
+            media: [{ kind, url: null, poster_url: kind === 'video' ? '/m/p.webp' : null, width: 640, height: 480 }],
+          },
+        },
+      }
+      renderHome()
+      expect(screen.queryByRole('link', { name: label })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Reveal punchline' }))
+      expect(screen.getByRole('link', { name: label })).toHaveAttribute('href', '/jokes/11474')
+    },
+  )
+})
+
 describe('streak rail cells (A11Y-009)', () => {
   it('labels each day with its date and status and marks frozen days with an icon', () => {
     m.streak = {
