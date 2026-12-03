@@ -252,6 +252,29 @@ test('an invalid handle blocks submit with an inline error', async () => {
   expect(mockRegister).not.toHaveBeenCalled()
 })
 
+// QA-018: a reserved handle ('admin', a jokes_for brand variant) passed sign-up
+// and was refused only after the email code, leaving the account @user<id>.
+test.each(['admin', '@Support', 'jokes_for_team'])('the reserved handle %s blocks submit with an inline error', async (value) => {
+  const user = userEvent.setup()
+  setup()
+  await fillValidForm(user)
+  const handle = screen.getByLabelText(/handle/i)
+  await user.type(handle, value)
+  await clickSubmit(user)
+  expect(handle).toHaveAttribute('aria-invalid', 'true')
+  expect(describedText(handle)).toBe('That handle is reserved. Please pick another one.')
+  expect(mockRegister).not.toHaveBeenCalled()
+})
+
+test('a look-alike that is not reserved (admin1) is accepted', async () => {
+  const user = userEvent.setup()
+  setup()
+  const handle = screen.getByLabelText(/handle/i)
+  await user.type(handle, 'admin1')
+  await user.tab()
+  expect(handle).not.toHaveAttribute('aria-invalid', 'true')
+})
+
 test('a too-short handle is flagged on blur', async () => {
   const user = userEvent.setup()
   setup()

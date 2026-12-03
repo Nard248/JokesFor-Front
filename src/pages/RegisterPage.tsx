@@ -80,6 +80,23 @@ function normalizeHandle(value: string): string {
   return value.trim().replace(/^@+/, '').toLowerCase()
 }
 
+// Mirror of the server's reserved list (jokes/identity.py RESERVED_HANDLES +
+// is_reserved_handle). Without it 'admin' passed sign-up and was refused only
+// after the email code, when the account silently became @user<id> (QA-018).
+const RESERVED_HANDLES = new Set([
+  'admin', 'administrator', 'support', 'help', 'moderator', 'mod', 'staff',
+  'root', 'system', 'api', 'team', 'security', 'official', 'jokesfor',
+  'jokesfor_official', 'me', 'settings', 'null', 'undefined', 'aua', 'aua_official',
+])
+function isReservedHandle(normalized: string): boolean {
+  return (
+    RESERVED_HANDLES.has(normalized) ||
+    normalized.startsWith('jokesfor') ||
+    normalized.replace(/_/g, '').startsWith('jokesfor')
+  )
+}
+const RESERVED_HINT = 'That handle is reserved. Please pick another one.'
+
 // Full-page redirect (Google OAuth). Kept outside the component so the React
 // compiler's immutability rule does not treat it as a render-time mutation.
 function redirectTo(url: string) {
@@ -164,7 +181,9 @@ export function RegisterPage() {
       case 'handle': {
         // Optional: an empty handle keeps the default @user<id>.
         const normalized = normalizeHandle(value)
-        return !normalized || HANDLE_RE.test(normalized) ? undefined : HANDLE_HINT
+        if (!normalized) return undefined
+        if (!HANDLE_RE.test(normalized)) return HANDLE_HINT
+        return isReservedHandle(normalized) ? RESERVED_HINT : undefined
       }
       case 'password':
         return value.length >= 8 ? undefined : 'Password must be at least 8 characters.'
