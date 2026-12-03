@@ -224,6 +224,18 @@ function AttentionStat({ label, value, hint }: { label: string; value: string; h
   )
 }
 
+/**
+ * The API words the peak-hour pattern in UTC ("near 20:00 UTC"). Re-title it in
+ * the reader's own time, like the "Peak hour (your time)" tile above, so one
+ * peak is never shown as two different hours (COPY-017).
+ */
+function suggestionTitle(s: CreatorSuggestion): string {
+  if (s.kind === 'peak_hour' && typeof s.data.hour === 'number') {
+    return `Most recorded views were near ${localPeakTime(s.data.hour)} (your time)`
+  }
+  return s.title
+}
+
 function SuggestionCard({ s }: { s: CreatorSuggestion }) {
   const icons: Record<CreatorSuggestion['kind'], string> = {
     peak_hour: '🕘',
@@ -250,7 +262,7 @@ function SuggestionCard({ s }: { s: CreatorSuggestion }) {
           marginBottom: 6,
         }}
       >
-        {s.title}
+        {suggestionTitle(s)}
       </div>
       <div style={{ fontSize: 13, color: '#52525B', lineHeight: 1.5 }}>{s.detail}</div>
       {typeof s.data.sample_size === 'number' && <p style={{ color: 'var(--color-text-secondary)', fontSize: 12, marginBottom: 0 }}>{s.data.status === 'insufficient_data' ? 'Insufficient data' : 'Observed activity'} · Sample: {s.data.sample_size.toLocaleString()}</p>}

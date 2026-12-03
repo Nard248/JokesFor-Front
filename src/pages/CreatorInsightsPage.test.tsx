@@ -116,7 +116,8 @@ describe('CreatorInsightsPage', () => {
 
   it('renders suggestion card titles', () => {
     render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
-    expect(screen.getByText(/post at 9 pm/i)).toBeDefined()
+    // The peak-hour card is re-titled in local time from its data.hour (COPY-017).
+    expect(screen.getByText(/most recorded views were near .* \(your time\)/i)).toBeDefined()
     expect(screen.getByText(/dark humor lands/i)).toBeDefined()
     expect(screen.getByText(/time to post again/i)).toBeDefined()
   })
@@ -515,6 +516,17 @@ describe('Creator insight peak hour (COPY-017)', () => {
     render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
     expect(screen.queryByText('Peak Hour')).not.toBeInTheDocument()
     expect(kpiValue('Peak hour (your time)')).toMatch(/^00[:.]00$/)
+  })
+
+  it('words the peak-hour pattern in the same local time, never UTC', () => {
+    vi.stubEnv('TZ', 'Asia/Yerevan')
+    withData({
+      overview: { ...MOCK_DATA.overview, peak_read_hour: 20 },
+      suggestions: [{ kind: 'peak_hour', title: 'Most recorded views were near 20:00 UTC', detail: 'd', data: { hour: 20 } }],
+    })
+    render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
+    expect(screen.getByText(/^Most recorded views were near 00[:.]00 \(your time\)$/)).toBeInTheDocument()
+    expect(screen.queryByText(/UTC/)).not.toBeInTheDocument()
   })
 
   it('keeps the minutes for half-hour time zones', () => {
