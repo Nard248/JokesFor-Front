@@ -51,7 +51,17 @@ import {
 import type { FormatSlug, EditorDraft } from '@/features/create'
 import { track } from '@/features/create/analytics'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
+import { RETIRED_CONTEXT_TAGS, RETIRED_TONES } from '@/lib/taxonomy'
 import { Seo } from '@/lib/seo'
+
+// ── Retired tags (D-09) ──────────────────────────────────────────────────────
+// "Puns" is a category only and "Kid-safe" an age rating only, so those tags
+// are not offered again; a draft that already holds one still shows it, so it
+// can be removed.
+
+function pickable<T extends { slug: string }>(options: T[], retired: readonly string[], selected: string[]): T[] {
+  return options.filter((option) => !retired.includes(option.slug) || selected.includes(option.slug))
+}
 
 // ── Submit error → plain words ─────────────────────────────────────────────────
 // POST /submit/ answers 400 with a per-format field map ({"punchline": [...]})
@@ -390,13 +400,13 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
             <div style={{ display: 'flex', flexDirection: 'column', gap: 20, marginTop: 24 }}>
               <TagPicker
                 label="Themes"
-                options={contextTags}
+                options={pickable(contextTags, RETIRED_CONTEXT_TAGS, draft.themes)}
                 selected={draft.themes}
                 onChange={(v) => dispatch({ type: 'setTags', field: 'themes', value: v })}
               />
               <TagPicker
                 label="Categories"
-                options={tones}
+                options={pickable(tones, RETIRED_TONES, draft.categories)}
                 selected={draft.categories}
                 onChange={(v) => dispatch({ type: 'setTags', field: 'categories', value: v })}
               />

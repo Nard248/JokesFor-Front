@@ -416,6 +416,23 @@ describe('EditorPage — English-only catalogue (D-02, MOB-011)', () => {
   })
 })
 
+describe('EditorPage — retired tags (D-09, COPY-009)', () => {
+  it('offers Puns only as a category and Kid-safe not as a category', async () => {
+    vi.spyOn(contentAdapter, 'contextTags').mockResolvedValue([
+      { id: 1, slug: 'work', name: 'Work' },
+      { id: 2, slug: 'puns', name: 'Puns' },
+    ])
+    vi.spyOn(contentAdapter, 'tones').mockResolvedValue([
+      { id: 1, slug: 'puns', name: 'Puns' },
+      { id: 2, slug: 'kid-safe', name: 'Kid-safe' },
+    ])
+    render(makeDataRouterWrapper('/create/new/oneliner'))
+    await screen.findAllByRole('button', { name: /^Work/, hidden: true })
+    expect(screen.getAllByRole('button', { name: /^Puns/, hidden: true })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: /^Kid-safe/, hidden: true })).toBeNull()
+  })
+})
+
 describe('EditorPage — reopening a draft in the same session (UXC-002)', () => {
   it('waits for the refetch and seeds the editor with the server text, not a stale cache entry', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
