@@ -28,6 +28,7 @@ export function VideoEditor({ draft, dispatch, errors }: EditorProps) {
   const fieldId = useId()
   const captionErrorId = `${fieldId}-caption-error`
   const mediaErrorId = `${fieldId}-media-error`
+  const uploadErrorId = `${fieldId}-upload-error`
 
   const asset = draft.media[0]
 
@@ -110,7 +111,8 @@ export function VideoEditor({ draft, dispatch, errors }: EditorProps) {
               onClick={() => fileRef.current?.click()}
               disabled={progress !== null}
               data-field="media"
-              aria-describedby={errors?.media ? mediaErrorId : undefined}
+              aria-describedby={[uploadError ? uploadErrorId : null, errors?.media ? mediaErrorId : null].filter(Boolean).join(' ') || undefined}
+              aria-invalid={uploadError || errors?.media ? true : undefined}
               style={{ height: 64, borderRadius: 10, border: '2px dashed #E9E8E7', background: '#FBFAF7', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, color: '#52525B', fontWeight: 600 }}
             >
               <Clapperboard size={18} />
@@ -128,7 +130,7 @@ export function VideoEditor({ draft, dispatch, errors }: EditorProps) {
           <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
             MP4/MOV/WebM or GIF · max 60s · max 30MB · up to 1080p
           </span>
-          {uploadError && <FieldError>{uploadError}</FieldError>}
+          {uploadError && <FieldError id={uploadErrorId}>{uploadError}</FieldError>}
           {errors?.media && <FieldError id={mediaErrorId}>{errors.media}</FieldError>}
         </div>
       </div>

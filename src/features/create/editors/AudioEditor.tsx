@@ -25,6 +25,7 @@ export function AudioEditor({ draft, dispatch, errors }: EditorProps) {
   const fieldId = useId()
   const captionErrorId = `${fieldId}-caption-error`
   const mediaErrorId = `${fieldId}-media-error`
+  const uploadErrorId = `${fieldId}-upload-error`
 
   const asset = draft.media[0]
 
@@ -95,7 +96,8 @@ export function AudioEditor({ draft, dispatch, errors }: EditorProps) {
               onClick={() => fileRef.current?.click()}
               disabled={progress !== null}
               data-field="media"
-              aria-describedby={errors?.media ? mediaErrorId : undefined}
+              aria-describedby={[uploadError ? uploadErrorId : null, errors?.media ? mediaErrorId : null].filter(Boolean).join(' ') || undefined}
+              aria-invalid={uploadError || errors?.media ? true : undefined}
               style={{ height: 64, borderRadius: 10, border: '2px dashed #E9E8E7', background: '#FBFAF7', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, color: '#52525B', fontWeight: 600 }}
             >
               <Music size={18} />
@@ -111,7 +113,7 @@ export function AudioEditor({ draft, dispatch, errors }: EditorProps) {
             onChange={(e) => onPick(e.target.files)}
           />
           <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>MP3 or M4A · max 60s · max 10MB</span>
-          {uploadError && <FieldError>{uploadError}</FieldError>}
+          {uploadError && <FieldError id={uploadErrorId}>{uploadError}</FieldError>}
           {errors?.media && <FieldError id={mediaErrorId}>{errors.media}</FieldError>}
         </div>
       </div>
