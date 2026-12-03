@@ -80,7 +80,8 @@ export function FormatTile({ format, example, onClick }: FormatTileProps) {
       <div
         style={{
           fontSize: 14,
-          color: '#6B7280',
+          // Secondary text token: #6B7280 was 4.34:1 on the hover tint #F7F0FF.
+          color: 'var(--color-text-secondary)',
           fontStyle: 'italic',
           lineHeight: 1.4,
           borderLeft: '3px solid #E9E8E7',
