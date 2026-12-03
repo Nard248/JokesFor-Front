@@ -322,9 +322,18 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
         <Button
           variant="pill"
           size="sm"
-          disabled={!canSubmit || liveId == null || submitting}
+          // Stays clickable on an incomplete draft so a submit attempt says
+          // what is missing (validate on submit) instead of doing nothing.
+          disabled={submitting || !rule || (canSubmit && liveId == null)}
           onClick={() => {
             setShowErrors(true)
+            if (!canSubmit) {
+              // Let the errors render, then put the user on the first one.
+              setTimeout(() => {
+                document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+              }, 0)
+              return
+            }
             setShowSubmit(true)
           }}
           style={{ height: isMobile ? 44 : undefined }}

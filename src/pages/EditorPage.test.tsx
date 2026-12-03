@@ -163,17 +163,25 @@ describe('EditorPage — new mode (oneliner)', () => {
     })
   })
 
-  it('Submit button is disabled initially (no text → validation fails)', async () => {
+  it('Submit on a blank draft says what is missing and opens no confirm (UXC-008 validate on submit)', async () => {
     render(makeDataRouterWrapper('/create/new/oneliner'))
 
     await waitFor(() => {
       expect(screen.getByTestId('editor-pane')).toBeDefined()
     })
+    // Wait for the format rules: from here on the blank one-liner IS invalid.
+    expect((await screen.findAllByText('One-liner')).length).toBeGreaterThan(0)
+    const textarea = document.querySelector('[data-slot="textarea"]') as HTMLTextAreaElement
 
     const submitBtn = screen.getByRole('button', { name: /submit for review/i })
-    expect(submitBtn).toBeDefined()
-    // disabled attribute is present when canSubmit is false
-    expect((submitBtn as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(submitBtn)
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Write your joke first.')
+    expect(textarea).toHaveAttribute('aria-invalid', 'true')
+    await waitFor(() => expect(document.activeElement).toBe(textarea))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(mockSubmitMutate).not.toHaveBeenCalled()
   })
 })
 
@@ -184,10 +192,6 @@ describe('EditorPage — typing enables Submit', () => {
     await waitFor(() => {
       expect(screen.getByTestId('editor-pane')).toBeDefined()
     })
-
-    // Submit is initially disabled
-    const submitBtn = screen.getByRole('button', { name: /submit for review/i })
-    expect((submitBtn as HTMLButtonElement).disabled).toBe(true)
 
     // OneLinerEditor uses a <textarea data-slot="textarea">
     const textarea = document.querySelector('[data-slot="textarea"]') as HTMLTextAreaElement

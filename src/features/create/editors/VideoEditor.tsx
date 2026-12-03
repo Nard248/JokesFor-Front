@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { Clapperboard, RefreshCw, X } from 'lucide-react'
 import { useUploadMedia } from '../mutations'
 import type { EditorProps } from './types'
 import { uploadErrorMessage } from './uploadError'
+import { FieldError } from './FieldError'
 
 const MAX_VIDEO = 1
 // GIF is accepted here (not just under image): a joke's video punchline can
@@ -24,6 +25,9 @@ export function VideoEditor({ draft, dispatch, errors }: EditorProps) {
   const upload = useUploadMedia()
   const [progress, setProgress] = useState<number | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
+  const fieldId = useId()
+  const captionErrorId = `${fieldId}-caption-error`
+  const mediaErrorId = `${fieldId}-media-error`
 
   const asset = draft.media[0]
 
@@ -52,18 +56,22 @@ export function VideoEditor({ draft, dispatch, errors }: EditorProps) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <label style={{ display: 'block' }}>
         <span className="eyebrow-mono">Caption (the setup)</span>
         <textarea
           aria-label="Caption"
+          aria-invalid={errors?.setup ? true : undefined}
+          aria-describedby={errors?.setup ? captionErrorId : undefined}
           value={draft.setup}
           onChange={(e) => dispatch({ type: 'setField', field: 'setup', value: e.target.value })}
           rows={2}
           placeholder="My cat's reaction when I said 'bath time.'"
           style={{ width: '100%', marginTop: 8, padding: 12, borderRadius: 10, border: '1px solid #E9E8E7', fontFamily: 'var(--font-display)', fontSize: 16 }}
         />
-        {errors?.setup && <span style={{ color: '#D33', fontSize: 12 }}>{errors.setup}</span>}
       </label>
+      {errors?.setup && <FieldError id={captionErrorId}>{errors.setup}</FieldError>}
+      </div>
 
       <div>
         <span className="eyebrow-mono">Video punchline ({draft.media.length}/{MAX_VIDEO})</span>
@@ -100,6 +108,7 @@ export function VideoEditor({ draft, dispatch, errors }: EditorProps) {
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={progress !== null}
+              aria-describedby={errors?.media ? mediaErrorId : undefined}
               style={{ height: 64, borderRadius: 10, border: '2px dashed #E9E8E7', background: '#FBFAF7', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, color: '#52525B', fontWeight: 600 }}
             >
               <Clapperboard size={18} />
@@ -114,11 +123,11 @@ export function VideoEditor({ draft, dispatch, errors }: EditorProps) {
             style={{ display: 'none' }}
             onChange={(e) => onPick(e.target.files)}
           />
-          <span style={{ fontSize: 11, color: '#8B8A87' }}>
+          <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
             MP4/MOV/WebM or GIF · max 60s · max 30MB · up to 1080p
           </span>
-          {uploadError && <span role="alert" style={{ color: '#D33', fontSize: 12 }}>{uploadError}</span>}
-          {errors?.media && <span style={{ color: '#D33', fontSize: 12 }}>{errors.media}</span>}
+          {uploadError && <FieldError>{uploadError}</FieldError>}
+          {errors?.media && <FieldError id={mediaErrorId}>{errors.media}</FieldError>}
         </div>
       </div>
     </div>

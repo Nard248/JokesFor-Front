@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { Music, RefreshCw, X } from 'lucide-react'
 import { useUploadMedia } from '../mutations'
 import type { EditorProps } from './types'
 import { uploadErrorMessage } from './uploadError'
+import { FieldError } from './FieldError'
 
 const MAX_AUDIO = 1
 const ACCEPT = 'audio/mpeg,audio/mp4,audio/aac'
@@ -21,6 +22,9 @@ export function AudioEditor({ draft, dispatch, errors }: EditorProps) {
   const upload = useUploadMedia()
   const [progress, setProgress] = useState<number | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
+  const fieldId = useId()
+  const captionErrorId = `${fieldId}-caption-error`
+  const mediaErrorId = `${fieldId}-media-error`
 
   const asset = draft.media[0]
 
@@ -46,18 +50,22 @@ export function AudioEditor({ draft, dispatch, errors }: EditorProps) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <label style={{ display: 'block' }}>
         <span className="eyebrow-mono">Caption (the setup)</span>
         <textarea
           aria-label="Caption"
+          aria-invalid={errors?.setup ? true : undefined}
+          aria-describedby={errors?.setup ? captionErrorId : undefined}
           value={draft.setup}
           onChange={(e) => dispatch({ type: 'setField', field: 'setup', value: e.target.value })}
           rows={2}
           placeholder="Voicemail my dad left me. He does not know how voicemail works."
           style={{ width: '100%', marginTop: 8, padding: 12, borderRadius: 10, border: '1px solid #E9E8E7', fontFamily: 'var(--font-display)', fontSize: 16 }}
         />
-        {errors?.setup && <span style={{ color: '#D33', fontSize: 12 }}>{errors.setup}</span>}
       </label>
+      {errors?.setup && <FieldError id={captionErrorId}>{errors.setup}</FieldError>}
+      </div>
 
       <div>
         <span className="eyebrow-mono">Audio punchline ({draft.media.length}/{MAX_AUDIO})</span>
@@ -85,6 +93,7 @@ export function AudioEditor({ draft, dispatch, errors }: EditorProps) {
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={progress !== null}
+              aria-describedby={errors?.media ? mediaErrorId : undefined}
               style={{ height: 64, borderRadius: 10, border: '2px dashed #E9E8E7', background: '#FBFAF7', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, color: '#52525B', fontWeight: 600 }}
             >
               <Music size={18} />
@@ -99,9 +108,9 @@ export function AudioEditor({ draft, dispatch, errors }: EditorProps) {
             style={{ display: 'none' }}
             onChange={(e) => onPick(e.target.files)}
           />
-          <span style={{ fontSize: 11, color: '#8B8A87' }}>MP3 or M4A · max 60s · max 10MB</span>
-          {uploadError && <span role="alert" style={{ color: '#D33', fontSize: 12 }}>{uploadError}</span>}
-          {errors?.media && <span style={{ color: '#D33', fontSize: 12 }}>{errors.media}</span>}
+          <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>MP3 or M4A · max 60s · max 10MB</span>
+          {uploadError && <FieldError>{uploadError}</FieldError>}
+          {errors?.media && <FieldError id={mediaErrorId}>{errors.media}</FieldError>}
         </div>
       </div>
     </div>

@@ -23,6 +23,7 @@ export function OneLinerEditor({ draft, dispatch, errors }: EditorProps) {
         }
         placeholder="Write your one-liner here — short, punchy, no setup needed."
         rows={3}
+        aria-invalid={errors?.text ? true : undefined}
         aria-describedby={errors?.text ? errorId : undefined}
       />
       {errors?.text && (

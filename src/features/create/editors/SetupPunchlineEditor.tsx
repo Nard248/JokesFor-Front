@@ -49,6 +49,7 @@ export function SetupPunchlineEditor({ draft, dispatch, errors }: EditorProps) {
               : 'Set the scene — give enough context to make the punchline land.'
           }
           rows={3}
+          aria-invalid={errors?.setup ? true : undefined}
           aria-describedby={errors?.setup ? setupErrorId : undefined}
         />
         {errors?.setup && <InlineError id={setupErrorId} message={errors.setup} />}
@@ -85,6 +86,7 @@ export function SetupPunchlineEditor({ draft, dispatch, errors }: EditorProps) {
               : 'Deliver the punchline — unexpected, punchy, satisfying.'
           }
           rows={2}
+          aria-invalid={errors?.punchline ? true : undefined}
           aria-describedby={errors?.punchline ? punchlineErrorId : undefined}
         />
         {errors?.punchline && <InlineError id={punchlineErrorId} message={errors.punchline} />}
