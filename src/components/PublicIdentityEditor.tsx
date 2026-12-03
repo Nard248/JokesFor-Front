@@ -43,7 +43,10 @@ export function PublicIdentityEditor() {
   const errorId = `${useId()}-identity-error`
   // 3.3: the error is linked to the field it is about (aria-invalid +
   // aria-describedby), not only shown below the form.
-  const badField = update.isError ? errorField(update.error) : null
+  // A name of only spaces is refused here with the server's own wording: it
+  // used to be trimmed to '' and saved, showing 'Saved.' (QA-018).
+  const [localError, setLocalError] = useState<string | null>(null)
+  const badField = localError ? 'display_name' : update.isError ? errorField(update.error) : null
   const fieldErrorProps = (field: 'handle' | 'display_name') =>
     badField === field ? { 'aria-invalid': true as const, 'aria-describedby': errorId } : {}
 
@@ -56,6 +59,11 @@ export function PublicIdentityEditor() {
   const dirty = draft !== null
 
   const onSave = () => {
+    if (displayName.length > 0 && displayName.trim() === '') {
+      setLocalError("Display name can't be blank.")
+      return
+    }
+    setLocalError(null)
     update.mutate(
       { display_name: displayName.trim(), handle: handle.trim() },
       { onSuccess: () => setDraft(null) },
@@ -84,7 +92,10 @@ export function PublicIdentityEditor() {
             placeholder="e.g. Pun Queen"
             maxLength={50}
             {...fieldErrorProps('display_name')}
-            onChange={(e) => setDraft({ displayName: e.target.value, handle })}
+            onChange={(e) => {
+              setLocalError(null)
+              setDraft({ displayName: e.target.value, handle })
+            }}
           />
         </label>
         <label style={labelStyle}>
@@ -106,12 +117,12 @@ export function PublicIdentityEditor() {
         <span style={{ marginLeft: 6 }}>· lowercase letters, numbers, underscore (3–30 chars)</span>
       </div>
 
-      {update.isError && (
+      {(localError || update.isError) && (
         <div id={errorId} data-testid="identity-error" role="alert" style={{ marginTop: 10, fontSize: 13, color: 'var(--color-danger)' }}>
-          {extractError(update.error)}
+          {localError ?? extractError(update.error)}
         </div>
       )}
-      {update.isSuccess && !dirty && (
+      {update.isSuccess && !dirty && !localError && (
         <div data-testid="identity-success" style={{ marginTop: 10, fontSize: 13, color: '#15803D' }}>
           Saved.
         </div>

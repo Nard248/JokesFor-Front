@@ -77,6 +77,21 @@ describe('PublicIdentityEditor', () => {
     expect(name.value).toBe('Pun Queen')
   })
 
+  // QA-018 (r1a v2): '    ' was trimmed to '' and saved, showing 'Saved.'.
+  it('refuses a display name of only spaces without sending it, linked to the field', () => {
+    render(<PublicIdentityEditor />, { wrapper: makeWrapper() })
+    const name = screen.getByTestId('identity-display-name')
+    fireEvent.change(name, { target: { value: '    ' } })
+    fireEvent.click(screen.getByTestId('identity-save'))
+    expect(mockMutate).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent("Display name can't be blank.")
+    expect(name).toHaveAttribute('aria-invalid', 'true')
+    expect(name).toHaveAccessibleDescription("Display name can't be blank.")
+    // Typing again clears it.
+    fireEvent.change(name, { target: { value: 'Cee' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('renders the backend validation error (e.g. handle taken)', () => {
     updateState = {
       ...updateState,
