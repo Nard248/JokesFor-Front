@@ -99,14 +99,14 @@ describe('KnockEditor', () => {
     const draft = makeDraft(makeLines(3))
     render(<KnockEditor draft={draft} dispatch={vi.fn()} />)
     const counter = screen.getByText('3 of 4–8 lines')
-    expect(counter).toHaveStyle({ color: '#D97706' })
+    expect((counter as HTMLElement).style.color).toBe('var(--color-amber-dark)')
   })
 
   it('counter is not amber at 4 lines', () => {
     const draft = makeDraft(makeLines(4))
     render(<KnockEditor draft={draft} dispatch={vi.fn()} />)
     const counter = screen.getByText('4 of 4–8 lines')
-    expect(counter).not.toHaveStyle({ color: '#D97706' })
+    expect((counter as HTMLElement).style.color).not.toBe('var(--color-amber-dark)')
   })
 
   it('shows errors.lines inline when present', () => {

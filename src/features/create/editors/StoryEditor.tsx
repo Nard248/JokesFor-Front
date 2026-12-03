@@ -29,6 +29,7 @@ export function StoryEditor({ draft, dispatch, errors }: EditorProps) {
         }
         placeholder="Tell a story with a comedic twist at the end. Aim for at least 30 words."
         rows={6}
+        aria-invalid={errors?.text ? true : undefined}
         aria-describedby={errors?.text ? errorId : undefined}
       />
       <div
@@ -36,7 +37,7 @@ export function StoryEditor({ draft, dispatch, errors }: EditorProps) {
         style={{
           fontSize: 12,
           fontWeight: 500,
-          color: meetsMin ? '#16A34A' : '#D97706',
+          color: meetsMin ? 'var(--color-success)' : 'var(--color-amber-dark)',
           alignSelf: 'flex-end',
         }}
       >

@@ -85,7 +85,7 @@ export function KnockEditor({ draft, dispatch, errors }: EditorProps) {
           style={{
             fontSize: 13,
             fontWeight: 500,
-            color: counterAmber ? '#D97706' : '#6B7280',
+            color: counterAmber ? 'var(--color-amber-dark)' : '#6B7280',
           }}
         >
           {count} of 4–8 lines
