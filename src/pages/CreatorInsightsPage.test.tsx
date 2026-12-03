@@ -544,3 +544,12 @@ describe('Creator insight sentence case (VIS-017)', () => {
     expect(screen.getByText('28-day reach')).toBeInTheDocument()
   })
 })
+
+describe('Creator insight terminology (COPY-006 / D-05)', () => {
+  it('shows Saves but no Favorites tile while readers have one Save verb', () => {
+    withData({ overview: { ...MOCK_DATA.overview, saves: 12, favorites: 3 } })
+    render(<CreatorInsightsPage />, { wrapper: makeWrapper() })
+    expect(kpiValue('Saves')).toBe('12')
+    expect(screen.queryByText('Favorites', { exact: true })).not.toBeInTheDocument()
+  })
+})

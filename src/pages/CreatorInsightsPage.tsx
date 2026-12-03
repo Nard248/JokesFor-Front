@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
 import { useCreatorInsights } from '@/features/creator-insights'
 import { CreatorStudioLayout } from '@/features/creator-studio'
+import { FEATURES } from '@/lib/features'
 import type {
   InsightsPeriod,
   CreatorInsights,
@@ -449,7 +450,9 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
           <KpiCard label="Reach" value={fmt(overview.reach)} />
           <KpiCard label="Views" value={fmt(overview.views)} />
           <KpiCard label="Reactions" value={fmt(overview.reactions)} />
-          <KpiCard label="Favorites" value={fmt(overview.favorites)} />
+          {/* D-05: readers no longer favorite (Save is the one verb), so the tile only
+              returns with reader collections; saves are counted under Saves. */}
+          {FEATURES.readerCollections && <KpiCard label="Favorites" value={fmt(overview.favorites)} />}
           <KpiCard label="Saves" value={fmt(overview.saves)} />
           <KpiCard label="Share initiations" value={fmt(overview.shares)} />
           <KpiCard label="Followers" value={fmt(overview.followers)} />
