@@ -4,9 +4,11 @@
  * (FEATURES.readerCollections = false). routes.test.tsx covers the flag-on
  * table.
  */
+import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
+import { HelmetProvider } from 'react-helmet-async'
 
 const mockUseAuth = vi.fn()
 vi.mock('@/features/auth', () => ({ useAuth: () => mockUseAuth() }))
@@ -27,13 +29,20 @@ vi.mock('@/pages/LandingPage', () => ({ LandingPage: () => <div data-testid="pag
 vi.mock('@/pages/ExplorePage', () => ({ ExplorePage: () => <div data-testid="page-explore" /> }))
 vi.mock('@/pages/JokeDetailPage', () => ({ JokeDetailPage: () => <div data-testid="page-joke" /> }))
 vi.mock('@/pages/NotFoundPage', () => ({ NotFoundPage: () => <div data-testid="page-not-found" /> }))
+vi.mock('@/components/FlowAppShell', () => ({
+  FlowAppShell: ({ children }: { children: React.ReactNode }) => <div data-testid="shell">{children}</div>,
+}))
 
 import { routes } from './routeConfig'
 import { FEATURES } from '@/lib/features'
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
-  return render(<RouterProvider router={router} />)
+  return render(
+    <HelmetProvider>
+      <RouterProvider router={router} />
+    </HelmetProvider>,
+  )
 }
 
 function signIn(isAuthenticated: boolean) {
@@ -69,5 +78,13 @@ describe('/notifications deep link', () => {
     signIn(false)
     renderAt('/notifications')
     expect((await screen.findByTestId('page-login')).textContent).toBe('/login?returnTo=%2Fnotifications')
+  })
+})
+
+describe('/support (D-19)', () => {
+  it('renders the support page for an anonymous visitor', async () => {
+    signIn(false)
+    renderAt('/support')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Help and support' })).toBeInTheDocument()
   })
 })

@@ -74,6 +74,10 @@ export const routes: RouteObject[] = [
   { path: '/communities', lazy: page(() => import('@/pages/CommunitiesPage'), (m) => m.CommunitiesPage) },
   { path: '/communities/:slug', lazy: page(() => import('@/pages/CommunitiesPage'), (m) => m.CommunitiesPage) },
 
+  // Help and the single support contact (D-19). Public: it is the App Store
+  // Support URL.
+  { path: '/support', lazy: page(() => import('@/pages/SupportPage'), (m) => m.SupportPage) },
+
   // Authenticated
   // Notices live in the header's notifications panel; this deep link (e-mailed
   // takedown notices, the support page) opens it on Today. Today rather than
