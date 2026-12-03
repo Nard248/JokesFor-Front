@@ -46,6 +46,12 @@ describe('EditorShell', () => {
     expect(pane.style.minWidth).toBe('0')
   })
 
+  it('the phone footer paints the strip between it and the tab bar (no text showing through, WP-20 r1b)', () => {
+    setMobile()
+    render(<EditorShell {...makeProps()} />)
+    expect(screen.getByTestId('editor-footer').style.boxShadow).toContain('8px')
+  })
+
   it('renders footer content', () => {
     render(<EditorShell {...makeProps()} />)
     expect(screen.getByText('Footer content')).toBeInTheDocument()

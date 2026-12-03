@@ -183,6 +183,9 @@ export function EditorShell({
                 bottom: MOBILE_FOOTER_BOTTOM,
                 zIndex: 1,
                 background: '#fff',
+                // The tab bar is ~56px tall but the clearance is 64px, so an 8px
+                // strip of scrolled text showed between them; paint it white.
+                boxShadow: '0 8px 0 #fff',
                 borderTop: '1px solid #E9E8E7',
                 marginTop: 16,
                 padding: '12px 0',
