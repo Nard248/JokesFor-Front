@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react'
+import { useContext, useRef, useState } from 'react'
 import { Bookmark, BookmarkCheck, Share2 } from 'lucide-react'
 import { useReactToJoke, useReactions } from '@/features/reactions'
 import { useSaveJoke, useSavedJokeIndex, useUnsaveJoke } from '@/features/saved-jokes'
@@ -74,6 +74,9 @@ export function FlowJokeCard({ joke, big = false, className, source, hideActions
   const savedIndex = useSavedJokeIndex(isAuthenticated && numericId !== undefined && !hideActions)
   const savedRowId = numericId !== undefined ? savedIndex.data?.[numericId] : undefined
   const [optimistic, setOptimistic] = useState<{ saved: boolean; basis: number | undefined } | null>(null)
+  // A save whose answer has not arrived yet, and an unsave tapped meanwhile.
+  const saveInFlight = useRef(false)
+  const queuedUnsave = useRef(false)
   const saved = optimistic && optimistic.basis === savedRowId ? optimistic.saved : savedRowId !== undefined
   const telemetryId = source ? numericId : undefined
 
@@ -123,28 +126,55 @@ export function FlowJokeCard({ joke, big = false, className, source, hideActions
     // Previews/mock cards carry string ids — there is no real joke to save.
     if (numericId === undefined) return
     if (saved) {
-      // Saved, but the row is not known yet (still confirming): nothing to remove.
-      if (savedRowId === undefined) return
-      setOptimistic({ saved: false, basis: savedRowId })
-      unsaveJoke.mutate(savedRowId, {
-        onSuccess: () => notify('Removed from your library.', 'default'),
-        onError: () => {
-          setOptimistic(null)
-          notify("Couldn't remove that joke. Please try again.", 'error')
-        },
-      })
+      if (savedRowId === undefined) {
+        // The save is still in flight, so the row to remove is not known yet.
+        // Show the unsave now and send it once the save answers (QA r1a: the
+        // tap used to be dropped and the joke stayed saved).
+        if (!saveInFlight.current) return
+        queuedUnsave.current = true
+        setOptimistic({ saved: false, basis: undefined })
+        return
+      }
+      removeRow(savedRowId)
       return
     }
+    if (saveInFlight.current) {
+      // Tapped Save again before the first save answered: keep that save.
+      queuedUnsave.current = false
+      setOptimistic({ saved: true, basis: undefined })
+      return
+    }
+    saveInFlight.current = true
     setOptimistic({ saved: true, basis: savedRowId })
     saveJoke.mutate(
       { jokeId: numericId },
       {
+        onSuccess: (row) => {
+          saveInFlight.current = false
+          if (!queuedUnsave.current) return
+          queuedUnsave.current = false
+          if (row) removeRow(row.id)
+          else setOptimistic(null)
+        },
         onError: () => {
+          saveInFlight.current = false
+          queuedUnsave.current = false
           setOptimistic(null)
           notify("Couldn't save that joke. Please try again.", 'error')
         },
       },
     )
+  }
+
+  const removeRow = (rowId: number) => {
+    setOptimistic({ saved: false, basis: rowId })
+    unsaveJoke.mutate(rowId, {
+      onSuccess: () => notify('Removed from your library.', 'default'),
+      onError: () => {
+        setOptimistic(null)
+        notify("Couldn't remove that joke. Please try again.", 'error')
+      },
+    })
   }
 
   const handleReveal = () => {

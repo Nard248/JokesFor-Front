@@ -5,7 +5,7 @@
  * the reader off the list. Here the real card renders inside a real Link.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, Link, useLocation } from 'react-router'
 import { ToastProvider } from '@/components/ui/toast-provider'
 import type { FlowJokeData } from './FlowJokeCard'
@@ -222,6 +222,43 @@ describe('FlowJokeCard saved state is server-backed (UXR-003)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByText("Couldn't save that joke. Please try again.")).toBeInTheDocument()
+  })
+
+  // r1a v2: a tap on Saved while the save POST was still in flight was
+  // silently dropped, so the reader's unsave was lost.
+  it('an unsave tapped while the save is in flight is sent once the save answers', () => {
+    let answerSave: ((row: { id: number }) => void) | undefined
+    saveMutate.mockImplementation((_v: unknown, opts?: { onSuccess?: (row: { id: number }) => void }) => {
+      answerSave = opts?.onSuccess
+    })
+    unsaveMutate.mockImplementation((_id: number, opts?: { onSuccess?: () => void }) => opts?.onSuccess?.())
+    renderInLink(setupJoke)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Saved' }))
+    // Feedback at once, no request yet: the row id is still unknown.
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-pressed', 'false')
+    expect(unsaveMutate).not.toHaveBeenCalled()
+
+    act(() => answerSave?.({ id: 777 }))
+    expect(unsaveMutate).toHaveBeenCalledWith(777, expect.anything())
+    expect(saveMutate).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByText('Removed from your library.')).toBeInTheDocument()
+  })
+
+  it('save, unsave, save again while in flight keeps the joke saved with one request', () => {
+    let answerSave: ((row: { id: number }) => void) | undefined
+    saveMutate.mockImplementation((_v: unknown, opts?: { onSuccess?: (row: { id: number }) => void }) => {
+      answerSave = opts?.onSuccess
+    })
+    renderInLink(setupJoke)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Saved' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByRole('button', { name: 'Saved' })).toHaveAttribute('aria-pressed', 'true')
+    act(() => answerSave?.({ id: 778 }))
+    expect(saveMutate).toHaveBeenCalledTimes(1)
+    expect(unsaveMutate).not.toHaveBeenCalled()
   })
 
   it('a save in flight shows Saved straight away', () => {
