@@ -157,4 +157,9 @@ describe('index.html static head', () => {
     expect(rule![1]).toMatch(/min-height:\s*22px/)
     expect(rule![1]).not.toMatch(/(^|[^-])height:\s*22px/)
   })
+
+  it('MOB-006: dialog buttons are 44px tall on touch (coarse pointers only)', () => {
+    const touch = mediaBlocks(css, /pointer:\s*coarse/).join('\n')
+    expect(touch).toMatch(/\[role="dialog"\] button\s*\{\s*min-height:\s*44px;/)
+  })
 })

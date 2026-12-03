@@ -553,6 +553,11 @@ html {
    design is unchanged and the control is still comfortably tappable.
    Applied only for coarse pointers so mouse users keep tight hit boxes. */
 @media (pointer: coarse) {
+  /* Dialog actions (Block / Appeal / Report / Delete confirmations) use the
+     36px default Button; on touch they get the 44px aim of rule 3.2. */
+  [role="dialog"] button {
+    min-height: 44px;
+  }
   .tap44 {
     position: relative;
   }
