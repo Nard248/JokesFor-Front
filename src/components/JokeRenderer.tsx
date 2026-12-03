@@ -233,7 +233,9 @@ export function JokeRenderer({
         <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: READING_LINE_HEIGHT, marginTop: 14 }}>
           {payload.setup}
         </div>
-        <div className={`punch-blur ${revealed ? 'is-revealed' : ''}`}
+        {/* Hidden from assistive tech until revealed: otherwise a card link's
+            accessible name already reads the punchline next to "Reveal punchline". */}
+        <div className={`punch-blur ${revealed ? 'is-revealed' : ''}`} aria-hidden={revealed ? undefined : true}
           style={{ marginTop: 12, fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: punchSize, letterSpacing: '-0.02em', color: skin.fg, lineHeight: DISPLAY_LINE_HEIGHT }}>
           {payload.punchline}
         </div>

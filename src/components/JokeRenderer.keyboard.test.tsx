@@ -157,3 +157,14 @@ describe('JokeRenderer — focus after the cue disappears (A11Y-001 r1b)', () =>
     expect(document.activeElement).toHaveTextContent('Lettuce in, it is cold out here!')
   })
 })
+
+describe('JokeRenderer — the blurred punchline is not announced early (A11Y-001 r1b)', () => {
+  it('keeps the setup punchline out of the accessibility tree until revealed', async () => {
+    const user = userEvent.setup()
+    const payload: JokePayload = { format: 'setup', text: '', setup: 'Why?', punchline: 'Because.', lines: null, media: null }
+    render(<JokeRenderer payload={payload} />)
+    expect(screen.getByText('Because.')).toHaveAttribute('aria-hidden', 'true')
+    await user.click(screen.getByRole('button', { name: 'Reveal punchline' }))
+    expect(screen.getByText('Because.')).not.toHaveAttribute('aria-hidden')
+  })
+})
