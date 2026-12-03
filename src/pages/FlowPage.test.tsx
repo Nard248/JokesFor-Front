@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, render, screen, fireEvent } from '@testing-library/react'
+import { act, render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 const vibe = (slug: string) => ({ slug, label: slug, subtitle: '', icon: '*', swatch_bg: '#000', swatch_fg: '#fff' })
@@ -199,5 +199,17 @@ describe('FlowPage — selected card text contrast (WP-10 r1b)', () => {
     } finally {
       catalogState = saved
     }
+  })
+})
+
+describe('FlowPage — phone sticky footer offers Skip (WP-10 r1b)', () => {
+  it('on a phone the footer has Skip next to Continue, because the header Skip scrolls away', () => {
+    breakpoint = { isMobile: true, isTablet: false, isDesktop: false, width: 390 }
+    renderPage()
+    const footer = document.querySelector('footer')!
+    const skip = within(footer).getByRole('button', { name: 'Skip' })
+    expect(within(footer).getByRole('button', { name: /continue/i })).toBeInTheDocument()
+    fireEvent.click(skip)
+    expect(screen.getByText('canvas page')).toBeInTheDocument()
   })
 })

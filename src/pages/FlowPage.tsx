@@ -169,7 +169,17 @@ export function FlowPage() {
             {vibesError}
           </div>
         )}
-        {!isMobile && (
+        {/* Phones: the header Skip scrolls away, so the sticky footer offers
+            it next to Continue (the error copy says "or skip this step"). */}
+        {isMobile ? (
+          <button
+            type="button"
+            onClick={skip}
+            style={{ minHeight: 48, padding: '0 16px', background: 'none', border: 'none', color: 'var(--color-text-secondary)', fontWeight: 700, fontSize: 15, cursor: 'pointer' }}
+          >
+            Skip
+          </button>
+        ) : (
           <span style={{ fontSize: 14, color: 'var(--color-text-muted)' }}>Optional — you can skip this.</span>
         )}
         <button
