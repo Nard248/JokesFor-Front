@@ -10,7 +10,11 @@
  * generic message.
  */
 export function uploadErrorMessage(error: unknown, fallback: string): string {
-  const data = (error as { response?: { data?: unknown } } | null | undefined)?.response?.data
+  const response = (error as { response?: { status?: number; data?: unknown } } | null | undefined)?.response
+  // Only a 4xx carries a reason meant for the creator. A 5xx body (even JSON
+  // with a `detail`) can hold a trace or internals: never show it verbatim.
+  if (!response || (response.status !== undefined && response.status >= 500)) return fallback
+  const data = response.data
   if (!data || typeof data !== 'object') return fallback
 
   const record = data as Record<string, unknown>
