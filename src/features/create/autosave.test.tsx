@@ -689,7 +689,7 @@ describe('useAutosave — age rating (UXC-001)', () => {
     expect(body).toMatchObject({ ageRating: 'teen' })
   })
 
-  it("adopts the server's default age rating after create", async () => {
+  it("does not adopt the server's default age rating after create (D-08)", async () => {
     ;(contentAdapter.createDraft as ReturnType<typeof vi.fn>).mockResolvedValue({
       ...makeDraftResult(101),
       ageRating: 'family-friendly',
@@ -703,14 +703,14 @@ describe('useAutosave — age rating (UXC-001)', () => {
       result.current.dispatch({ type: 'setField', field: 'text', value: 'Hello' })
     })
     await waitFor(() => expect(result.current.draftId).toBe(101))
-    expect(result.current.draft.ageRating).toBe('family-friendly')
+    // Nothing is chosen for the creator: the rating stays unset locally.
+    expect(result.current.draft.ageRating).toBeNull()
     // The text typed before create resolved is kept.
     expect(result.current.draft.text).toBe('Hello')
     await waitFor(() => expect(contentAdapter.patchDraft).toHaveBeenCalled(), { timeout: 3000 })
-    expect((contentAdapter.patchDraft as ReturnType<typeof vi.fn>).mock.calls[0][1]).toMatchObject({
-      text: 'Hello',
-      ageRating: 'family-friendly',
-    })
+    const body = (contentAdapter.patchDraft as ReturnType<typeof vi.fn>).mock.calls[0][1]
+    expect(body).toMatchObject({ text: 'Hello' })
+    expect('ageRating' in body).toBe(false)
   })
 
   it('keeps a rating the creator picked before create resolved', async () => {

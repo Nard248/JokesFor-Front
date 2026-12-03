@@ -106,6 +106,9 @@ async function typeAndWaitForFirstSave(text: string) {
 }
 
 async function openSubmitDialog() {
+  // D-08: nothing is preselected, so the creator chooses who the joke is for.
+  const [everyone] = await screen.findAllByRole('radio', {}, WAIT)
+  if (!(everyone as HTMLInputElement).checked) fireEvent.click(everyone)
   const footerSubmit = screen.getByRole('button', { name: /submit for review/i })
   await waitFor(() => expect(footerSubmit).not.toBeDisabled(), WAIT)
   fireEvent.click(footerSubmit)

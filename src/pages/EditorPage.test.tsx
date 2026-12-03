@@ -176,8 +176,11 @@ describe('EditorPage — new mode (oneliner)', () => {
     const submitBtn = screen.getByRole('button', { name: /submit for review/i })
     fireEvent.click(submitBtn)
 
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Write your joke first.')
+    // Both missing pieces are named: the text and (D-08) who the joke is for.
+    const alerts = await screen.findAllByRole('alert')
+    expect(alerts.map((a) => a.textContent)).toEqual(
+      expect.arrayContaining(['Write your joke first.', 'Choose who this joke is for.']),
+    )
     expect(textarea).toHaveAttribute('aria-invalid', 'true')
     await waitFor(() => expect(document.activeElement).toBe(textarea))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -245,6 +248,8 @@ describe('EditorPage — submit path', () => {
     const validText = 'Why did the chicken cross the road? To get to the other side!'
     const validDraft = emptyEditorDraft('oneliner' as FormatSlug)
     validDraft.text = validText
+    // D-08: who the joke is for must be chosen before submitting.
+    validDraft.ageRating = 'family-friendly'
 
     mockAutosaveReturn = {
       draft: validDraft,
@@ -293,6 +298,31 @@ describe('EditorPage — submit path', () => {
     await waitFor(() => {
       expect(mockSubmitMutate).toHaveBeenCalledWith(99, expect.any(Object))
     })
+  })
+})
+
+describe('EditorPage — age rating is an explicit choice (D-08, UXC-010)', () => {
+  it('a complete joke with no rating chosen does not open the confirm and says "Choose who this joke is for."', async () => {
+    const draft = emptyEditorDraft('oneliner' as FormatSlug)
+    draft.text = 'Why did the chicken cross the road? To get to the other side!'
+    mockAutosaveReturn = {
+      draft,
+      dispatch: vi.fn(),
+      saveState: 'idle',
+      lastSavedAt: Date.now(),
+      hasPendingChanges: false,
+      draftId: 99,
+      retry: vi.fn(),
+      flush: vi.fn().mockResolvedValue(true),
+    }
+    render(makeDataRouterWrapper('/create/new/oneliner'))
+    await waitFor(() => expect(screen.getByTestId('editor-pane')).toBeDefined())
+    const submitBtn = screen.getByRole('button', { name: /submit for review/i })
+    await waitFor(() => expect((submitBtn as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(submitBtn)
+    await waitFor(() => expect(screen.getByText('Choose who this joke is for.')).toBeDefined())
+    expect(screen.queryAllByRole('button', { name: /submit/i }).find((b) => b.textContent?.trim() === 'Submit')).toBeUndefined()
+    expect(mockSubmitMutate).not.toHaveBeenCalled()
   })
 })
 

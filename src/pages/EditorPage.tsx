@@ -204,7 +204,9 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
 
   // ── Validation ───────────────────────────────────────────────────────────────
   const rule = formats.find((f) => f.slug === draft.format)
-  const errors = rule ? validate(toJokePayload(draft), rule) : {}
+  // D-08: who the joke is for is a required, explicit choice (nothing is
+  // preselected), so a missing rating blocks Submit like a missing field.
+  const errors = rule ? validate(toJokePayload(draft), rule, { ageRating: draft.ageRating }) : {}
   const canSubmit = !!rule && Object.keys(errors).length === 0
 
   // ── Lazy editor from registry ─────────────────────────────────────────────────
@@ -311,7 +313,10 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
             if (!canSubmit) {
               // Let the errors render, then put the user on the first one.
               setTimeout(() => {
-                document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+                const invalid = document.querySelector<HTMLElement>('[aria-invalid="true"]')
+                // The age-rating group is a fieldset: focus its first radio.
+                const target = invalid?.matches('fieldset') ? invalid.querySelector<HTMLElement>('input') : invalid
+                target?.focus()
               }, 0)
               return
             }
@@ -400,6 +405,7 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
                 options={ageRatings}
                 value={draft.ageRating}
                 onChange={(v) => dispatch({ type: 'setMeta', field: 'ageRating', value: v })}
+                error={showErrors ? errors.ageRating : undefined}
               />
             </div>
           </EditorShell>
