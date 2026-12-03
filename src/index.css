@@ -229,8 +229,11 @@ img, svg, video {
 .tag-flow {
   display: inline-flex;
   align-items: center;
-  height: 22px;
-  padding: 0 10px;
+  /* min-height, not height: a long tag that wraps at 320px (home "Joke of
+     the day · Knock-knock") grows instead of spilling out of its fill. */
+  min-height: 22px;
+  padding: 3px 10px;
+  line-height: 1.4;
   border-radius: 6px;
   font-family: var(--font-mono);
   font-size: 10px;

@@ -150,4 +150,11 @@ describe('index.html static head', () => {
     expect(ogPng.readUInt32BE(16)).toBe(1200)
     expect(ogPng.readUInt32BE(20)).toBe(630)
   })
+
+  it('VIS-018 regression: .tag-flow grows when its label wraps at 320px (no fixed height)', () => {
+    const rule = css.match(/\n\.tag-flow\s*\{([^}]*)\}/)
+    expect(rule).not.toBeNull()
+    expect(rule![1]).toMatch(/min-height:\s*22px/)
+    expect(rule![1]).not.toMatch(/(^|[^-])height:\s*22px/)
+  })
 })
