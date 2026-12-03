@@ -109,3 +109,23 @@ describe('ConsentBanner compact phone layout', () => {
     }
   })
 })
+
+describe('ConsentBanner keyboard focus after deciding (WP-26 r1b, rule 3.3)', () => {
+  it('Accept by keyboard hands focus to <main> instead of dropping it to <body>', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <main>
+          <a href="/explore">First content link</a>
+        </main>
+        <ConsentBanner />
+      </>,
+    )
+    screen.getByRole('button', { name: 'Accept' }).focus()
+    await user.keyboard('{Enter}')
+    expect(screen.queryByRole('region', { name: 'Cookie consent' })).toBeNull()
+    expect(document.activeElement?.tagName).toBe('MAIN')
+    await user.tab()
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'First content link' }))
+  })
+})

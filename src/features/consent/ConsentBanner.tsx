@@ -65,6 +65,27 @@ export function ConsentBanner() {
 
   if (decided) return null
 
+  // The banner unmounts on Accept/Reject, which dropped keyboard focus to
+  // <body> and restarted the tab order from the top (rule 3.3). Hand focus to
+  // the page's <main> first, so the next Tab continues into the content.
+  const decide = (choose: () => void) => () => {
+    const hadFocus = ref.current?.contains(document.activeElement) ?? false
+    choose()
+    if (!hadFocus) return
+    const main = document.querySelector<HTMLElement>('main')
+    if (!main) return
+    const added = !main.hasAttribute('tabindex')
+    if (added) {
+      main.setAttribute('tabindex', '-1')
+      main.style.outline = 'none'
+      main.addEventListener('blur', () => {
+        main.removeAttribute('tabindex')
+        main.style.outline = ''
+      }, { once: true })
+    }
+    main.focus({ preventScroll: true })
+  }
+
   const buttonBase: CSSProperties = {
     minHeight: BUTTON_MIN_HEIGHT,
     padding: isMobile ? '0 12px' : '0 16px',
@@ -113,7 +134,7 @@ export function ConsentBanner() {
       <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
         <button
           type="button"
-          onClick={reject}
+          onClick={decide(reject)}
           style={{
             ...buttonBase,
             border: '1px solid #555',
@@ -125,7 +146,7 @@ export function ConsentBanner() {
         </button>
         <button
           type="button"
-          onClick={accept}
+          onClick={decide(accept)}
           style={{
             ...buttonBase,
             border: 'none',
