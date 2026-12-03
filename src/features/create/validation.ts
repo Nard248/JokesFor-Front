@@ -13,6 +13,11 @@ export function isBlank(v: unknown): boolean {
   return false
 }
 
+/** Length in Unicode code points, matching the server's Python `len()`. */
+export function codePointLength(value: string): number {
+  return Array.from(value).length
+}
+
 /** Shown when the creator has not chosen an age rating (decision D-08). */
 export const AGE_RATING_REQUIRED_MESSAGE = 'Choose who this joke is for.'
 
@@ -68,6 +73,8 @@ export interface DraftMeta {
  *      - min_lines / max_lines — checked against lines.length
  *      - max_line_chars — checked per individual line
  *      - min_text_words — word count of text
+ *      - max_text_chars / max_setup_chars / max_punchline_chars — length in
+ *        code points, the way the server counts (an emoji or Armenian letter is 1)
  *   4. meta (optional) — `ageRating` null/empty → error on `ageRating`
  */
 export function validate(payload: JokePayload, rule: FormatRule, meta?: DraftMeta): Record<string, string> {
@@ -137,6 +144,21 @@ export function validate(payload: JokePayload, rule: FormatRule, meta?: DraftMet
     const wordCount = text.trim() === '' ? 0 : text.trim().split(/\s+/).length
     if (wordCount < min_text_words) {
       errors['text'] = `Write at least ${min_text_words} words (you have ${wordCount}).`
+    }
+  }
+
+  // length caps (D-14): the server rejects these at submit, so say so first
+  const caps: Array<[keyof JokePayload, number | undefined]> = [
+    ['text', rule.constraints.max_text_chars],
+    ['setup', rule.constraints.max_setup_chars],
+    ['punchline', rule.constraints.max_punchline_chars],
+  ]
+  for (const [field, max] of caps) {
+    const value = (payload as unknown as Record<string, unknown>)[field]
+    if (max === undefined || errors[field] || typeof value !== 'string') continue
+    const length = codePointLength(value)
+    if (length > max) {
+      errors[field] = `Keep ${FIELD_NOUNS[field] ?? field} to ${max.toLocaleString('en-US')} characters or fewer (now ${length.toLocaleString('en-US')}).`
     }
   }
 

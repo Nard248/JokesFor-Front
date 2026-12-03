@@ -381,3 +381,26 @@ test('knock: four written lines pass', () => {
   const payload: JokePayload = { format: 'knock', text: '', setup: '', punchline: '', lines: ['Knock, knock.', "Who's there?", 'Lettuce.', 'Lettuce who?'], media: null }
   expect(validate(payload, knockRule).lines).toBeUndefined()
 })
+
+// ── D-14 text limits (QA-019) ──
+
+test('oneliner: 281 Armenian letters exceed max_text_chars 280; 280 pass', () => {
+  const rule: FormatRule = { ...onelineRule, constraints: { max_text_chars: 280 } }
+  const over: JokePayload = { ...emptyPayload('oneliner'), text: 'Հ'.repeat(281) }
+  expect(validate(over, rule).text).toBe('Keep the joke text to 280 characters or fewer (now 281).')
+  expect(validate({ ...over, text: 'Հ'.repeat(280) }, rule).text).toBeUndefined()
+})
+
+test('length caps count an emoji as one character, like the server', () => {
+  const rule: FormatRule = { ...onelineRule, constraints: { max_text_chars: 280 } }
+  const emoji: JokePayload = { ...emptyPayload('oneliner'), text: '😂'.repeat(280) }
+  expect(validate(emoji, rule).text).toBeUndefined()
+})
+
+test('setup: setup and punchline are capped separately', () => {
+  const rule: FormatRule = { ...setupRule, constraints: { max_setup_chars: 500, max_punchline_chars: 500 } }
+  const payload: JokePayload = { ...emptyPayload('setup'), setup: 'x'.repeat(501), punchline: 'y'.repeat(1200) }
+  const errors = validate(payload, rule)
+  expect(errors.setup).toBe('Keep the setup to 500 characters or fewer (now 501).')
+  expect(errors.punchline).toBe('Keep the punchline to 500 characters or fewer (now 1,200).')
+})

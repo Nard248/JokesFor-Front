@@ -47,6 +47,10 @@ export interface FormatRule {
     max_lines?: number
     max_line_chars?: number
     min_text_words?: number
+    /** D-14 text limits, counted in Unicode code points (server: `len(str)`). */
+    max_text_chars?: number
+    max_setup_chars?: number
+    max_punchline_chars?: number
     min_media?: number
     max_media?: number
     media_kind?: string
