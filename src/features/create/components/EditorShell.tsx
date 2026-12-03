@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
@@ -25,6 +25,25 @@ export function EditorShell({
 }: EditorShellProps) {
   const [mobilePane, setMobilePane] = useState<MobilePane>('edit')
   const { isMobile } = useBreakpoint()
+  const footerRef = useRef<HTMLDivElement>(null)
+
+  // WCAG 2.4.11 Focus Not Obscured: on phones the sticky footer covers the
+  // bottom of the viewport, so a control that receives focus behind it (Tab
+  // to the language select, a tag summary, an age-rating radio) is scrolled
+  // up until it sits fully above the footer.
+  useEffect(() => {
+    if (!isMobile) return
+    function onFocusIn(event: FocusEvent) {
+      const footer = footerRef.current
+      const target = event.target
+      if (!footer || !(target instanceof HTMLElement) || footer.contains(target)) return
+      const footerTop = footer.getBoundingClientRect().top
+      const { bottom } = target.getBoundingClientRect()
+      if (bottom > footerTop - 8) window.scrollBy({ top: bottom - footerTop + 16 })
+    }
+    document.addEventListener('focusin', onFocusIn)
+    return () => document.removeEventListener('focusin', onFocusIn)
+  }, [isMobile])
 
   return (
     <div className="flex flex-col" style={{ minHeight: 0 }}>
@@ -141,6 +160,7 @@ export function EditorShell({
           consent banner while it is shown) so the save status and Submit stay
           in view while writing (UXC-009). */}
       <div
+        ref={footerRef}
         data-testid="editor-footer"
         style={
           isMobile

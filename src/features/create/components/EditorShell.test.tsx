@@ -120,3 +120,30 @@ describe('EditorShell heading and footer', () => {
     expect(screen.getByRole('button', { name: /^preview$/i }).style.color).toBe('var(--color-text-secondary)')
   })
 })
+
+describe('EditorShell sticky footer never hides keyboard focus (WCAG 2.4.11)', () => {
+  it('scrolls a control focused behind the phone footer up above it', () => {
+    setMobile()
+    render(<EditorShell {...makeProps({ children: <select aria-label="Joke language"><option>English</option></select> })} />)
+    const footer = screen.getByTestId('editor-footer')
+    const select = screen.getByRole('combobox', { name: 'Joke language' })
+    footer.getBoundingClientRect = () => ({ top: 607, bottom: 676 }) as DOMRect
+    select.getBoundingClientRect = () => ({ top: 624, bottom: 668 }) as DOMRect
+    const scrollBy = vi.fn()
+    window.scrollBy = scrollBy as unknown as typeof window.scrollBy
+    select.focus()
+    expect(scrollBy).toHaveBeenCalledWith({ top: 668 - 607 + 16 })
+  })
+
+  it('leaves a control that is already clear of the footer alone', () => {
+    setMobile()
+    render(<EditorShell {...makeProps({ children: <input aria-label="Setup" /> })} />)
+    screen.getByTestId('editor-footer').getBoundingClientRect = () => ({ top: 607, bottom: 676 }) as DOMRect
+    const input = screen.getByRole('textbox', { name: 'Setup' })
+    input.getBoundingClientRect = () => ({ top: 200, bottom: 244 }) as DOMRect
+    const scrollBy = vi.fn()
+    window.scrollBy = scrollBy as unknown as typeof window.scrollBy
+    input.focus()
+    expect(scrollBy).not.toHaveBeenCalled()
+  })
+})
