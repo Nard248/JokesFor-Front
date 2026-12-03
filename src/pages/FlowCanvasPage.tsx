@@ -186,7 +186,7 @@ export function FlowCanvasPage() {
               {/* Content sits above the decorative glow (VIS-018). */}
               <div data-testid="jotd-content" style={{ position: 'relative', zIndex: 1 }}>
               {todayError && (todayUnmatched
-                ? <p role="status" style={{ marginTop: 24 }}>No daily joke is available for this selection. Adjust the joke languages above or <Link to="/explore">explore the collection</Link>.</p>
+                ? <p role="status" style={{ marginTop: 24 }}>No daily joke is available yet. <Link to="/explore">Explore the collection</Link>.</p>
                 : <p role="status" style={{ marginTop: 24 }}>Today's joke could not be loaded. Try again later or <Link to="/explore">explore the collection</Link>.</p>)}
               {!todayError && <JotdBody
                 joke={today?.joke}

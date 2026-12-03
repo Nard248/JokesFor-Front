@@ -4,6 +4,7 @@ import { ChevronDown, Globe2 } from 'lucide-react'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
 import { useDiscoveryCatalog } from './api'
 import { useBrowseSelection } from './context'
+import { useInternational } from './international'
 import { ALL_LANGUAGES, EMPTY_SELECTION, selectionUrl, type ContentSelection } from './selection'
 import { useDiscoveryStore } from './store'
 
@@ -15,9 +16,12 @@ export function DiscoveryPicker() {
   const selection = useBrowseSelection()
   const id = useId()
   const { isMobile } = useBreakpoint()
+  const international = useInternational()
   const languageSummary = selection.language === ALL_LANGUAGES ? 'All languages'
     : selection.language ? nativeLanguages[selection.language] ?? selection.language : 'Your language'
   const summary = [languageSummary, selection.country, selection.culture_tags ? 'Culture selected' : ''].filter(Boolean).join(' · ')
+  // English-only MVP: no language, country or culture choice to offer.
+  if (!international) return null
   return (
     <div style={{ borderBottom: '1px solid #E9E8E7', background: '#FBFAF7', padding: isMobile ? '0 16px' : '0 32px' }}>
       <div style={{ maxWidth: 1200, margin: '0 auto' }}>
