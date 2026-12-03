@@ -1,4 +1,4 @@
-import type { FormatSlug, MediaAssetDTO } from './types'
+import type { ContentDraft, FormatSlug, MediaAssetDTO } from './types'
 import type { JokePayload } from '@/components/JokeRenderer'
 
 /** The user-editable view-model (ContentDraft minus server-owned fields). */
@@ -94,6 +94,34 @@ export function emptyEditorDraft(format: FormatSlug): EditorDraft {
     language: 'en',
     source: 'original',
     media: [],
+  }
+}
+
+/**
+ * Seeds the editor from a saved draft.
+ *
+ * The server keeps a denormalised `text` on every submission ("setup
+ * punchline", the knock lines joined, the media caption). Only the text-group
+ * formats (one-liner, observational, story) edit `text`; every other format
+ * lists it as forbidden. Carrying the server copy into the editor made a
+ * reopened setup/knock/media draft fail validation on a field the creator
+ * cannot see or clear, so Submit stayed unusable (r1b WP-20 regression).
+ */
+export function editorDraftFromSaved(d: ContentDraft): EditorDraft {
+  return {
+    format: d.format,
+    text: groupOf(d.format) === 'text' ? d.text : '',
+    setup: d.setup,
+    punchline: d.punchline,
+    lines: d.lines,
+    themes: d.themes,
+    categories: d.categories,
+    cultures: d.cultures,
+    countries: d.countries ?? [],
+    ageRating: d.ageRating,
+    language: d.language,
+    source: d.source,
+    media: d.media,
   }
 }
 

@@ -35,6 +35,7 @@ import {
   useSubmitDraft,
   validate,
   toJokePayload,
+  editorDraftFromSaved,
   EDITOR_BY_FORMAT,
   FORMAT_SLUGS,
   EditorShell,
@@ -47,29 +48,9 @@ import {
   DeleteDraftModal,
   readThemeParam,
 } from '@/features/create'
-import type { FormatSlug, ContentDraft, EditorDraft } from '@/features/create'
+import type { FormatSlug, EditorDraft } from '@/features/create'
 import { track } from '@/features/create/analytics'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
-
-// ── toEditorDraft: ContentDraft → EditorDraft ─────────────────────────────────
-
-function toEditorDraft(d: ContentDraft): EditorDraft {
-  return {
-    format: d.format,
-    text: d.text,
-    setup: d.setup,
-    punchline: d.punchline,
-    lines: d.lines,
-    themes: d.themes,
-    categories: d.categories,
-    cultures: d.cultures,
-    countries: d.countries ?? [],
-    ageRating: d.ageRating,
-    language: d.language,
-    source: d.source,
-    media: d.media,
-  }
-}
 
 // ── Submit error → plain words ─────────────────────────────────────────────────
 // POST /submit/ answers 400 with a per-format field map ({"punchline": [...]})
@@ -534,7 +515,7 @@ function ExistingEditor({ draftId }: ExistingEditorProps) {
     return null
   }
 
-  const initial = toEditorDraft(draft)
+  const initial = editorDraftFromSaved(draft)
   return (
     <EditorInner
       key={draftId}

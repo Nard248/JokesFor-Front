@@ -1,12 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import {
   emptyEditorDraft,
+  editorDraftFromSaved,
   editorReducer,
   hasAuthoredLines,
   KNOCK_SEED_LINES,
   toJokePayload,
 } from './editor-state'
 import type { EditorDraft } from './editor-state'
+import { validate } from './validation'
+import type { ContentDraft, FormatRule } from './types'
 
 // ── emptyEditorDraft ──────────────────────────────────────────────────────────
 
@@ -331,5 +334,61 @@ describe('hasAuthoredLines', () => {
   it('is true once the creator writes a line', () => {
     expect(hasAuthoredLines(['Knock, knock.', "Who's there?", 'Lettuce.', ''])).toBe(true)
     expect(hasAuthoredLines(['Knock knock!', "Who's there?", '', ''])).toBe(true)
+  })
+})
+
+// ── editorDraftFromSaved (r1b: reopened draft could never be submitted) ─────
+
+describe('editorDraftFromSaved', () => {
+  const saved: ContentDraft = {
+    id: 625,
+    format: 'setup',
+    // The server stores the setup and punchline joined into `text`.
+    text: 'Why did the test cross the road To get to the other side',
+    setup: 'Why did the test cross the road',
+    punchline: 'To get to the other side',
+    lines: null,
+    status: 'draft',
+    themes: [],
+    categories: [],
+    cultures: [],
+    countries: [],
+    ageRating: 'family-friendly',
+    language: 'en',
+    source: 'original',
+    lastEditedAt: '2026-12-03T01:16:17Z',
+    rejectionReason: '',
+    likes: null,
+    stats: null,
+    media: [],
+    publishedJokeId: null,
+    isRemoved: false,
+    removedAt: null,
+    removalReason: null,
+    appealDeadline: null,
+  }
+  const setupRule: FormatRule = {
+    slug: 'setup',
+    name: 'Setup → Punchline',
+    required_fields: ['setup', 'punchline'],
+    forbidden_fields: ['text', 'lines'],
+    constraints: {},
+  } as unknown as FormatRule
+
+  it('drops the server copy of text for a setup draft so it validates', () => {
+    const draft = editorDraftFromSaved(saved)
+    expect(draft.text).toBe('')
+    expect(validate(toJokePayload(draft), setupRule)).toEqual({})
+  })
+
+  it('drops the joined text for knock-knock and media drafts', () => {
+    expect(editorDraftFromSaved({ ...saved, format: 'knock', lines: ['a', 'b', 'c', 'd'] }).text).toBe('')
+    expect(editorDraftFromSaved({ ...saved, format: 'image' }).text).toBe('')
+  })
+
+  it('keeps text for the formats that edit it', () => {
+    for (const format of ['oneliner', 'observ', 'story'] as const) {
+      expect(editorDraftFromSaved({ ...saved, format, text: 'A joke.' }).text).toBe('A joke.')
+    }
   })
 })
