@@ -9,13 +9,55 @@ import { OtpInput } from '@/components/ui/otp-input'
 import { Seo } from '@/lib/seo'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
+import { safeReturnTo } from '@/lib/safeReturnTo'
 
 const COOLDOWN_SECONDS = 45
+
+/** Written by RegisterPage (gated mode); see PENDING_IDENTITY_KEY there. */
+const PENDING_IDENTITY_KEY = 'jokesfor-pending-identity'
+
+interface PendingIdentity {
+  firstName?: string
+  handle?: string
+}
+
+/** The name/handle stashed at registration for THIS email, or null. */
+function readStashedIdentity(email: string | null): PendingIdentity | null {
+  if (!email) return null
+  try {
+    const raw = sessionStorage.getItem(PENDING_IDENTITY_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { email?: string; firstName?: string; handle?: string }
+    if (parsed.email?.toLowerCase() !== email.toLowerCase()) return null
+    return { firstName: parsed.firstName, handle: parsed.handle }
+  } catch {
+    return null
+  }
+}
+
+function clearStashedIdentity() {
+  try {
+    sessionStorage.removeItem(PENDING_IDENTITY_KEY)
+  } catch {
+    // Storage unavailable: nothing to clear.
+  }
+}
+
+/** The server's reason for a rejected display_name (e.g. too long), if any. */
+function displayNameError(err: unknown): string | null {
+  const data = (err as { response?: { status?: number; data?: { display_name?: unknown } } })?.response
+  if (data?.status !== 400) return null
+  const msg = data.data?.display_name
+  if (Array.isArray(msg) && typeof msg[0] === 'string') return msg[0]
+  return typeof msg === 'string' ? msg : null
+}
 
 export function VerifyEmailPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const email = params.get('email')
+  // Validated (D-06): only a local path; otherwise the new user goes to /flow.
+  const returnTo = safeReturnTo(params.get('returnTo'))
   const sendFailed = params.get('sendFailed') === '1'
 
   const [code, setCode] = useState('')
@@ -30,10 +72,11 @@ export function VerifyEmailPage() {
   const { toast } = useToast()
 
   // Profile fields carried from registration (gated mode) — applied after the
-  // code is confirmed. Lost on a hard refresh of this screen; that's acceptable
-  // (best-effort, same posture as legacy's post-register patch).
+  // code is confirmed. Router state first; after a hard refresh of this
+  // screen, the copy RegisterPage stashed in sessionStorage for this email.
   const location = useLocation()
-  const pendingProfile = location.state as { firstName?: string; handle?: string } | null
+  const pendingProfile =
+    (location.state as PendingIdentity | null) ?? readStashedIdentity(email)
 
   // Track screen view on mount
   useEffect(() => {
@@ -74,8 +117,15 @@ export function VerifyEmailPage() {
       if (pendingProfile?.firstName) {
         try {
           await updateIdentity.mutateAsync({ display_name: pendingProfile.firstName })
-        } catch {
-          toast({ message: "We couldn't save your name — you can change it in Settings.", variant: 'error' })
+        } catch (patchErr) {
+          // Surface the server's reason (e.g. a length limit) when it gives one.
+          const reason = displayNameError(patchErr)
+          toast({
+            message: reason
+              ? `We couldn't save your name: ${reason} You can change it in Settings.`
+              : "We couldn't save your name — you can change it in Settings.",
+            variant: 'error',
+          })
         }
       }
       if (pendingProfile?.handle) {
@@ -85,8 +135,11 @@ export function VerifyEmailPage() {
           toast({ message: "We couldn't set your handle — you can change it in Settings.", variant: 'error' })
         }
       }
+      clearStashedIdentity()
       trackVerify('verify_succeeded')
-      navigate('/flow', { replace: true }) // new user → onboarding
+      // Back to where the account was asked for (onboarding skipped), else
+      // the new user goes to the optional onboarding screen.
+      navigate(returnTo ?? '/flow', { replace: true })
     } catch (err) {
       const { message, status } = parseAuthError(err, 'Sign-in failed. Please try again.')
       // Analytics gets a CATEGORY, never the raw message (which could echo the
@@ -97,8 +150,16 @@ export function VerifyEmailPage() {
         : /expired/i.test(message) ? 'expired'
         : 'incorrect'
       trackVerify('verify_failed', { reason })
-      if (status === 429) { setLocked(true); setError('Too many attempts. Request a new code below.') }
-      else if (reason === 'already_verified') { navigate('/login', { replace: true }); return }
+      if (status === 429) {
+        // Two different 429s: the per-code attempt lockout ("Request a new
+        // code") needs a fresh code; a rate limit (throttle) only needs time.
+        if (/new code/i.test(message)) { setLocked(true); setError('Too many attempts. Request a new code below.') }
+        else setError('Too many attempts. Wait a few minutes and try again.')
+      }
+      else if (reason === 'already_verified') {
+        navigate(returnTo ? `/login?returnTo=${encodeURIComponent(returnTo)}` : '/login', { replace: true })
+        return
+      }
       else setError(message)
       setCode('')
     } finally {

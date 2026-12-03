@@ -1,9 +1,9 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Routes, Route } from 'react-router'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ToastProvider } from '@/components/ui/toast-provider'
-import { vi } from 'vitest'
+import { vi, describe, beforeEach } from 'vitest'
 
 const mockVerify = vi.fn()
 const mockResend = vi.fn()
@@ -211,4 +211,135 @@ test('Back and Resend are 44px touch targets (3.2)', () => {
   renderAt('/verify-email?email=a%40b.com')
   expect(screen.getByRole('button', { name: /back/i }).className).toContain('min-h-11')
   expect(screen.getByRole('button', { name: /resend/i }).className).toContain('min-h-11')
+})
+
+// ONB-1 / D-06: after the code is confirmed the new user returns to the page
+// where the account was asked for, and onboarding is skipped.
+function renderWithReturn(path: string) {
+  const qc = new QueryClient()
+  return render(
+    <QueryClientProvider client={qc}>
+      <ToastProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/flow" element={<div>onboarding-page</div>} />
+            <Route path="/explore" element={<div>explore-page</div>} />
+            <Route path="/login" element={<LoginProbe />} />
+            <Route path="*" element={<div>other-page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>
+    </QueryClientProvider>,
+  )
+}
+
+function LoginProbe() {
+  const location = useLocation()
+  return <div>login-page {location.search}</div>
+}
+
+async function enterCode(user: ReturnType<typeof userEvent.setup>, code = '135790') {
+  await user.click(screen.getAllByRole('textbox')[0])
+  await user.keyboard(code)
+}
+
+describe('VerifyEmailPage — returnTo (ONB-1)', () => {
+  beforeEach(() => sessionStorage.clear())
+
+  test('a safe returnTo sends the verified user back there, skipping onboarding', async () => {
+    const user = userEvent.setup()
+    mockVerify.mockResolvedValue({ user: { email: 'a@b.com' } })
+    renderWithReturn('/verify-email?email=a%40b.com&returnTo=%2Fexplore')
+    await enterCode(user)
+    await waitFor(() => expect(screen.getByText('explore-page')).toBeInTheDocument())
+    expect(screen.queryByText('onboarding-page')).not.toBeInTheDocument()
+  })
+
+  test('an unsafe returnTo falls back to onboarding at /flow', async () => {
+    const user = userEvent.setup()
+    mockVerify.mockResolvedValue({ user: { email: 'a@b.com' } })
+    renderWithReturn('/verify-email?email=a%40b.com&returnTo=%2F%2Fevil.com')
+    await enterCode(user)
+    await waitFor(() => expect(screen.getByText('onboarding-page')).toBeInTheDocument())
+  })
+
+  test('an already-verified email goes to sign-in with the safe returnTo kept', async () => {
+    const user = userEvent.setup()
+    mockVerify.mockRejectedValue({
+      response: { status: 400, data: { detail: 'This email is already verified. Please log in.' } },
+    })
+    renderWithReturn('/verify-email?email=a%40b.com&returnTo=%2Fexplore')
+    await enterCode(user)
+    await waitFor(() => expect(screen.getByText('login-page ?returnTo=%2Fexplore')).toBeInTheDocument())
+  })
+})
+
+describe('VerifyEmailPage — pending identity survives a reload', () => {
+  beforeEach(() => sessionStorage.clear())
+
+  test('restores the stashed name and handle when router state is gone', async () => {
+    const user = userEvent.setup()
+    mockVerify.mockResolvedValue({ user: { email: 'a@b.com' } })
+    mockUpdateIdentity.mockResolvedValue({})
+    sessionStorage.setItem(
+      'jokesfor-pending-identity',
+      JSON.stringify({ email: 'a@b.com', firstName: 'Alex', handle: 'alexj' }),
+    )
+    // No router state: a hard refresh of /verify-email.
+    renderWithReturn('/verify-email?email=a%40b.com')
+    await enterCode(user)
+    await waitFor(() => expect(mockUpdateIdentity).toHaveBeenCalledWith({ display_name: 'Alex' }))
+    expect(mockUpdateIdentity).toHaveBeenCalledWith({ handle: 'alexj' })
+    await waitFor(() => expect(screen.getByText('onboarding-page')).toBeInTheDocument())
+    // Cleared once applied.
+    expect(sessionStorage.getItem('jokesfor-pending-identity')).toBeNull()
+  })
+
+  test('ignores a stash written for a different email', async () => {
+    const user = userEvent.setup()
+    mockVerify.mockResolvedValue({ user: { email: 'a@b.com' } })
+    sessionStorage.setItem(
+      'jokesfor-pending-identity',
+      JSON.stringify({ email: 'someone@else.com', firstName: 'Other', handle: 'other' }),
+    )
+    renderWithReturn('/verify-email?email=a%40b.com')
+    await enterCode(user)
+    await waitFor(() => expect(screen.getByText('onboarding-page')).toBeInTheDocument())
+    expect(mockUpdateIdentity).not.toHaveBeenCalled()
+  })
+
+  test("shows the server's reason when the display name is rejected", async () => {
+    const user = userEvent.setup()
+    mockVerify.mockResolvedValue({ user: { email: 'a@b.com' } })
+    mockUpdateIdentity.mockRejectedValue({
+      response: { status: 400, data: { display_name: ['Ensure this field has no more than 50 characters.'] } },
+    })
+    sessionStorage.setItem(
+      'jokesfor-pending-identity',
+      JSON.stringify({ email: 'a@b.com', firstName: 'A'.repeat(60) }),
+    )
+    renderWithReturn('/verify-email?email=a%40b.com')
+    await enterCode(user)
+    expect(
+      await screen.findByText(
+        "We couldn't save your name: Ensure this field has no more than 50 characters. You can change it in Settings.",
+      ),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('onboarding-page')).toBeInTheDocument())
+  })
+})
+
+test('a rate-limit 429 on verify asks the user to wait, without locking the code', async () => {
+  const user = userEvent.setup()
+  mockVerify.mockRejectedValue({
+    response: { status: 429, data: { detail: 'Request was throttled. Expected available in 120 seconds.' } },
+  })
+  renderAt('/verify-email?email=a%40b.com')
+  await enterCode(user, '000000')
+  expect(await screen.findByText('Too many attempts. Wait a few minutes and try again.')).toBeInTheDocument()
+  expect(screen.queryByText(/throttled|seconds/i)).not.toBeInTheDocument()
+  for (const box of screen.getAllByRole('textbox') as HTMLInputElement[]) {
+    expect(box).not.toBeDisabled()
+  }
 })
