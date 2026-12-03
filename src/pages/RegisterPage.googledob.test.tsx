@@ -113,3 +113,19 @@ test('Continue with Google drops an unsafe returnTo and falls back to /flow (ONB
 
   expect(mockGetGoogleAuthUrl).toHaveBeenCalledWith('/flow')
 })
+
+test('Continue with Google on a build without Google sign-in shows plain copy and stashes no DOB (C-10)', async () => {
+  const { GOOGLE_UNAVAILABLE_MSG } = await import('@/features/auth/google-oauth')
+  mockGetGoogleAuthUrl.mockImplementationOnce(() => {
+    throw new Error(GOOGLE_UNAVAILABLE_MSG)
+  })
+  const user = userEvent.setup()
+  setup()
+  await setDob(user, '2000-01-01')
+  await user.click(screen.getByRole('button', { name: /continue with google/i }))
+
+  expect(await screen.findByText(GOOGLE_UNAVAILABLE_MSG)).toBeInTheDocument()
+  expect(screen.queryByText(/VITE_GOOGLE_CLIENT_ID/)).not.toBeInTheDocument()
+  expect(mockStashSignupDob).not.toHaveBeenCalled()
+  expect(window.location.href).toBe('')
+})

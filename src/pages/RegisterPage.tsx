@@ -245,8 +245,11 @@ export function RegisterPage() {
       return
     }
     try {
+      // Build the URL first: if Google sign-in is unavailable it throws, and
+      // no DOB is left behind in sessionStorage.
+      const url = getGoogleAuthUrl(returnTo ?? '/flow')
       stashSignupDob(dob)
-      redirectTo(getGoogleAuthUrl(returnTo ?? '/flow'))
+      redirectTo(url)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Google sign-in unavailable.')
       pendingFocus.current = 'alert'
