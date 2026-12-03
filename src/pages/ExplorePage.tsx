@@ -297,8 +297,9 @@ export function ExplorePage() {
                   type="button"
                   onClick={clearAll}
                   style={{
-                    height: 30,
-                    fontSize: 12,
+                    // VIS-009: 14px copy floor; 44px touch height on phones.
+                    height: isMobile ? 44 : 32,
+                    fontSize: 14,
                     padding: '0 12px',
                     marginLeft: 'auto',
                     border: '1px solid #E9E8E7',
@@ -467,8 +468,9 @@ function Chip({ background, color, onClick, children }: ChipProps) {
       type="button"
       onClick={onClick}
       style={{
-        height: 28,
-        fontSize: 12,
+        // VIS-009: active-filter pills at the 14px copy floor.
+        minHeight: 32,
+        fontSize: 14,
         padding: '0 12px',
         background,
         color,
