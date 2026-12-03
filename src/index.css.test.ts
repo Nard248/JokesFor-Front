@@ -166,6 +166,13 @@ describe('index.html static head', () => {
     expect(search).toMatch(/\.joke-search-input-wrap:focus-within\s*\{[^}]*border-color:\s*#6a1cf6/)
   })
 
+  it('VIS-005 regression: card links, text links/buttons and .hoverable controls change on hover (pointer devices only)', () => {
+    const hover = mediaBlocks(css, /hover:\s*hover/).join('\n')
+    expect(hover).toMatch(/\.hoverable:not\(:disabled\):hover/)
+    expect(hover).toMatch(/a:hover > article\s*\{[^}]*outline:\s*2px solid/)
+    expect(hover).toMatch(/\.tap44:not\(:disabled\):hover\s*\{[^}]*text-decoration:\s*underline/)
+  })
+
   it('MOB-006: dialog buttons are 44px tall on touch (coarse pointers only)', () => {
     const touch = mediaBlocks(css, /pointer:\s*coarse/).join('\n')
     expect(touch).toMatch(/\[role="dialog"\] button\s*\{\s*min-height:\s*44px;/)

@@ -483,10 +483,23 @@ img, svg, video {
     [role="tab"]:not([aria-selected="true"]):not(:disabled):hover,
     header nav a:hover,
     .btn-flow-ghost:not(:disabled):hover,
+    .hoverable:not(:disabled):hover,
     article button:not(:disabled):hover {
       box-shadow:
         inset 0 0 0 1px var(--color-purple-light),
         inset 0 0 0 999px color-mix(in srgb, var(--primary) 6%, transparent);
+    }
+    /* A whole joke card that is a link (search media cards, "More like this"):
+       outline the card, since the card's own inline border/shadow win. */
+    a:hover > article {
+      outline: 2px solid var(--color-purple-light);
+      outline-offset: 0;
+    }
+    /* Text-sized links and text buttons ("Open joke", pack "Back") underline
+       on hover. */
+    .tap44:not(:disabled):hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
     }
   }
 

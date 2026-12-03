@@ -861,6 +861,7 @@ function RollMysteryCTA() {
         type="button"
         onClick={handleRoll}
         disabled={roll.isPending}
+        className="hoverable"
         style={{
           height: 44,
           padding: '0 24px',
