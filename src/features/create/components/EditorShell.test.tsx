@@ -147,3 +147,18 @@ describe('EditorShell sticky footer never hides keyboard focus (WCAG 2.4.11)', (
     expect(scrollBy).not.toHaveBeenCalled()
   })
 })
+
+describe('EditorShell sticky footer and taps', () => {
+  it('does not scroll a control focused by a tap (the click must still land on it)', () => {
+    setMobile()
+    render(<EditorShell {...makeProps({ children: <input type="radio" aria-label="Everyone" /> })} />)
+    screen.getByTestId('editor-footer').getBoundingClientRect = () => ({ top: 607, bottom: 676 }) as DOMRect
+    const radio = screen.getByRole('radio', { name: 'Everyone' })
+    radio.getBoundingClientRect = () => ({ top: 640, bottom: 660 }) as DOMRect
+    const scrollBy = vi.fn()
+    window.scrollBy = scrollBy as unknown as typeof window.scrollBy
+    fireEvent.pointerDown(radio)
+    radio.focus()
+    expect(scrollBy).not.toHaveBeenCalled()
+  })
+})

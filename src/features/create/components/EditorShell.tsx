@@ -33,7 +33,15 @@ export function EditorShell({
   // up until it sits fully above the footer.
   useEffect(() => {
     if (!isMobile) return
+    // Only keyboard focus is moved. A tap focuses on pointerdown; scrolling
+    // then would move the control away before the click lands, so a tapped
+    // radio near the footer never got checked.
+    let lastPointerDown = 0
+    function onPointerDown() {
+      lastPointerDown = Date.now()
+    }
     function onFocusIn(event: FocusEvent) {
+      if (Date.now() - lastPointerDown < 800) return
       const footer = footerRef.current
       const target = event.target
       if (!footer || !(target instanceof HTMLElement) || footer.contains(target)) return
@@ -41,8 +49,12 @@ export function EditorShell({
       const { bottom } = target.getBoundingClientRect()
       if (bottom > footerTop - 8) window.scrollBy({ top: bottom - footerTop + 16 })
     }
+    document.addEventListener('pointerdown', onPointerDown, true)
     document.addEventListener('focusin', onFocusIn)
-    return () => document.removeEventListener('focusin', onFocusIn)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('focusin', onFocusIn)
+    }
   }, [isMobile])
 
   return (
