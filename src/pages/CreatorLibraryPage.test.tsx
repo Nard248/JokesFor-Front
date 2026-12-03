@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import axios from 'axios'
@@ -122,4 +122,21 @@ it('rechecks collection visibility after a refetch before saving membership', as
   fireEvent.change(screen.getByLabelText('Collection name'), { target: { value: 'Still private' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save collection' }))
   await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: 'PATCH', data: { name: 'Still private', kind: 'set_list', description: 'Five-minute opener' } })))
+})
+
+it('lists private notes by their joke text rather than an internal id', async () => {
+  renderPage('/create/library')
+  fireEvent.click(await screen.findByRole('button', { name: 'Private notes' }))
+  const index = await screen.findByRole('complementary')
+  expect(await within(index).findByRole('button', { name: /Coffee routine/ })).toBeInTheDocument()
+  expect(within(index).queryByText('Joke #42')).toBeNull()
+})
+
+it('falls back to the joke id when the workbench is locked', async () => {
+  canWrite = false
+  renderPage('/create/library')
+  fireEvent.click(await screen.findByRole('button', { name: 'Private notes' }))
+  const index = await screen.findByRole('complementary')
+  expect(await within(index).findByText('Joke #42')).toBeInTheDocument()
+  expect(request).not.toHaveBeenCalledWith(expect.objectContaining({ url: expect.stringContaining('/creators/me/content/?') }))
 })
