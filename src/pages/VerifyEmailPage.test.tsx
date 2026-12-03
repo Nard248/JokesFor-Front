@@ -206,3 +206,9 @@ test('has its own page title (A11Y-014)', async () => {
   renderAt('/verify-email?email=a%40b.com')
   await waitFor(() => expect(document.title).toBe('Verify your email · JokesFor'))
 })
+
+test('Back and Resend are 44px touch targets (3.2)', () => {
+  renderAt('/verify-email?email=a%40b.com')
+  expect(screen.getByRole('button', { name: /back/i }).className).toContain('min-h-11')
+  expect(screen.getByRole('button', { name: /resend/i }).className).toContain('min-h-11')
+})

@@ -126,7 +126,7 @@ export function VerifyEmailPage() {
     <div className="min-h-screen flex items-center justify-center bg-[#F8F6F6] px-4">
       <Seo title="Verify your email · JokesFor" description="Enter the code we emailed you." canonicalPath="/verify-email" />
       <div className="w-full max-w-md bg-white rounded-[32px] shadow-lg border border-[#E9E8E7] p-6 sm:p-8">
-        <button onClick={() => navigate('/register')} className="text-sm text-muted-foreground hover:text-foreground mb-4">← Back</button>
+        <button onClick={() => navigate('/register')} className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground mb-2">← Back</button>
         <h1 className="text-2xl font-bold text-foreground" style={{ fontFamily: 'var(--font-display)' }}>Check your email</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {sendFailed ? "We couldn't send your code — tap Resend below. " : 'We sent a 6-digit code to '}
@@ -150,7 +150,7 @@ export function VerifyEmailPage() {
           <button
             onClick={onResend}
             disabled={cooldown > 0}
-            className="font-medium text-primary disabled:text-muted-foreground disabled:cursor-not-allowed"
+            className="inline-flex min-h-11 items-center font-medium text-primary disabled:text-muted-foreground disabled:cursor-not-allowed"
           >
             Resend code{cooldown > 0 ? ` (${cooldown}s)` : ''}
           </button>
