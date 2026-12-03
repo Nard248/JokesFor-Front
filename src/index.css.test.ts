@@ -177,4 +177,13 @@ describe('index.html static head', () => {
     const touch = mediaBlocks(css, /pointer:\s*coarse/).join('\n')
     expect(touch).toMatch(/\[role="dialog"\] button\s*\{\s*min-height:\s*44px;/)
   })
+
+  it('WP-25 r1b: .tap44 gives mouse pointers a 24px hit area outside the coarse-pointer block', () => {
+    const coarse = mediaBlocks(css, /pointer:\s*coarse/).join('\n')
+    const outside = css.replace(coarse, '')
+    expect(outside).toMatch(/\.tap44::after\s*\{[^}]*height:\s*24px/)
+    expect(coarse).toMatch(/\.tap44::after\s*\{[^}]*height:\s*44px/)
+    // The 44px touch rule must come later so it wins for coarse pointers.
+    expect(css.indexOf('height: 24px;')).toBeLessThan(css.indexOf('height: 44px;\n    min-width: 44px;'))
+  })
 })

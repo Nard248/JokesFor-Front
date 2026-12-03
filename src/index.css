@@ -564,6 +564,24 @@ html {
   }
 }
 
+/* Mouse pointers: the same hit-area expander at the 24px WCAG 2.2 minimum
+   (rule 3.2), so a 21px-tall text control (pack 'Back', 'Open joke NN') is
+   not a 22px target at desktop widths. The coarse-pointer block below,
+   later in the file, raises it to 44px for touch. */
+.tap44 {
+  position: relative;
+}
+.tap44::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 24px;
+  min-width: 24px;
+}
+
 /* Touch-target expander.
    Docs/RESPONSIVE.md requires >= 44px targets on mobile (Apple's HIG says 44pt,
    which also matters for the planned iOS port). Several controls are visually
