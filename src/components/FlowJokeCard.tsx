@@ -169,7 +169,7 @@ export function FlowJokeCard({ joke, big = false, className, source, hideActions
   const removeRow = (rowId: number) => {
     setOptimistic({ saved: false, basis: rowId })
     unsaveJoke.mutate(rowId, {
-      onSuccess: () => notify('Removed from your library.', 'default'),
+      onSuccess: () => notify('Removed from Saved.', 'default'),
       onError: () => {
         setOptimistic(null)
         notify("Couldn't remove that joke. Please try again.", 'error')

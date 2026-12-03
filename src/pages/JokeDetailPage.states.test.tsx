@@ -120,7 +120,7 @@ beforeEach(() => {
 describe('JokeDetailPage — signed out', () => {
   it('Save opens the sign-up prompt and sends no request', async () => {
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'Save to library' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
     expect(screen.getByRole('dialog', { name: 'Sign up to save jokes' })).toBeInTheDocument()
     expect(saveMutate).not.toHaveBeenCalled()
   })
@@ -151,8 +151,8 @@ describe('JokeDetailPage — saved state (UXR-003)', () => {
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Saved' }))
     expect(unsaveMutate).toHaveBeenCalledWith(6, expect.anything())
-    expect(screen.getByRole('button', { name: 'Save to library' })).toBeInTheDocument()
-    expect(screen.getByText('Removed from your library.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
+    expect(screen.getByText('Removed from Saved.')).toBeInTheDocument()
   })
 
   it('an unsave tapped while the save is in flight is sent once the save answers', async () => {
@@ -162,15 +162,15 @@ describe('JokeDetailPage — saved state (UXR-003)', () => {
     })
     unsaveMutate.mockImplementation((_id: number, opts?: { onSuccess?: () => void }) => opts?.onSuccess?.())
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'Save to library' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
     fireEvent.click(screen.getByRole('button', { name: 'Saved' }))
-    expect(screen.getByRole('button', { name: 'Save to library' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
     expect(unsaveMutate).not.toHaveBeenCalled()
 
     act(() => answerSave?.({ id: 31 }))
     expect(unsaveMutate).toHaveBeenCalledWith(31, expect.anything())
-    expect(screen.getByRole('button', { name: 'Save to library' })).toBeInTheDocument()
-    expect(screen.getByText('Removed from your library.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
+    expect(screen.getByText('Removed from Saved.')).toBeInTheDocument()
   })
 
   it('an "already saved" answer shows Saved and no error toast', async () => {
@@ -179,8 +179,8 @@ describe('JokeDetailPage — saved state (UXR-003)', () => {
       response: { status: 400, data: { joke: ['This joke is already saved without a collection.'] } },
     })
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'Save to library' }))
-    expect(await screen.findByText('Saved to your library.')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Saved. Find it under Saved.')).toBeInTheDocument()
     expect(screen.queryByText(/couldn't save/i)).toBeNull()
     expect(screen.getByRole('button', { name: 'Saved' })).toBeInTheDocument()
   })
@@ -312,7 +312,7 @@ describe('JokeDetailPage — one set of actions (UXR-022)', () => {
   it.each([['knock-knock', knock], ['image', image]])('a %s joke page has exactly one Save and one Share', async (_name, joke) => {
     getJokeMock.mockResolvedValue({ data: joke })
     renderPage()
-    await screen.findByRole('button', { name: 'Save to library' })
+    await screen.findByRole('button', { name: 'Save' })
     expect(screen.getAllByRole('button', { name: /^save/i })).toHaveLength(1)
     expect(screen.getAllByRole('button', { name: /^share/i })).toHaveLength(1)
     // Reactions live in "How the internet laughed" only.

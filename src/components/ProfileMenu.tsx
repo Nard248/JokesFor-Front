@@ -153,7 +153,7 @@ export function ProfileMenu({ onClose }: { onClose: () => void }) {
           View profile
         </MenuLink>
         <MenuLink to="/library" onClick={onClose} icon={<Bookmark size={16} />}>
-          Your library
+          Saved
         </MenuLink>
         <MenuLink to="/create" onClick={onClose} icon={<PenLine size={16} />}>
           Creator Studio

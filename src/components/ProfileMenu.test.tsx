@@ -66,10 +66,10 @@ describe('ProfileMenu', () => {
     expect(link.getAttribute('href')).toBe('/create')
   })
 
-  it('renders the standard nav items: View profile, Your library, Settings', () => {
+  it('renders the standard nav items: View profile, Saved, Settings', () => {
     renderMenu()
     expect(screen.getByRole('menuitem', { name: /view profile/i })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: /your library/i })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /^saved$/i })).toHaveAttribute('href', '/library')
     expect(screen.getByRole('menuitem', { name: /settings/i })).toBeInTheDocument()
   })
 

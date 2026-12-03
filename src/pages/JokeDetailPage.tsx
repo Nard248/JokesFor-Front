@@ -327,7 +327,7 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
         onSuccess: (row) => {
           saveInFlight.current = false
           if (!queuedUnsave.current) {
-            toast({ message: 'Saved to your library.', variant: 'success' })
+            toast({ message: 'Saved. Find it under Saved.', variant: 'success' })
             return
           }
           queuedUnsave.current = false
@@ -347,7 +347,7 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
   const removeRow = (rowId: number) => {
     setOptimistic({ saved: false, basis: rowId })
     unsaveJoke.mutate(rowId, {
-      onSuccess: () => toast({ message: 'Removed from your library.' }),
+      onSuccess: () => toast({ message: 'Removed from Saved.' }),
       onError: () => {
         setOptimistic(null)
         toast({ message: "Couldn't remove that joke. Please try again.", variant: 'error' })
@@ -566,7 +566,7 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
             style={{ height: 48 }}
           >
             {saved ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}
-            {saved ? 'Saved' : 'Save to library'}
+            {saved ? 'Saved' : 'Save'}
           </button>
           <button type="button" onClick={handleShare} className="btn-flow-ghost" style={{ height: 48 }}>
             <Share2 size={16} /> Share

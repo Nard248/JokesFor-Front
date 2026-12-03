@@ -6,7 +6,7 @@ export type SignUpPromptAction = 'save' | 'react'
 const COPY: Record<SignUpPromptAction, { title: string; body: string }> = {
   save: {
     title: 'Sign up to save jokes',
-    body: 'Create a free account to keep the jokes you like in your library and find them again on any device.',
+    body: 'Create a free account to keep the jokes you like under Saved and find them again on any device.',
   },
   react: {
     title: 'Sign up to react',

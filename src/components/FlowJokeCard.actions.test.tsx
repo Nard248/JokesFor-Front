@@ -212,7 +212,7 @@ describe('FlowJokeCard saved state is server-backed (UXR-003)', () => {
     expect(unsaveMutate).toHaveBeenCalledWith(900, expect.anything())
     expect(saveMutate).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByText('Removed from your library.')).toBeInTheDocument()
+    expect(screen.getByText('Removed from Saved.')).toBeInTheDocument()
     expect(where()).toBe('/explore')
   })
 
@@ -243,7 +243,7 @@ describe('FlowJokeCard saved state is server-backed (UXR-003)', () => {
     expect(unsaveMutate).toHaveBeenCalledWith(777, expect.anything())
     expect(saveMutate).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByText('Removed from your library.')).toBeInTheDocument()
+    expect(screen.getByText('Removed from Saved.')).toBeInTheDocument()
   })
 
   it('save, unsave, save again while in flight keeps the joke saved with one request', () => {
