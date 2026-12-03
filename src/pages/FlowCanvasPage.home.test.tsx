@@ -289,6 +289,22 @@ describe('revealed media punchline on home is not a dead end', () => {
 })
 
 // r1a v2: at 320px the editors' quote (minWidth 280) ran 5px past the viewport.
+// COPY-009 (r1a v2): the pill cloud lists categories too, so it is not
+// labelled 'Themes'.
+describe('taste pills heading', () => {
+  it('does not call categories themes', () => {
+    m.taste = {
+      top_themes: [{ label: 'Work', count: 2 }],
+      top_categories: [{ label: 'Nerd', count: 3 }],
+      top_formats: [],
+      jokes_read: 9, jokes_saved: 1, peak_read_hour: null, top_vibe: null, daily_reads_28d: [],
+    }
+    const { container } = renderHome()
+    expect(container.textContent).toMatch(/What you laugh at most/i)
+    expect(container.textContent).not.toMatch(/Themes you laugh at most/i)
+  })
+})
+
 describe('editors quote reflows at 320px', () => {
   it('never asks for more than the card width', () => {
     renderHome()

@@ -1518,9 +1518,10 @@ function StatsRow({
         )}
       </div>
 
-      {/* Themes you laugh at most */}
+      {/* What you laugh at most: the pills mix themes AND categories (Nerd,
+          Dark, Dad…), so the heading must not call them all themes (COPY-009). */}
       <div style={{ padding: 28, background: '#fff', border: '1px solid #E9E8E7', borderRadius: 22 }}>
-        <span className="eyebrow-mono">Themes you laugh at most</span>
+        <span className="eyebrow-mono">What you laugh at most</span>
         <h3
           style={{
             marginTop: 6,
