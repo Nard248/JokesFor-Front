@@ -404,11 +404,13 @@ describe('ExplorePage — phone layout (UXR-019)', () => {
     expect(screen.getByText('Filters (1)')).toBeInTheDocument()
   })
 
-  it('opens the drawer on arrival when the URL already filters, and counts the filters', () => {
+  it('keeps the drawer closed on arrival when the URL already filters, and counts the filters (UXR-019 deep link)', () => {
     viewport.isMobile = true
     renderPage('/explore?joke_format=knock&tones=dad')
     const summary = screen.getByText('Filters (2)')
-    expect(summary.closest('details')!.open).toBe(true)
+    expect(summary.closest('details')!.open).toBe(false)
+    // The filters still apply.
+    expect(lastParams().joke_format).toBe('knock')
   })
 
   it('keeps the rows always visible on desktop', () => {

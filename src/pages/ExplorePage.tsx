@@ -73,8 +73,11 @@ export function ExplorePage() {
   const hasMore = jokes.length < totalCount
 
   const chipFilterCount = fmts.length + themes.length + cats.length
-  // Open the phone drawer on arrival only when the URL already filters.
-  const [filtersOpen, setFiltersOpen] = useState(() => chipFilterCount > 0)
+  // The phone drawer starts closed even when the URL filters (a shared link, a
+  // reload, Back from a joke): its 29 chips would push the first joke below
+  // the fold again. The summary counts the filters and the active-filter pills
+  // show which ones apply (UXR-019).
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const activeCount = fmts.length + themes.length + cats.length + Object.values(selection).filter(Boolean).length
   const clearAll = () => {
     useDiscoveryStore.getState().setSelection(EMPTY_SELECTION)
