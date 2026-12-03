@@ -1,4 +1,4 @@
-import { useState, useEffect, type ReactNode } from 'react'
+import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { useParams, useSearchParams, Link, useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Bookmark, BookmarkCheck, Share2, Copy, Sparkles, Dice5 } from 'lucide-react'
@@ -259,6 +259,9 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
   const savedFor = useSavedJokeFor(joke.id, isAuthenticated)
   const savedRowId = savedFor.data ?? undefined
   const [optimistic, setOptimistic] = useState<{ saved: boolean; basis: number | undefined } | null>(null)
+  // A save whose answer has not arrived yet, and an unsave tapped meanwhile.
+  const saveInFlight = useRef(false)
+  const queuedUnsave = useRef(false)
   const saved = optimistic && optimistic.basis === savedRowId ? optimistic.saved : savedRowId !== undefined
   // Read-time: dwell on the joke content with scroll depth (strongest signal).
   // Media jokes render a FlowJokeCard that runs its own dwell/impression on the
@@ -296,31 +299,60 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
       return
     }
     if (saved) {
-      // Saved, but the row is not known yet (still confirming): nothing to remove.
-      if (savedRowId === undefined) return
-      setOptimistic({ saved: false, basis: savedRowId })
-      unsaveJoke.mutate(savedRowId, {
-        onSuccess: () => toast({ message: 'Removed from your library.' }),
-        onError: () => {
-          setOptimistic(null)
-          toast({ message: "Couldn't remove that joke. Please try again.", variant: 'error' })
-        },
-      })
+      if (savedRowId === undefined) {
+        // The save is still in flight, so the row to remove is not known yet.
+        // Show the unsave now and send it once the save answers (the tap used
+        // to be dropped and the joke stayed saved).
+        if (!saveInFlight.current) return
+        queuedUnsave.current = true
+        setOptimistic({ saved: false, basis: undefined })
+        return
+      }
+      removeRow(savedRowId)
       return
     }
+    if (saveInFlight.current) {
+      // Tapped Save again before the first save answered: keep that save.
+      queuedUnsave.current = false
+      setOptimistic({ saved: true, basis: undefined })
+      return
+    }
+    saveInFlight.current = true
     setOptimistic({ saved: true, basis: savedRowId })
     // No collection → saves to the library. An "already saved" answer counts as
     // saved (handled in useSaveJoke). Revert the optimistic state on failure.
     saveJoke.mutate(
       { jokeId: joke.id },
       {
-        onSuccess: () => toast({ message: 'Saved to your library.', variant: 'success' }),
+        onSuccess: (row) => {
+          saveInFlight.current = false
+          if (!queuedUnsave.current) {
+            toast({ message: 'Saved to your library.', variant: 'success' })
+            return
+          }
+          queuedUnsave.current = false
+          if (row) removeRow(row.id)
+          else setOptimistic(null)
+        },
         onError: () => {
+          saveInFlight.current = false
+          queuedUnsave.current = false
           setOptimistic(null)
           toast({ message: "Couldn't save that joke. Please try again.", variant: 'error' })
         },
       },
     )
+  }
+
+  const removeRow = (rowId: number) => {
+    setOptimistic({ saved: false, basis: rowId })
+    unsaveJoke.mutate(rowId, {
+      onSuccess: () => toast({ message: 'Removed from your library.' }),
+      onError: () => {
+        setOptimistic(null)
+        toast({ message: "Couldn't remove that joke. Please try again.", variant: 'error' })
+      },
+    })
   }
 
   const handleCopy = () => {

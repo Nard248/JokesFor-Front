@@ -155,6 +155,24 @@ describe('JokeDetailPage — saved state (UXR-003)', () => {
     expect(screen.getByText('Removed from your library.')).toBeInTheDocument()
   })
 
+  it('an unsave tapped while the save is in flight is sent once the save answers', async () => {
+    let answerSave: ((row: { id: number }) => void) | undefined
+    saveMutate.mockImplementation((_v: unknown, opts?: { onSuccess?: (row: { id: number }) => void }) => {
+      answerSave = opts?.onSuccess
+    })
+    unsaveMutate.mockImplementation((_id: number, opts?: { onSuccess?: () => void }) => opts?.onSuccess?.())
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Save to library' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Saved' }))
+    expect(screen.getByRole('button', { name: 'Save to library' })).toBeInTheDocument()
+    expect(unsaveMutate).not.toHaveBeenCalled()
+
+    act(() => answerSave?.({ id: 31 }))
+    expect(unsaveMutate).toHaveBeenCalledWith(31, expect.anything())
+    expect(screen.getByRole('button', { name: 'Save to library' })).toBeInTheDocument()
+    expect(screen.getByText('Removed from your library.')).toBeInTheDocument()
+  })
+
   it('an "already saved" answer shows Saved and no error toast', async () => {
     saveMode.real = true
     adapterSave.mockRejectedValue({
