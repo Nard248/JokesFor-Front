@@ -139,6 +139,19 @@ describe('LoginPage — plain-language sign-in errors (COPY-005)', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('Password'))
   })
 
+  // COPY-005 (r1a v2): allauth's raw "E-mail is not verified." had no way forward.
+  it('explains an unverified account and links to verification for that email', () => {
+    failLoginWith({ non_field_errors: ['E-mail is not verified.'] })
+    renderPage()
+    submit('new+student@overnight.invalid')
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).not.toMatch(/E-mail is not verified/)
+    expect(alert.textContent).toMatch(/isn't verified yet/)
+    expect(screen.getByRole('link', { name: 'verify your email' }).getAttribute('href')).toBe(
+      '/verify-email?email=new%2Bstudent%40overnight.invalid',
+    )
+  })
+
   it('passes other non-field messages through unchanged', () => {
     failLoginWith({ non_field_errors: ['Request was throttled.'] })
     renderPage()

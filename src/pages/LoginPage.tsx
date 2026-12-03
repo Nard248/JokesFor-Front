@@ -44,6 +44,10 @@ const BAD_CREDENTIALS_ERROR = 'bad-credentials'
  */
 const THROTTLED_ERROR = 'throttled'
 
+/** allauth's "E-mail is not verified." — shown with the way to finish sign-up. */
+const UNVERIFIED = /not verified/i
+const UNVERIFIED_ERROR = 'unverified'
+
 /** Where a signed-in user lands when there is no safe returnTo. */
 const POST_LOGIN_HOME = '/flow-canvas'
 
@@ -120,6 +124,8 @@ export function LoginPage() {
             if (BAD_CREDENTIALS.test(message)) {
               setError(BAD_CREDENTIALS_ERROR)
               passwordRef.current?.focus()
+            } else if (UNVERIFIED.test(message)) {
+              setError(UNVERIFIED_ERROR)
             } else {
               setError(message)
             }
@@ -207,6 +213,17 @@ export function LoginPage() {
                 Too many sign-in attempts for this account. Try again in a few minutes, or{' '}
                 <Link to="/forgot-password" style={{ color: '#A02B16', fontWeight: 700, textDecoration: 'underline' }}>
                   reset your password
+                </Link>
+                .
+              </>
+            ) : error === UNVERIFIED_ERROR ? (
+              <>
+                Your email isn't verified yet. Enter the code we emailed you, or ask for a new one:{' '}
+                <Link
+                  to={`/verify-email?email=${encodeURIComponent(email.trim())}`}
+                  style={{ color: '#A02B16', fontWeight: 700, textDecoration: 'underline' }}
+                >
+                  verify your email
                 </Link>
                 .
               </>
