@@ -66,7 +66,7 @@ export function FlowCanvasPage() {
   const noJokeYet = !today?.joke?.id
   const disabledLook = noJokeYet ? { opacity: 0.5, cursor: 'not-allowed' } : {}
   const { data: streak, isLoading: loadingStreak } = useStreak()
-  const { data: tomorrow } = useTomorrowTeaser()
+  const { data: tomorrow, isLoading: loadingTomorrow } = useTomorrowTeaser()
   const { data: featuredPack } = useFeaturedPack()
   const { data: inProgressPacks } = usePacksInProgress()
   const { data: tasteProfile } = useTasteProfile('month')
@@ -253,7 +253,7 @@ export function FlowCanvasPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
               <StreakRail days={streak?.current_count ?? 0} streakState={streak} loading={loadingStreak} />
               <MysteryBox roll={mystery.roll} isPending={mystery.isPending} />
-              <TomorrowTeaser tomorrow={tomorrow} />
+              <TomorrowTeaser tomorrow={tomorrow} loading={loadingTomorrow} />
             </div>
           </div>
 
@@ -840,8 +840,10 @@ function MysteryBox({ roll, isPending }: { roll: () => void; isPending: boolean 
 
 function TomorrowTeaser({
   tomorrow,
+  loading = false,
 }: {
   tomorrow: ReturnType<typeof useTomorrowTeaser>['data']
+  loading?: boolean
 }) {
   const previewText = tomorrow?.preview ?? "Tomorrow's joke is brewing…"
   // No "Format: TBD" placeholder copy (VIS-007): the line waits for the format.
@@ -853,19 +855,27 @@ function TomorrowTeaser({
       <span className="eyebrow-mono" style={{ color: 'rgba(255,255,255,0.6)' }}>
         Next joke · {resetLocal}
       </span>
-      <div
-        style={{
-          fontFamily: 'var(--font-display)',
-          fontWeight: 600,
-          fontSize: 18,
-          marginTop: 10,
-          lineHeight: 1.4,
-          filter: 'blur(8px)',
-          color: 'rgba(255,255,255,0.85)',
-        }}
-      >
-        {previewText}
-      </div>
+      {loading ? (
+        // Loading: skeleton bars, not the "brewing" empty-state copy (VIS-007).
+        <div role="status" aria-label="Loading tomorrow's joke" style={{ marginTop: 10 }}>
+          <Skeleton style={{ height: 18, width: '85%', background: 'rgba(255,255,255,0.12)' }} />
+          <Skeleton style={{ height: 18, width: '55%', marginTop: 8, background: 'rgba(255,255,255,0.12)' }} />
+        </div>
+      ) : (
+        <div
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontWeight: 600,
+            fontSize: 18,
+            marginTop: 10,
+            lineHeight: 1.4,
+            filter: 'blur(8px)',
+            color: 'rgba(255,255,255,0.85)',
+          }}
+        >
+          {previewText}
+        </div>
+      )}
       {formatName && (
         <div style={{ marginTop: 14, fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
           Format: <span style={{ color: '#CAFD00' }}>{formatName}</span>
@@ -1525,7 +1535,7 @@ function StatsRow({
         </div>
         {favouriteFormats.length > 0 && (
           <p data-testid="favourite-formats" style={{ marginTop: 16, marginBottom: 0, fontSize: 14, lineHeight: 1.5, color: '#52525B' }}>
-            <span style={{ fontWeight: 700, color: '#1A1A1A' }}>Favourite formats:</span>{' '}
+            <span style={{ fontWeight: 700, color: '#1A1A1A' }}>Favorite formats:</span>{' '}
             {favouriteFormats.map((f) => `${f.label} (${f.count})`).join(' · ')}
           </p>
         )}

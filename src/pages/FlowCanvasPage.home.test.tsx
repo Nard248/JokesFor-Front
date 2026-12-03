@@ -66,6 +66,7 @@ beforeEach(() => {
   m.inProgress = undefined
   m.jokesters = undefined
   m.streak = {}
+  m.tomorrow = {}
   m.taste = undefined
 })
 
@@ -173,6 +174,13 @@ describe('home loading states (VIS-007)', () => {
     expect(container.textContent).not.toMatch(/0 days/)
     expect(screen.getByRole('button', { name: /^Save$/ })).toBeDisabled()
     expect(screen.getByRole('button', { name: /^Share$/ })).toBeDisabled()
+  })
+
+  it("shows a skeleton for tomorrow's teaser while it loads, not the 'brewing' empty copy", () => {
+    m.tomorrow = { isLoading: true }
+    const { container } = renderHome()
+    expect(screen.getByRole('status', { name: "Loading tomorrow's joke" })).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/Tomorrow's joke is brewing/)
   })
 
   it('enables Save and Share once the joke exists', () => {
@@ -289,7 +297,7 @@ describe('taste pills (COPY-009)', () => {
     }
     renderHome()
     expect(screen.queryByText('Setup → Punchline')).toBeNull()
-    expect(screen.getByTestId('favourite-formats').textContent).toBe('Favourite formats: Setup → Punchline (24) · Video (7)')
+    expect(screen.getByTestId('favourite-formats').textContent).toBe('Favorite formats: Setup → Punchline (24) · Video (7)')
   })
 })
 
