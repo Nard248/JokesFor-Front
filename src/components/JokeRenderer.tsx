@@ -116,7 +116,17 @@ function RevealCue({
       className="eyebrow-mono tap44"
       onClick={(e) => {
         e.preventDefault()
+        const cue = e.currentTarget
+        const body = cue.parentElement
         onActivate()
+        // The cue unmounts once the punchline (or the last knock line) shows.
+        // Keep keyboard and screen-reader users in place: move focus to the
+        // joke body they just revealed instead of letting it fall to <body>.
+        requestAnimationFrame(() => {
+          if (!body || cue.isConnected || !body.isConnected) return
+          if (!body.hasAttribute('tabindex')) body.setAttribute('tabindex', '-1')
+          body.focus({ preventScroll: true })
+        })
       }}
       style={{
         marginTop: 14,

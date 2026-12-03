@@ -125,3 +125,35 @@ describe('JokeRenderer — keyboard operation (A11Y-001)', () => {
     expect(screen.getByText('This joke is unavailable.')).toBeInTheDocument()
   })
 })
+
+describe('JokeRenderer — focus after the cue disappears (A11Y-001 r1b)', () => {
+  const setup: JokePayload = {
+    format: 'setup',
+    text: '',
+    setup: 'What does a cloud wear under its raincoat?',
+    punchline: 'Thunderwear.',
+    lines: null,
+    media: null,
+  }
+
+  it('moves focus to the revealed joke instead of dropping it on <body>', async () => {
+    const user = userEvent.setup()
+    render(<JokeRenderer payload={setup} />)
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Reveal punchline' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(screen.queryByRole('button', { name: 'Reveal punchline' })).not.toBeInTheDocument()
+    await vi.waitFor(() => expect(document.activeElement).not.toBe(document.body))
+    expect(document.activeElement).toHaveTextContent('Thunderwear.')
+  })
+
+  it('after the last knock line, focus lands on the joke, not <body>', async () => {
+    const user = userEvent.setup()
+    render(<JokeRenderer payload={knock} />)
+    await user.tab()
+    for (let i = 0; i < 4; i++) await user.keyboard('{Enter}')
+    expect(screen.queryByRole('button', { name: /Next line/ })).not.toBeInTheDocument()
+    await vi.waitFor(() => expect(document.activeElement).not.toBe(document.body))
+    expect(document.activeElement).toHaveTextContent('Lettuce in, it is cold out here!')
+  })
+})
