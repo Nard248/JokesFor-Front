@@ -6,6 +6,7 @@ import { useUpdateIdentity } from '@/features/profile'
 import { parseAuthError } from '@/features/auth/parseAuthError'
 import { trackVerify } from '@/features/auth/analytics'
 import { OtpInput } from '@/components/ui/otp-input'
+import { Seo } from '@/lib/seo'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 
@@ -123,6 +124,7 @@ export function VerifyEmailPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#F8F6F6] px-4">
+      <Seo title="Verify your email · JokesFor" description="Enter the code we emailed you." canonicalPath="/verify-email" />
       <div className="w-full max-w-md bg-white rounded-[32px] shadow-lg border border-[#E9E8E7] p-6 sm:p-8">
         <button onClick={() => navigate('/register')} className="text-sm text-muted-foreground hover:text-foreground mb-4">← Back</button>
         <h1 className="text-2xl font-bold text-foreground" style={{ fontFamily: 'var(--font-display)' }}>Check your email</h1>

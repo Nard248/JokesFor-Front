@@ -304,3 +304,8 @@ test('the consent line is 14px with underlined Terms and Privacy links', () => {
   expect(privacy.style.textDecoration).toBe('underline')
   expect((terms.parentElement as HTMLElement).style.fontSize).toBe('14px')
 })
+
+test('has its own page title, not the generic site title (A11Y-014)', async () => {
+  setup()
+  await waitFor(() => expect(document.title).toBe('Create your account · JokesFor'))
+})

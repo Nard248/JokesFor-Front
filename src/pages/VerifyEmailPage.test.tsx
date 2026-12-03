@@ -201,3 +201,8 @@ test('resend button is disabled on mount (initial cooldown) and shows countdown'
   expect(resendBtn).toBeDisabled()
   expect(resendBtn).toHaveTextContent(/\(45s\)/)
 })
+
+test('has its own page title (A11Y-014)', async () => {
+  renderAt('/verify-email?email=a%40b.com')
+  await waitFor(() => expect(document.title).toBe('Verify your email · JokesFor'))
+})

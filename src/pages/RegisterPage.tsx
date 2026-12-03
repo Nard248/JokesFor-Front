@@ -8,6 +8,7 @@ import { getGoogleAuthUrl, stashSignupDob } from '@/features/auth/google-oauth'
 import { isAtLeast13 } from '@/features/consent/age'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
 import { useToast } from '@/components/ui/toast'
+import { Seo } from '@/lib/seo'
 
 /**
  * RegisterPage — 2-step create-account, redesigned per
@@ -328,6 +329,12 @@ export function RegisterPage() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#FBFAF7', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(0, 1.1fr) minmax(0, 1fr)' }}>
+      {/* A specific page title (A11Y-014), like /login. */}
+      <Seo
+        title="Create your account · JokesFor"
+        description="Create a free JokesFor account to save jokes, follow creators and write your own."
+        canonicalPath="/register"
+      />
       {/* ── Left: form pane ────────────────────────────────────── */}
       <div style={{ padding: 'clamp(48px, 6vw, 72px) clamp(32px, 6vw, 88px)', display: 'flex', flexDirection: 'column', justifyContent: isMobile ? 'flex-start' : 'center', minHeight: '100vh' }}>
         <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: '#1A1A1A' }}>
