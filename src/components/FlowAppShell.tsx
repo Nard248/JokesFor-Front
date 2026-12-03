@@ -290,6 +290,7 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
   // Mutually-exclusive dropdown state. Click bell or avatar → open one,
   // close the other. Outside-click + Escape closes (handled by each panel).
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null)
+  const bellRef = useRef<HTMLButtonElement>(null)
   const toggle = (which: Exclude<OpenMenu, null>) =>
     setOpenMenu((prev) => (prev === which ? null : which))
   const closeMenu = () => setOpenMenu(null)
@@ -438,6 +439,7 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
               {/* Notifications */}
               <div style={{ position: 'relative' }}>
                 <button
+                  ref={bellRef}
                   type="button"
                   className="btn-flow-ghost"
                   aria-label="Notifications"
@@ -463,7 +465,7 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
                   </span>
                 )}
                 {openMenu === 'notifications' && (
-                  <NotificationsPanel onClose={() => setOpenMenu(null)} />
+                  <NotificationsPanel onClose={() => setOpenMenu(null)} returnFocusTo={bellRef} />
                 )}
               </div>
 

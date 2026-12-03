@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { useEffect, useRef, type CSSProperties, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { Bell, Check, Sparkles, UserPlus, ShieldAlert, Users } from 'lucide-react'
 import { useNotifications, useMarkAllRead } from '@/features/notifications'
@@ -125,7 +125,15 @@ function mapNotification(n: NotificationDTO): PanelItem {
  * FlowAppShell. Wired to the real in-app inbox (`/notifications/`): new
  * followers, joke publishes, moderation takedowns, and newly formed communities.
  */
-export function NotificationsPanel({ onClose }: { onClose: () => void }) {
+export function NotificationsPanel({
+  onClose,
+  returnFocusTo,
+}: {
+  onClose: () => void
+  /** Where focus goes on close when nothing focused opened the panel (the
+   * `?notifications=open` deep link, or a WebKit click that never focuses the bell). */
+  returnFocusTo?: RefObject<HTMLElement | null>
+}) {
   const ref = useRef<HTMLDivElement>(null)
   const { isMobile } = useBreakpoint()
   const { data: notifications = [] } = useNotifications()
@@ -165,14 +173,19 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
   // Return focus to whatever opened the panel (the bell) when it closes, if
   // focus would otherwise drop to <body> (A11Y-012). Separate from the
   // listener effect above, which re-runs whenever `onClose` changes identity.
+  // On open, focus moves into the panel so keyboard and screen-reader users land
+  // in the dialog they opened (3.3 focus management).
   useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const opener = active && active !== document.body ? active : null
+    ref.current?.focus({ preventScroll: true })
+    const fallback = returnFocusTo?.current ?? null
     return () => {
-      const active = document.activeElement
-      if (opener && opener !== document.body && opener.isConnected && (!active || active === document.body)) {
-        opener.focus()
-      }
+      const now = document.activeElement
+      const target = opener?.isConnected ? opener : fallback?.isConnected ? fallback : null
+      if (target && (!now || now === document.body || !now.isConnected)) target.focus()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once per open
   }, [])
 
   const items: PanelItem[] = notifications.map(mapNotification)
@@ -200,6 +213,7 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
       ref={ref}
       role="dialog"
       aria-label="Notifications"
+      tabIndex={-1}
       className="dropdown-enter"
       style={{
         ...positioned,

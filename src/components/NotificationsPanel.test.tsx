@@ -354,6 +354,31 @@ describe('NotificationsPanel — dismissal', () => {
     }
   })
 
+  it('moves focus into the panel when it opens', async () => {
+    await renderWithListeners(vi.fn())
+    expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Notifications' }))
+  })
+
+  it('opened with nothing focused (deep link), closing returns focus to the bell, not <body>', async () => {
+    const bell = document.createElement('button')
+    bell.textContent = 'Bell'
+    document.body.appendChild(bell)
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    try {
+      const { unmount } = render(
+        <MemoryRouter>
+          <NotificationsPanel onClose={vi.fn()} returnFocusTo={{ current: bell }} />
+        </MemoryRouter>,
+      )
+      await new Promise((r) => setTimeout(r, 0))
+      expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Notifications' }))
+      unmount()
+      expect(document.activeElement).toBe(bell)
+    } finally {
+      bell.remove()
+    }
+  })
+
   it('a mousedown on a modal scrim (while a modal is open) does not close the panel', async () => {
     const onClose = vi.fn()
     await renderWithListeners(onClose)
