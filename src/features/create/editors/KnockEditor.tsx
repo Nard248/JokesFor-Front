@@ -100,7 +100,7 @@ export function KnockEditor({ draft, dispatch, errors }: EditorProps) {
             display: 'flex',
             alignItems: 'center',
             gap: 6,
-            color: '#DC2626',
+            color: 'var(--color-danger)',
             fontSize: 13,
           }}
         >
