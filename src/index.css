@@ -477,6 +477,7 @@ img, svg, video {
      sticky hover on phones. */
   @media (hover: hover) {
     button[aria-pressed]:not(:disabled):hover,
+    [role="tab"]:not([aria-selected="true"]):not(:disabled):hover,
     header nav a:hover,
     .btn-flow-ghost:not(:disabled):hover,
     article button:not(:disabled):hover {

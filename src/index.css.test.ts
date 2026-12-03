@@ -88,6 +88,8 @@ describe('index.css global contract', () => {
     expect(hover).toMatch(/header nav a:hover/)
     expect(hover).toMatch(/\.btn-flow-ghost:not\(:disabled\):hover/)
     expect(hover).toMatch(/article button:not\(:disabled\):hover/)
+    // Studio status tabs (role=tab) had no hover at all.
+    expect(hover).toMatch(/\[role="tab"\]:not\(\[aria-selected="true"\]\):not\(:disabled\):hover/)
     expect(hover).toMatch(/inset 0 0 0 1px var\(--color-purple-light\)/)
   })
 
