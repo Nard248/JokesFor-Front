@@ -487,9 +487,11 @@ img, svg, video {
   }
 
   /* iOS Safari zooms the page when a focused field's text is under 16px
-     (MOB-004). Phones only; desktop keeps the denser 14–15px fields. */
+     (MOB-004). Phones only; desktop keeps the denser 14–15px fields.
+     Single-character code boxes (OTP, maxlength=1) are already 20px and keep
+     their larger digits. */
   @media (max-width: 639.98px) {
-    input:not([type="checkbox"]):not([type="radio"]),
+    input:not([type="checkbox"]):not([type="radio"]):not([maxlength="1"]),
     select,
     textarea {
       font-size: 16px !important;

@@ -51,8 +51,13 @@ describe('index.css global contract', () => {
   it('MOB-004: phone fields are 16px inside a max-width 639px media query', () => {
     const phone = mediaBlocks(css, /max-width:\s*639(\.98)?px/).join('\n')
     expect(phone).toMatch(
-      /input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\),\s*select,\s*textarea\s*\{\s*font-size:\s*16px !important;/,
+      /input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\):not\(\[maxlength="1"\]\),\s*select,\s*textarea\s*\{\s*font-size:\s*16px !important;/,
     )
+  })
+
+  it('MOB-004 regression: one-character OTP boxes keep their 20px digits', () => {
+    const phone = mediaBlocks(css, /max-width:\s*639(\.98)?px/).join('\n')
+    expect(phone).toMatch(/:not\(\[maxlength="1"\]\)/)
   })
 
   it('MOB-010: scroll padding clears the sticky header and the phone tab bar', () => {
