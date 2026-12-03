@@ -132,6 +132,24 @@ test('useDeleteDraft().mutateAsync(id) resolves without throwing', async () => {
   })
 })
 
+test('useDeleteDraft drops the deleted draft from the cache instead of refetching it (no 404 after delete)', async () => {
+  resetMockStore()
+  const { wrapper, qc } = makeWrapper()
+  qc.setQueryData(createKeys.drafts.detail(2), { id: 2 })
+  qc.setQueryData(createKeys.drafts.list, [{ id: 2 }])
+  const invalidate = vi.spyOn(qc, 'invalidateQueries')
+  const { result } = renderHook(() => useDeleteDraft(), { wrapper })
+
+  await act(async () => {
+    await result.current.mutateAsync(2)
+  })
+
+  expect(qc.getQueryState(createKeys.drafts.detail(2))).toBeUndefined()
+  // Only the list is invalidated, never by a prefix that reaches the detail.
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: createKeys.drafts.list, exact: true })
+  expect(qc.getQueryState(createKeys.drafts.list)?.isInvalidated).toBe(true)
+})
+
 describe('editor mutations run (and can fail) while offline (QA-003)', () => {
   afterEach(() => {
     onlineManager.setOnline(true)

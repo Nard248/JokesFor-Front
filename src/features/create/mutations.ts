@@ -77,8 +77,12 @@ export function useDeleteDraft() {
   return useMutation({
     mutationFn: (id: number) => contentAdapter.deleteDraft(id),
     networkMode: FAIL_WHEN_OFFLINE,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: createKeys.drafts.list })
+    onSuccess: (_data, id) => {
+      // Drop the deleted draft's detail entry instead of invalidating it: the
+      // editor that issued the delete is still mounted, so a prefix
+      // invalidation refetched GET /my-drafts/<id>/ and logged a 404.
+      queryClient.removeQueries({ queryKey: createKeys.drafts.detail(id), exact: true })
+      queryClient.invalidateQueries({ queryKey: createKeys.drafts.list, exact: true })
     },
   })
 }
