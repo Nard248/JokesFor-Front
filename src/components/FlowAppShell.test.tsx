@@ -613,7 +613,7 @@ describe('FlowAppShell — account pages mark the avatar as the current area (ta
   })
 })
 
-describe('FlowAppShell — "Saved" destination (D-05)', () => {
+describe('FlowAppShell — "Saved" destination and the notifications deep link (D-05, DWP-13)', () => {
   function LocationProbe() {
     const { pathname, search } = useLocation()
     return <div data-testid="location">{pathname + search}</div>
@@ -645,4 +645,20 @@ describe('FlowAppShell — "Saved" destination (D-05)', () => {
     expect(screen.queryByRole('link', { name: 'Library' })).toBeNull()
   })
 
+  it('?notifications=open opens the notifications panel once and removes the param', async () => {
+    renderAt('/flow-canvas?notifications=open&tab=x')
+    expect(await screen.findByTestId('notifications-panel')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Notifications' }).getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByTestId('location').textContent).toBe('/flow-canvas?tab=x')
+  })
+
+  it('without the param the panel stays closed', () => {
+    renderAt('/flow-canvas')
+    expect(screen.queryByTestId('notifications-panel')).toBeNull()
+  })
+
+  it('signed out, the param does not open anything', () => {
+    renderAt('/flow-canvas?notifications=open', false)
+    expect(screen.queryByTestId('notifications-panel')).toBeNull()
+  })
 })

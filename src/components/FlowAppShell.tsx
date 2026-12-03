@@ -1,6 +1,6 @@
 import { DiscoveryPicker } from '@/features/discovery/DiscoveryPicker'
 import { useEffect, useId, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { Bell, Plus, Home, Compass, Search, Bookmark, User, LogIn, ChevronDown, type LucideIcon } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/features/auth'
@@ -290,6 +290,25 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
   const toggle = (which: Exclude<OpenMenu, null>) =>
     setOpenMenu((prev) => (prev === which ? null : which))
   const closeMenu = () => setOpenMenu(null)
+
+  // Deep link `?notifications=open` (from /notifications: e-mailed notices,
+  // the support page) opens the notifications panel once, then drops the
+  // param so a refresh or Back does not reopen it. The panel is opened while
+  // rendering (state adjusted from a prop change), the URL in an effect.
+  const navigate = useNavigate()
+  const deepLinkNotifications = isAuthenticated && new URLSearchParams(search).get('notifications') === 'open'
+  const [deepLinkHandled, setDeepLinkHandled] = useState(false)
+  if (deepLinkNotifications !== deepLinkHandled) {
+    setDeepLinkHandled(deepLinkNotifications)
+    if (deepLinkNotifications) setOpenMenu('notifications')
+  }
+  useEffect(() => {
+    if (!deepLinkNotifications) return
+    const params = new URLSearchParams(search)
+    params.delete('notifications')
+    const rest = params.toString()
+    navigate({ pathname, search: rest ? `?${rest}` : '' }, { replace: true })
+  }, [deepLinkNotifications, pathname, search, navigate])
 
   const showStreak = !hideStreak && isAuthenticated && streakDays > 0 && isDesktop
 

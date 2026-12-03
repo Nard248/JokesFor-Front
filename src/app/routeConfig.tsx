@@ -75,6 +75,11 @@ export const routes: RouteObject[] = [
   { path: '/communities/:slug', lazy: page(() => import('@/pages/CommunitiesPage'), (m) => m.CommunitiesPage) },
 
   // Authenticated
+  // Notices live in the header's notifications panel; this deep link (e-mailed
+  // takedown notices, the support page) opens it on Today. Today rather than
+  // "/": the landing page sends signed-in visitors to /flow-canvas and drops
+  // the query string.
+  { path: '/notifications', element: <ProtectedRoute><Navigate to="/flow-canvas?notifications=open" replace /></ProtectedRoute> },
   { path: '/profile', lazy: page(() => import('@/pages/ProfilePage'), (m) => m.ProfilePage, 'protected') },
   { path: '/settings', lazy: page(() => import('@/pages/SettingsPage'), (m) => m.SettingsPage, 'protected') },
   { path: '/settings/billing', lazy: page(() => import('@/pages/BillingPage'), (m) => m.BillingPage, 'protected') },

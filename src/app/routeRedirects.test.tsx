@@ -17,6 +17,8 @@ function Probe({ id }: { id: string }) {
 }
 
 vi.mock('@/pages/LibraryPage', () => ({ LibraryPage: () => <Probe id="page-library" /> }))
+vi.mock('@/pages/FlowCanvasPage', () => ({ FlowCanvasPage: () => <Probe id="page-today" /> }))
+vi.mock('@/pages/LoginPage', () => ({ LoginPage: () => <Probe id="page-login" /> }))
 vi.mock('@/pages/FavoritesPage', () => ({ FavoritesPage: () => <div data-testid="page-favorites" /> }))
 vi.mock('@/pages/CollectionsPage', () => ({ CollectionsPage: () => <div data-testid="page-collections" /> }))
 vi.mock('@/pages/CollectionDetailPage', () => ({ CollectionDetailPage: () => <div data-testid="page-collection-detail" /> }))
@@ -54,5 +56,18 @@ describe('reader collections are flagged off (D-05)', () => {
     expect(screen.queryByTestId('page-favorites')).toBeNull()
     expect(screen.queryByTestId('page-collections')).toBeNull()
     expect(screen.queryByTestId('page-collection-detail')).toBeNull()
+  })
+})
+
+describe('/notifications deep link', () => {
+  it('signed in: opens Today with ?notifications=open', async () => {
+    renderAt('/notifications')
+    expect((await screen.findByTestId('page-today')).textContent).toBe('/flow-canvas?notifications=open')
+  })
+
+  it('signed out: goes to sign-in and comes back to /notifications', async () => {
+    signIn(false)
+    renderAt('/notifications')
+    expect((await screen.findByTestId('page-login')).textContent).toBe('/login?returnTo=%2Fnotifications')
   })
 })
