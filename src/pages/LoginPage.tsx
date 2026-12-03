@@ -6,6 +6,7 @@ import { useLogin } from '@/features/auth'
 import { getGoogleAuthUrl, clearSignupDob } from '@/features/auth/google-oauth'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
 import { Seo } from '@/lib/seo'
+import { safeReturnTo } from '@/lib/safeReturnTo'
 
 /**
  * LoginPage — split-canvas redesign per
@@ -17,8 +18,9 @@ import { Seo } from '@/lib/seo'
  * Copy is neutral: QR visitors and returning-from-a-gate visitors land here
  * without an account history, so no "welcome back" or streak framing.
  *
- * On success: navigate to returnTo (if set) OR /flow-canvas (the new
- * post-auth default).
+ * On success: navigate to returnTo when it is a safe local path (see
+ * safeReturnTo, decision D-06) OR /flow-canvas (the post-auth home). A
+ * returning user is not sent to the /flow onboarding screen.
  */
 
 interface ApiError {
@@ -36,6 +38,9 @@ interface ApiError {
 const BAD_CREDENTIALS = /unable to log in with provided credentials/i
 const BAD_CREDENTIALS_ERROR = 'bad-credentials'
 
+/** Where a signed-in user lands when there is no safe returnTo. */
+const POST_LOGIN_HOME = '/flow-canvas'
+
 interface FieldErrors {
   email?: string
   password?: string
@@ -45,7 +50,9 @@ export function LoginPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { isMobile } = useBreakpoint()
-  const returnTo = searchParams.get('returnTo') || '/flow-canvas'
+  const safeReturn = safeReturnTo(searchParams.get('returnTo'))
+  const returnTo = safeReturn ?? POST_LOGIN_HOME
+  const registerHref = safeReturn ? `/register?returnTo=${encodeURIComponent(safeReturn)}` : '/register'
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -306,7 +313,7 @@ export function LoginPage() {
 
           <p style={{ textAlign: 'center', fontSize: 14, color: '#52525B', margin: '4px 0 0' }}>
             New here?{' '}
-            <Link to="/register" style={{ color: '#6A1CF6', fontWeight: 700, textDecoration: 'none' }}>
+            <Link to={registerHref} style={{ color: '#6A1CF6', fontWeight: 700, textDecoration: 'none' }}>
               Create an account →
             </Link>
           </p>

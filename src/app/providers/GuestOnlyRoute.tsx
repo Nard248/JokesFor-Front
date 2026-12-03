@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 import { Loader2 } from 'lucide-react'
 import { useAuth } from '@/features/auth'
+import { safeReturnTo } from '@/lib/safeReturnTo'
 
 interface GuestOnlyRouteProps {
   children: ReactNode
@@ -10,7 +11,9 @@ interface GuestOnlyRouteProps {
 /**
  * Inverse of ProtectedRoute: only render for anonymous users.
  * Used on /login and /register so that an already-authenticated user
- * doesn't see a sign-in form.
+ * doesn't see a sign-in form. A signed-in user goes to `returnTo` only when
+ * it is a safe local path (safeReturnTo, decision D-06), else to the home
+ * feed.
  */
 export function GuestOnlyRoute({ children }: GuestOnlyRouteProps) {
   const { isAuthenticated, isLoading } = useAuth()
@@ -25,7 +28,7 @@ export function GuestOnlyRoute({ children }: GuestOnlyRouteProps) {
   }
 
   if (isAuthenticated) {
-    const returnTo = searchParams.get('returnTo') || '/'
+    const returnTo = safeReturnTo(searchParams.get('returnTo')) ?? '/flow-canvas'
     return <Navigate to={returnTo} replace />
   }
 

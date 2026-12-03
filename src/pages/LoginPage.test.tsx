@@ -186,3 +186,61 @@ describe('LoginPage — format count matches the product (COPY-004)', () => {
     expect(screen.getByText('Nine formats')).toBeTruthy()
   })
 })
+
+describe('LoginPage — validated returnTo (ONB-1, D-06)', () => {
+  beforeEach(() => {
+    mutate.mockReset()
+    mutate.mockImplementation((_vars: unknown, opts: { onSuccess: () => void }) => opts.onSuccess())
+  })
+
+  function renderAt(url: string) {
+    return render(
+      <HelmetProvider>
+        <MemoryRouter initialEntries={[url]}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/explore" element={<div>explore-page</div>} />
+            <Route path="/flow-canvas" element={<div>home-page</div>} />
+            <Route path="*" element={<div>other-page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </HelmetProvider>,
+    )
+  }
+
+  function signIn() {
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'sam@showcase.invalid' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Showcase-2026!' } })
+    fireEvent.click(screen.getByRole('button', { name: /^sign in/i }))
+  }
+
+  it('returns to a safe local returnTo after signing in', () => {
+    renderAt('/login?returnTo=%2Fexplore')
+    signIn()
+    expect(screen.getByText('explore-page')).toBeTruthy()
+  })
+
+  it('ignores a protocol-relative returnTo and lands on the home feed', () => {
+    renderAt('/login?returnTo=%2F%2Fevil.com')
+    signIn()
+    expect(screen.getByText('home-page')).toBeTruthy()
+  })
+
+  it('ignores an absolute-URL returnTo and lands on the home feed', () => {
+    renderAt('/login?returnTo=https%3A%2F%2Fevil.com')
+    signIn()
+    expect(screen.getByText('home-page')).toBeTruthy()
+  })
+
+  it('keeps a safe returnTo on the Create account link', () => {
+    renderAt('/login?returnTo=%2Fexplore')
+    const link = screen.getByRole('link', { name: /create an account/i })
+    expect(link.getAttribute('href')).toBe('/register?returnTo=%2Fexplore')
+  })
+
+  it('drops an unsafe returnTo from the Create account link', () => {
+    renderAt('/login?returnTo=%2F%2Fevil.com')
+    const link = screen.getByRole('link', { name: /create an account/i })
+    expect(link.getAttribute('href')).toBe('/register')
+  })
+})
