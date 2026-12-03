@@ -186,3 +186,18 @@ describe('FlowPage — mobile layout (UXR-006)', () => {
     expect(footer.style.bottom).toBe('0px')
   })
 })
+
+describe('FlowPage — selected card text contrast (WP-10 r1b)', () => {
+  it('a light swatch whose seeded text colour fails 4.5:1 (Surreal, white on #AC8EFF) uses ink instead', () => {
+    const saved = catalogState
+    catalogState = () => ({ data: [{ ...vibe('surreal'), swatch_bg: '#AC8EFF', swatch_fg: '#FFFFFF' }] })
+    try {
+      renderPage()
+      const card = screen.getByRole('button', { name: /^\*\s*surreal/ })
+      fireEvent.click(card)
+      expect(card).toHaveStyle({ color: '#1A1A1A' })
+    } finally {
+      catalogState = saved
+    }
+  })
+})

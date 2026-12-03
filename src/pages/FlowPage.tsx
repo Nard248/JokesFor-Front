@@ -1,3 +1,4 @@
+import { readableTextOn } from '@/lib/contrast'
 import { useMemo, useState } from 'react'
 import { useNavigate, Link } from 'react-router'
 import { ArrowRight, Check, X } from 'lucide-react'
@@ -268,6 +269,9 @@ function StepVibes({
           >
             {catalog.map((v) => {
               const on = vibes.has(v.slug)
+              // The swatch pair is seeded data; Surreal's white on #AC8EFF is
+              // 2.6:1, so a pair under 4.5:1 falls back to ink.
+              const fg = readableTextOn(v.swatch_bg, v.swatch_fg)
               return (
                 <button
                   key={v.slug}
@@ -282,7 +286,7 @@ function StepVibes({
                     padding: compact ? 14 : 18,
                     border: `2px solid ${on ? v.swatch_bg : 'var(--color-border-light)'}`,
                     background: on ? v.swatch_bg : '#fff',
-                    color: on ? v.swatch_fg : 'var(--color-flow-ink)',
+                    color: on ? fg : 'var(--color-flow-ink)',
                     textAlign: 'left',
                     cursor: 'pointer',
                     transition: 'transform 0.12s ease',
@@ -314,7 +318,7 @@ function StepVibes({
                         width: 24,
                         height: 24,
                         borderRadius: 12,
-                        background: v.swatch_fg,
+                        background: fg,
                         color: v.swatch_bg,
                         display: 'flex',
                         alignItems: 'center',
