@@ -594,6 +594,8 @@ function LandingStyles() {
       .lp-signup-line { display:inline-flex; align-items:center; gap:6px; font-family:var(--font-sans); font-weight:700; font-size:15px; color:#6A1CF6; text-decoration:none; }
       .lp-signup-line:hover { text-decoration:underline; }
       .lp-try-next { display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; }
+      /* UXR-009: both links after the reveal are standalone touch targets: 44px tall. */
+      .lp-try-next > a { min-height:44px; }
       .lp-try-signup { display:inline-flex; align-items:center; min-height:24px; font-size:14px; color:var(--color-text-secondary); text-decoration:underline; }
       .lp-try-signup:hover { color:var(--primary); }
 
