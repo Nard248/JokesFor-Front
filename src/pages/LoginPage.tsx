@@ -44,6 +44,28 @@ const BAD_CREDENTIALS_ERROR = 'bad-credentials'
  */
 const THROTTLED_ERROR = 'throttled'
 
+/**
+ * The per-account throttle window is an hour, so "a few minutes" sent people
+ * back into a lock that every retry extends. Read the real wait from
+ * Retry-After (or DRF's "Expected available in N seconds").
+ */
+function retryAfterSeconds(headers: unknown, data: unknown): number | null {
+  const header = (headers as Record<string, unknown> | undefined)?.['retry-after']
+  const fromHeader = Number(header)
+  if (Number.isFinite(fromHeader) && fromHeader > 0) return fromHeader
+  const detail = (data as { detail?: unknown } | undefined)?.detail
+  const match = typeof detail === 'string' ? /(\d+)\s*seconds?/.exec(detail) : null
+  return match ? Number(match[1]) : null
+}
+
+function waitPhrase(seconds: number | null): string {
+  if (seconds === null) return 'later'
+  const minutes = Math.ceil(seconds / 60)
+  if (minutes <= 1) return 'in a minute'
+  if (minutes < 50) return `in about ${minutes} minutes`
+  return 'in about an hour'
+}
+
 /** allauth's "E-mail is not verified." — shown with the way to finish sign-up. */
 const UNVERIFIED = /not verified/i
 const UNVERIFIED_ERROR = 'unverified'
@@ -67,6 +89,8 @@ export function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
+  // Seconds until the throttle lifts (Retry-After), when the server says.
+  const [retryAfter, setRetryAfter] = useState<number | null>(null)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
 
   const emailId = useId()
@@ -118,6 +142,7 @@ export function LoginPage() {
           const axiosError = err as AxiosError<ApiError>
           const data = axiosError.response?.data
           if (axiosError.response?.status === 429) {
+            setRetryAfter(retryAfterSeconds(axiosError.response.headers, data))
             setError(THROTTLED_ERROR)
           } else if (data?.non_field_errors) {
             const message = data.non_field_errors[0]
@@ -210,7 +235,7 @@ export function LoginPage() {
               </>
             ) : error === THROTTLED_ERROR ? (
               <>
-                Too many sign-in attempts for this account. Try again in a few minutes, or{' '}
+                Too many sign-in attempts for this account. Try again {waitPhrase(retryAfter)}, or{' '}
                 <Link to="/forgot-password" style={{ color: '#A02B16', fontWeight: 700, textDecoration: 'underline' }}>
                   reset your password
                 </Link>

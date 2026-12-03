@@ -263,6 +263,17 @@ describe('LoginPage — friendly per-account throttle message (AUTH-5, D-15)', (
     mutate.mockReset()
   })
 
+  it('reads the wait from Retry-After (DWP-03: "a few minutes" was wrong for an hour-long lock)', () => {
+    mutate.mockImplementation((_vars: unknown, opts: { onError: (err: unknown) => void }) =>
+      opts.onError({ response: { status: 429, headers: { 'retry-after': '300' }, data: {} } }),
+    )
+    renderPage()
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'sam@showcase.invalid' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } })
+    fireEvent.click(screen.getByRole('button', { name: /^sign in/i }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Try again in about 5 minutes, or reset your password.')
+  })
+
   it('maps a 429 to plain copy with a reset link instead of the raw DRF message', () => {
     mutate.mockImplementation((_vars: unknown, opts: { onError: (err: unknown) => void }) =>
       opts.onError({
@@ -275,7 +286,8 @@ describe('LoginPage — friendly per-account throttle message (AUTH-5, D-15)', (
     fireEvent.click(screen.getByRole('button', { name: /^sign in/i }))
     const alert = screen.getByRole('alert')
     expect(alert.textContent).toBe(
-      'Too many sign-in attempts for this account. Try again in a few minutes, or reset your password.',
+      // 3412 s left: the copy names the real wait, not "a few minutes".
+      'Too many sign-in attempts for this account. Try again in about an hour, or reset your password.',
     )
     expect(alert.textContent).not.toMatch(/throttled|seconds/i)
     const reset = screen.getByRole('link', { name: 'reset your password' })
