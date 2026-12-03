@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Navigate, useSearchParams } from 'react-router'
+import { Navigate, useLocation, useSearchParams } from 'react-router'
 import { Loader2 } from 'lucide-react'
 import { useAuth } from '@/features/auth'
 import { safeReturnTo } from '@/lib/safeReturnTo'
@@ -18,6 +18,7 @@ interface GuestOnlyRouteProps {
 export function GuestOnlyRoute({ children }: GuestOnlyRouteProps) {
   const { isAuthenticated, isLoading } = useAuth()
   const [searchParams] = useSearchParams()
+  const { pathname } = useLocation()
 
   if (isLoading) {
     return (
@@ -28,7 +29,12 @@ export function GuestOnlyRoute({ children }: GuestOnlyRouteProps) {
   }
 
   if (isAuthenticated) {
-    const returnTo = safeReturnTo(searchParams.get('returnTo')) ?? '/flow-canvas'
+    // On /verify-email the session appears the moment the code is accepted,
+    // while VerifyEmailPage is still finishing up before it sends the new
+    // account to onboarding (/flow). Both redirects must agree, or whichever
+    // landed last decided — about 1 run in 3 left the student on /flow-canvas.
+    const fallback = pathname === '/verify-email' ? '/flow' : '/flow-canvas'
+    const returnTo = safeReturnTo(searchParams.get('returnTo')) ?? fallback
     return <Navigate to={returnTo} replace />
   }
 

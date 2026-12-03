@@ -22,6 +22,15 @@ function renderAt(url: string) {
             </GuestOnlyRoute>
           }
         />
+        <Route
+          path="/verify-email"
+          element={
+            <GuestOnlyRoute>
+              <div>verify-form</div>
+            </GuestOnlyRoute>
+          }
+        />
+        <Route path="/flow" element={<div>onboarding-page</div>} />
         <Route path="/explore" element={<div>explore-page</div>} />
         <Route path="/flow-canvas" element={<div>home-page</div>} />
         <Route path="*" element={<div>other-page</div>} />
@@ -58,5 +67,15 @@ describe('GuestOnlyRoute — validated returnTo (ONB-1, D-06)', () => {
   it('sends a signed-in user with no returnTo to the home feed', () => {
     renderAt('/login')
     expect(screen.getByText('home-page')).toBeTruthy()
+  })
+
+  it('on /verify-email a just-verified account goes to onboarding (/flow), where VerifyEmailPage also sends it (WP-10 r1b)', () => {
+    renderAt('/verify-email?email=a%40b.c')
+    expect(screen.getByText('onboarding-page')).toBeTruthy()
+  })
+
+  it('on /verify-email a safe returnTo still wins', () => {
+    renderAt('/verify-email?returnTo=%2Fexplore')
+    expect(screen.getByText('explore-page')).toBeTruthy()
   })
 })
