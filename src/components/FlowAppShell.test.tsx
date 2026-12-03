@@ -506,7 +506,8 @@ describe('FlowAppShell — narrow desktop/tablet nav folds into More (no wrapped
     setLaptop()
     renderAt('/trending')
     expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(0)
-    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    // The closed More button names the current page for screen readers (r1a v2).
+    fireEvent.click(screen.getByRole('button', { name: 'More , current page: Trending' }))
     const current = Array.from(document.querySelectorAll('[aria-current="page"]')).map((el) => el.textContent)
     expect(current).toEqual(['Trending'])
   })
@@ -516,7 +517,7 @@ describe('FlowAppShell — narrow desktop/tablet nav folds into More (no wrapped
     renderAt('/create')
     expect(screen.queryByRole('link', { name: 'Studio' })).toBeNull()
     expect(screen.getByText('JokesFor')).toHaveClass('sr-only')
-    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    fireEvent.click(screen.getByRole('button', { name: /^More , current page: Studio$/ }))
     expect(screen.getByRole('link', { name: 'Studio' })).toHaveAttribute('aria-current', 'page')
   })
 

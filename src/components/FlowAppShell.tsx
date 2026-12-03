@@ -187,7 +187,8 @@ function MoreNavMenu({ items, current, open, compact, onToggle, onClose }: {
   const ref = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const panelId = useId()
-  const holdsCurrent = items.some(([key]) => key === current)
+  const currentItem = items.find(([key]) => key === current)
+  const holdsCurrent = currentItem !== undefined
 
   useEffect(() => {
     if (!open) return
@@ -219,6 +220,8 @@ function MoreNavMenu({ items, current, open, compact, onToggle, onClose }: {
         style={{ ...navLinkStyle(holdsCurrent, compact), display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}
       >
         More
+        {/* The highlight alone told screen readers nothing (3.4 location). */}
+        {currentItem && <span className="sr-only">{`, current page: ${currentItem[1]}`}</span>}
         <ChevronDown size={14} aria-hidden="true" />
       </button>
       {open && (
