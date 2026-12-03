@@ -176,6 +176,10 @@ export function NotificationsPanel({
   // On open, focus moves into the panel so keyboard and screen-reader users land
   // in the dialog they opened (3.3 focus management).
   const openerRef = useRef<HTMLElement | null>(null)
+  // Set when the panel closes because focus is leaving it (Tab onto the page):
+  // during blur `activeElement` is still <body>, so the close-time refocus
+  // below must not pull focus back to the bell and swallow the Tab.
+  const focusLeftRef = useRef(false)
   useEffect(() => {
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const opener = active && active !== document.body ? active : null
@@ -183,6 +187,7 @@ export function NotificationsPanel({
     ref.current?.focus({ preventScroll: true })
     const fallback = returnFocusTo?.current ?? null
     return () => {
+      if (focusLeftRef.current) return
       const now = document.activeElement
       const target = opener?.isConnected ? opener : fallback?.isConnected ? fallback : null
       if (target && (!now || now === document.body || !now.isConnected)) target.focus()
@@ -200,6 +205,7 @@ export function NotificationsPanel({
     if (!(next instanceof Element) || ref.current?.contains(next)) return
     if (next.closest('[role="dialog"]')) return
     if ([openerRef.current, returnFocusTo?.current].some((el) => el?.contains(next))) return
+    focusLeftRef.current = true
     onClose()
   }
 

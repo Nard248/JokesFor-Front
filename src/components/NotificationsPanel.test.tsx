@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { useState } from 'react'
+import { flushSync } from 'react-dom'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import type { NotificationDTO } from '@/lib/api'
 
@@ -440,6 +442,39 @@ describe('NotificationsPanel — focus leaving the panel', () => {
       fireEvent.blur(panel, { relatedTarget: outside })
       expect(onClose).toHaveBeenCalledTimes(1)
     } finally {
+      outside.remove()
+    }
+  })
+
+  it('Tab onto the page closes the panel and leaves focus where it went, not on the bell', async () => {
+    const bell = document.createElement('button')
+    const outside = document.createElement('button')
+    document.body.append(bell, outside)
+    function Harness() {
+      const [open, setOpen] = useState(true)
+      // A browser flushes a blur-triggered close synchronously, inside the
+      // blur event, while activeElement is still <body>; flushSync mirrors that.
+      return open ? <NotificationsPanel onClose={() => flushSync(() => setOpen(false))} returnFocusTo={{ current: bell }} /> : null
+    }
+    try {
+      render(
+        <MemoryRouter>
+          <Harness />
+        </MemoryRouter>,
+      )
+      const panel = screen.getByRole('dialog', { name: 'Notifications' })
+      expect(document.activeElement).toBe(panel)
+      // Browser order for a Tab: focus leaves (activeElement is <body>), the
+      // focusout fires with the destination as relatedTarget, then focus lands.
+      panel.blur()
+      act(() => {
+        fireEvent.blur(panel, { relatedTarget: outside })
+      })
+      expect(screen.queryByRole('dialog', { name: 'Notifications' })).not.toBeInTheDocument()
+      // Closing must not pull focus back to the bell mid-Tab (that swallowed the Tab).
+      expect(document.activeElement).not.toBe(bell)
+    } finally {
+      bell.remove()
       outside.remove()
     }
   })
