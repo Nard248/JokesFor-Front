@@ -87,6 +87,33 @@ describe('PublicIdentityEditor', () => {
     expect(screen.getByTestId('identity-error').textContent).toContain('already taken')
   })
 
+  it('links a handle error to the Handle input (aria-invalid + aria-describedby)', () => {
+    updateState = {
+      ...updateState,
+      isError: true,
+      error: { response: { data: { handle: ['That handle is reserved. Please pick another one.'] } } },
+    }
+    render(<PublicIdentityEditor />, { wrapper: makeWrapper() })
+    const handleInput = screen.getByTestId('identity-handle')
+    const errorEl = screen.getByTestId('identity-error')
+    expect(handleInput.getAttribute('aria-invalid')).toBe('true')
+    expect(handleInput.getAttribute('aria-describedby')).toBe(errorEl.id)
+    expect(screen.getByTestId('identity-display-name').getAttribute('aria-invalid')).toBeNull()
+  })
+
+  it('links a display-name error to the Display name input', () => {
+    updateState = {
+      ...updateState,
+      isError: true,
+      error: { response: { data: { display_name: ["Display name can't be blank."] } } },
+    }
+    render(<PublicIdentityEditor />, { wrapper: makeWrapper() })
+    const nameInput = screen.getByTestId('identity-display-name')
+    expect(nameInput.getAttribute('aria-invalid')).toBe('true')
+    expect(nameInput.getAttribute('aria-describedby')).toBe(screen.getByTestId('identity-error').id)
+    expect(screen.getByTestId('identity-handle').getAttribute('aria-invalid')).toBeNull()
+  })
+
   it('renders a success confirmation after saving', () => {
     updateState = { ...updateState, isSuccess: true }
     render(<PublicIdentityEditor />, { wrapper: makeWrapper() })

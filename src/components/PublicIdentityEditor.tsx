@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { usePublicIdentity, useUpdateIdentity } from '@/features/profile'
 
 /** Pull a human-readable message out of a DRF 400 ({handle: ['...']}) or fall back. */
@@ -10,6 +10,14 @@ function extractError(error: unknown): string {
     if (typeof fieldErr === 'string') return fieldErr
   }
   return 'Could not save. Please try again.'
+}
+
+/** Which field a DRF 400 is about, so the error can be tied to that input. */
+function errorField(error: unknown): 'handle' | 'display_name' | null {
+  const data = (error as { response?: { data?: Record<string, unknown> } })?.response?.data
+  if (data?.handle) return 'handle'
+  if (data?.display_name) return 'display_name'
+  return null
 }
 
 const inputStyle: React.CSSProperties = {
@@ -32,6 +40,12 @@ const labelStyle: React.CSSProperties = { display: 'block', marginBottom: 6 }
 export function PublicIdentityEditor() {
   const { data: identity, isLoading } = usePublicIdentity()
   const update = useUpdateIdentity()
+  const errorId = `${useId()}-identity-error`
+  // 3.3: the error is linked to the field it is about (aria-invalid +
+  // aria-describedby), not only shown below the form.
+  const badField = update.isError ? errorField(update.error) : null
+  const fieldErrorProps = (field: 'handle' | 'display_name') =>
+    badField === field ? { 'aria-invalid': true as const, 'aria-describedby': errorId } : {}
 
   // Local edits only; until the user types, the inputs show the server values
   // directly (no effect-driven seeding). Cleared once a save succeeds, so the
@@ -69,6 +83,7 @@ export function PublicIdentityEditor() {
             value={displayName}
             placeholder="e.g. Pun Queen"
             maxLength={50}
+            {...fieldErrorProps('display_name')}
             onChange={(e) => setDraft({ displayName: e.target.value, handle })}
           />
         </label>
@@ -80,6 +95,7 @@ export function PublicIdentityEditor() {
             value={handle}
             placeholder="e.g. punqueen"
             maxLength={30}
+            {...fieldErrorProps('handle')}
             onChange={(e) => setDraft({ displayName, handle: e.target.value })}
           />
         </label>
@@ -91,7 +107,7 @@ export function PublicIdentityEditor() {
       </div>
 
       {update.isError && (
-        <div data-testid="identity-error" role="alert" style={{ marginTop: 10, fontSize: 13, color: '#B91C1C' }}>
+        <div id={errorId} data-testid="identity-error" role="alert" style={{ marginTop: 10, fontSize: 13, color: 'var(--color-danger)' }}>
           {extractError(update.error)}
         </div>
       )}
