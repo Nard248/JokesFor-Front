@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useContext, useRef, useState } from 'react'
 import { Bookmark, BookmarkCheck, Share2 } from 'lucide-react'
 import { useReactToJoke, useReactions } from '@/features/reactions'
-import { useSaveJoke } from '@/features/saved-jokes'
+import { useSaveJoke, useSavedJokeIndex, useUnsaveJoke } from '@/features/saved-jokes'
+import { ToastContext, type ToastVariant } from '@/components/ui/toast'
 import { useImpression, useDwell, recordShare } from '@/features/telemetry'
 import { useAuth } from '@/features/auth'
 import { trackReveal, type TelemetrySource } from '@/lib/telemetry'
@@ -9,6 +10,7 @@ import { type ReactionSlug } from '@/lib/api'
 import { jokeShareUrl } from '@/lib/seo'
 import { JokeRenderer } from './JokeRenderer'
 import { JokeProvenanceBadges } from './JokeProvenanceBadges'
+import { SignUpPrompt, type SignUpPromptAction } from './SignUpPrompt'
 import { SKIN, FORMAT_LABEL, tagToneFor } from './jokeFormats'
 import type { FlowJokeData } from './flowJokeData'
 
@@ -45,15 +47,41 @@ interface FlowJokeCardProps {
    * has a numeric backend id) the card logs a real impression once it's seen
    * and a real reveal when the punchline is uncovered. */
   source?: TelemetrySource
+  /** Hide the reaction row and Save/Share footer when the page around the
+   * card already offers them (the joke page hero). */
+  hideActions?: boolean
+  /** Load the signed-in reader's reaction and the counts on mount, so a short,
+   * fixed list (a pack: 10 cards) shows them after a reload. Long feeds keep
+   * the default lazy load (one request per card would be ~30 per page). */
+  loadReactions?: boolean
 }
 
-export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeCardProps) {
+/** Formats whose payoff starts hidden behind a tap-to-reveal. */
+const REVEAL_FORMATS = new Set<string>(['setup', 'image', 'video', 'audio'])
+
+export function FlowJokeCard({ joke, big = false, className, source, hideActions = false, loadReactions = false }: FlowJokeCardProps) {
   const skin = SKIN[joke.fmt] ?? SKIN.setup
-  const [saved, setSaved] = useState(false)
   const saveJoke = useSaveJoke()
+  const unsaveJoke = useUnsaveJoke()
   const { isAuthenticated } = useAuth()
+  // Signed-out react/save opens a sign-up prompt instead of a request that 401s.
+  const [prompt, setPrompt] = useState<SignUpPromptAction | null>(null)
+  // Optional: cards also render in places without a ToastProvider (tests, previews).
+  const toastCtx = useContext(ToastContext)
+  const notify = (message: string, variant: ToastVariant) => toastCtx?.toast({ message, variant })
 
   const numericId = typeof joke.id === 'number' ? joke.id : undefined
+
+  // Saved state comes from the server (one shared index for every card), so it
+  // survives a reload. A tap shows its result at once; the optimistic value is
+  // dropped as soon as the server answer it was based on changes.
+  const savedIndex = useSavedJokeIndex(isAuthenticated && numericId !== undefined && !hideActions)
+  const savedRowId = numericId !== undefined ? savedIndex.data?.[numericId] : undefined
+  const [optimistic, setOptimistic] = useState<{ saved: boolean; basis: number | undefined } | null>(null)
+  // A save whose answer has not arrived yet, and an unsave tapped meanwhile.
+  const saveInFlight = useRef(false)
+  const queuedUnsave = useRef(false)
+  const saved = optimistic && optimistic.basis === savedRowId ? optimistic.saved : savedRowId !== undefined
   const telemetryId = source ? numericId : undefined
 
   // Respect server-withheld content; reading has no subscription quota.
@@ -65,31 +93,131 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
   // can overflow, so leave scroll tracking on (no-op when content fits).
   useDwell<HTMLElement>(telemetryId, source ?? 'other', { ref: impressionRef })
 
+  // Taps on the body that still reveal or advance something must not follow an
+  // enclosing detail <Link>: setup/media cards need one reveal tap, knock-knock
+  // cards one tap per hidden line. Once everything is shown, a tap navigates.
+  const [payoffShown, setPayoffShown] = useState(() => locked || !REVEAL_FORMATS.has(joke.fmt))
+  const [knockTapsLeft, setKnockTapsLeft] = useState(() =>
+    !locked && joke.fmt === 'knock' ? Math.max((joke.lines?.length ?? 0) - 1, 0) : 0,
+  )
+
+  const handleBodyClickCapture = (e: React.MouseEvent) => {
+    if (joke.fmt === 'knock') {
+      if (knockTapsLeft > 0) {
+        e.preventDefault()
+        setKnockTapsLeft((n) => n - 1)
+      }
+      return
+    }
+    if (!payoffShown) e.preventDefault()
+  }
+
+  // A revealed audio/video player is a control: a tap on it plays or pauses,
+  // it must not follow a parent Link (React Router and the native <a> both
+  // skip a default-prevented click). Verified in WebKit: playback still starts.
+  const handleBodyClick = (e: React.MouseEvent) => {
+    if (e.target instanceof Element && e.target.closest('video, audio')) e.preventDefault()
+  }
+
   const handleSave = (e: React.MouseEvent) => {
-    // Don't let a tap on Save bubble to an enclosing detail Link.
+    // A tap on Save must neither bubble to nor trigger an enclosing detail Link.
+    e.preventDefault()
     e.stopPropagation()
-    if (saved) return // save-only here; unsave lives in the Library
+    if (!isAuthenticated) {
+      setPrompt('save')
+      return
+    }
     // Previews/mock cards carry string ids — there is no real joke to save.
     if (numericId === undefined) return
-    setSaved(true)
-    saveJoke.mutate({ jokeId: numericId }, { onError: () => setSaved(false) })
+    if (saved) {
+      if (savedRowId === undefined) {
+        // The save is still in flight, so the row to remove is not known yet.
+        // Show the unsave now and send it once the save answers (QA r1a: the
+        // tap used to be dropped and the joke stayed saved).
+        if (!saveInFlight.current) return
+        queuedUnsave.current = true
+        setOptimistic({ saved: false, basis: undefined })
+        return
+      }
+      removeRow(savedRowId)
+      return
+    }
+    if (saveInFlight.current) {
+      // Tapped Save again before the first save answered: keep that save.
+      queuedUnsave.current = false
+      setOptimistic({ saved: true, basis: undefined })
+      return
+    }
+    saveInFlight.current = true
+    setOptimistic({ saved: true, basis: savedRowId })
+    saveJoke.mutate(
+      { jokeId: numericId },
+      {
+        onSuccess: (row) => {
+          saveInFlight.current = false
+          if (!queuedUnsave.current) return
+          queuedUnsave.current = false
+          if (row) removeRow(row.id)
+          else setOptimistic(null)
+        },
+        onError: () => {
+          saveInFlight.current = false
+          queuedUnsave.current = false
+          setOptimistic(null)
+          notify("Couldn't save that joke. Please try again.", 'error')
+        },
+      },
+    )
+  }
+
+  const removeRow = (rowId: number) => {
+    setOptimistic({ saved: false, basis: rowId })
+    unsaveJoke.mutate(rowId, {
+      onSuccess: () => notify('Removed from Saved.', 'default'),
+      onError: () => {
+        setOptimistic(null)
+        notify("Couldn't remove that joke. Please try again.", 'error')
+      },
+    })
   }
 
   const handleReveal = () => {
+    if (joke.fmt !== 'knock') setPayoffShown(true)
     if (locked || numericId === undefined) return
     if (isAuthenticated && source) trackReveal(numericId, source)
   }
 
-  const handleShare = (e: React.MouseEvent) => {
+  const handleShare = async (e: React.MouseEvent) => {
+    e.preventDefault()
     e.stopPropagation()
-    const text = joke.setup && joke.punch ? `${joke.setup} ${joke.punch}` : joke.text ?? ''
     const url = numericId !== undefined ? jokeShareUrl(numericId) : ''
+    // Withheld payoffs are never copied: a locked card shares its setup at most.
+    const text = !locked && joke.setup && joke.punch ? `${joke.setup} ${joke.punch}` : (locked ? joke.setup : joke.text) ?? ''
     const payload = url || text
-    if (payload) {
-      navigator.clipboard?.writeText(payload).catch(() => { /* best-effort */ })
+    if (!payload) return
+    const canShareNatively = !!url && typeof navigator.share === 'function'
+    // Share signal for creator analytics, recorded on the tap (fire-and-forget).
+    if (numericId !== undefined) recordShare(numericId, canShareNatively ? 'other' : 'copy')
+    // Phones get the native share sheet; elsewhere (or if it fails) copy the link.
+    if (canShareNatively) {
+      try {
+        await navigator.share({ url, title: 'A joke on JokesFor' })
+        return
+      } catch (err) {
+        if ((err as { name?: string } | null)?.name === 'AbortError') return // the reader closed the sheet
+      }
     }
-    if (numericId !== undefined) recordShare(numericId, 'copy')
+    try {
+      await navigator.clipboard.writeText(payload)
+      notify(url ? 'Link copied to clipboard.' : 'Copied to clipboard.', 'success')
+    } catch {
+      notify("Couldn't copy the link.", 'error')
+    }
   }
+
+  // "Puns" can be both the theme and the category: name it once.
+  const catLabel =
+    joke.catLabel && joke.catLabel.trim().toLowerCase() !== joke.themeLabel?.trim().toLowerCase() ? joke.catLabel : undefined
 
   const isAnti = joke.fmt === 'anti'
   const mutedFg = isAnti ? 'rgba(255,255,255,0.6)' : '#52525B'
@@ -116,7 +244,7 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
       {/* Header: format badge + theme · category */}
       <header lang="en" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <span className={`tag-flow ${tagToneFor(joke.fmt)}`}>{FORMAT_LABEL[joke.fmt]}</span>
-        {(joke.themeLabel || joke.catLabel) && (
+        {(joke.themeLabel || catLabel) && (
           <span
             style={{
               fontFamily: 'var(--font-mono)',
@@ -130,8 +258,8 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
             }}
           >
             {joke.themeLabel && <span>{joke.themeLabel}</span>}
-            {joke.themeLabel && joke.catLabel && <span>·</span>}
-            {joke.catLabel && <span>{joke.catLabel}</span>}
+            {joke.themeLabel && catLabel && <span>·</span>}
+            {catLabel && <span>{catLabel}</span>}
           </span>
         )}
       </header>
@@ -140,7 +268,9 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
           badge carries its own lang). Renders nothing for plain English jokes. */}
       <JokeProvenanceBadges provenance={joke.provenance} style={{ marginTop: 10 }} />
 
-      {/* Body: format-specific — delegates to JokeRenderer (interactive reader defaults). */}
+      {/* Body: format-specific — delegates to JokeRenderer (interactive reader defaults).
+          The capture handler keeps reveal/advance taps from following a parent Link. */}
+      <div onClickCapture={handleBodyClickCapture} onClick={handleBodyClick}>
       <JokeRenderer
         payload={{
           format: joke.fmt,
@@ -156,15 +286,23 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
         locked={locked}
         watchMeta={telemetryId !== undefined && source ? { jokeId: telemetryId, source } : undefined}
       />
+      </div>
 
       {/* Reaction row: only for real jokes with numeric IDs (skip previews/mocks). */}
-      {typeof joke.id === 'number' && (
-        <ReactionRow jokeId={joke.id} isAnti={isAnti} divider={skin.divider} />
+      {!hideActions && typeof joke.id === 'number' && (
+        <ReactionRow
+          jokeId={joke.id}
+          isAnti={isAnti}
+          divider={skin.divider}
+          onSignedOut={isAuthenticated ? undefined : () => setPrompt('react')}
+          load={loadReactions && isAuthenticated}
+        />
       )}
 
       {/* Footer: actions. Engagement stat literals were removed — the card has
           no real per-joke laugh/save counts yet, so showing them would be fake.
           The reaction row above shows the real counts. */}
+      {!hideActions && (
       <footer lang="en"
         style={{
           display: 'flex',
@@ -180,6 +318,8 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
             type="button"
             onClick={handleSave}
             aria-pressed={saved}
+            // 32px pill, 44px hit area on touch devices (see .tap44 in index.css).
+            className="tap44"
             style={{
               height: 32,
               padding: '0 12px',
@@ -203,7 +343,8 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
           <button
             type="button"
             aria-label="Share joke"
-            onClick={handleShare}
+            onClick={(e) => { void handleShare(e) }}
+            className="tap44"
             style={{
               height: 32,
               width: 32,
@@ -222,6 +363,8 @@ export function FlowJokeCard({ joke, big = false, className, source }: FlowJokeC
           </button>
         </div>
       </footer>
+      )}
+      {prompt && <SignUpPrompt action={prompt} onClose={() => setPrompt(null)} />}
     </article>
   )
 }
@@ -237,8 +380,17 @@ const REACTIONS: { slug: ReactionSlug; emoji: string; label: string }[] = [
   { slug: 'eyeroll', emoji: '🙄', label: 'Eyeroll' },
 ]
 
-function ReactionRow({ jokeId, isAnti, divider }: { jokeId: number; isAnti: boolean; divider: string }) {
-  const { data: reactions } = useReactions(jokeId, false) // don't fetch eagerly; only when interacted
+function ReactionRow({ jokeId, isAnti, divider, onSignedOut, load = false }: {
+  jokeId: number
+  isAnti: boolean
+  divider: string
+  /** Fetch the reaction state on mount instead of only after a tap. */
+  load?: boolean
+  /** Set when the reader is signed out: a tap calls it instead of reacting. */
+  onSignedOut?: () => void
+}) {
+  // Lazy by default (long feeds); `load` fetches on mount for short lists.
+  const { data: reactions } = useReactions(jokeId, load)
   const reactMutation = useReactToJoke(jokeId)
   const [optimistic, setOptimistic] = useState<ReactionSlug | null>(null)
 
@@ -246,6 +398,10 @@ function ReactionRow({ jokeId, isAnti, divider }: { jokeId: number; isAnti: bool
   const counts = reactions?.counts
 
   const handleReact = (slug: ReactionSlug) => {
+    if (onSignedOut) {
+      onSignedOut()
+      return
+    }
     setOptimistic(slug === myReaction ? null : slug)
     reactMutation.mutate(slug, {
       onSettled: () => setOptimistic(null),
@@ -274,11 +430,14 @@ function ReactionRow({ jokeId, isAnti, divider }: { jokeId: number; isAnti: bool
             key={r.slug}
             type="button"
             onClick={(e) => {
+              // Never follow an enclosing detail Link from a reaction tap.
+              e.preventDefault()
               e.stopPropagation()
               handleReact(r.slug)
             }}
             aria-pressed={active}
-            aria-label={r.label}
+            // The visible count is part of the name (label-in-name, WCAG 2.5.3).
+            aria-label={count > 0 ? `${r.label}, ${formatCount(count)}` : r.label}
             // 28px pill, 44px hit area on touch devices (see .tap44 in index.css).
             className="tap44"
             style={{

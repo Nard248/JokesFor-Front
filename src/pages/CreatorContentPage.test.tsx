@@ -5,10 +5,15 @@ import type { ReactNode } from 'react'
 import { beforeEach, afterEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { api } from '@/lib/axios'
 import { useAuthStore } from '@/features/auth/store'
+import { InternationalContext } from '@/features/discovery/international'
 import { CreatorContentPage } from './CreatorContentPage'
 
 vi.mock('@/components/FlowAppShell', () => ({ FlowAppShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }))
-const plan = { isPro: false, features: { creator_content_explorer: false, creator_exports: false, creator_community_insights: false }, isLoading: false, isError: false }
+const FREE = { isPro: false, features: { creator_content_explorer: false, creator_exports: false, creator_community_insights: false }, isLoading: false, isError: false }
+const PRO = { isPro: true, features: { creator_content_explorer: true, creator_exports: true, creator_community_insights: true }, isLoading: false, isError: false }
+// The workbench is asked for only once the plan unlocks it (SWARM-031), so the
+// server-contract tests below run as a Creator Pro account.
+let plan = PRO
 vi.mock('@/features/creator-studio/useCreatorPlan', () => ({ useCreatorPlan: () => plan }))
 vi.mock('@/features/create/queries', () => ({
   useFormats: () => ({ data: [{ slug: 'oneliner', name: 'One-liner' }] }),
@@ -32,6 +37,7 @@ const renderPage = () => render(<QueryClientProvider client={new QueryClient({ d
 beforeEach(() => {
   vi.stubEnv('VITE_API_URL', 'https://example.test/api/v1')
   vi.stubEnv('VITE_USE_MOCKS', 'false')
+  plan = PRO
   useAuthStore.getState().setAuth({ pk: 1, username: 'creator', email: '', first_name: '', last_name: '' }, 'token')
   get = vi.spyOn(api, 'get').mockResolvedValue({ data: response })
 })
@@ -46,6 +52,9 @@ describe('Creator content workbench', () => {
     expect(screen.getByText('75% complete')).toBeInTheDocument()
     expect(screen.getByText(response.measurement_notes[0])).toBeInTheDocument()
     expect(screen.getByText(/26 jokes/)).toBeInTheDocument()
+    // Row actions are 44px targets, not 20px text links (WP-17 r1b, rule 3.2).
+    expect(screen.getByRole('link', { name: 'Private note' })).toHaveStyle({ minHeight: '44px' })
+    expect(screen.getByRole('link', { name: 'Review metadata' })).toHaveStyle({ minHeight: '44px' })
   })
   it('applies taxonomy, search and date filters using backend parameter names', async () => {
     renderPage()
@@ -126,5 +135,40 @@ describe('Creator content workbench', () => {
     await screen.findByText('Coffee for the compiler.')
     fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Narrow the filters to export at most 1000 jokes.')
+  })
+  it('never asks a free creator for the workbench and shows the Creator Pro gate', async () => {
+    plan = FREE
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Content workbench is part of Creator Pro' })).toBeInTheDocument()
+    expect(get).not.toHaveBeenCalledWith('/creators/me/content/', expect.anything())
+    expect(screen.queryByRole('button', { name: 'Apply filters' })).not.toBeInTheDocument()
+  })
+  it('waits for the plan before asking for content', () => {
+    plan = { ...FREE, isLoading: true }
+    renderPage()
+    expect(screen.getByRole('status')).toHaveTextContent('Loading your content')
+    expect(get).not.toHaveBeenCalledWith('/creators/me/content/', expect.anything())
+  })
+  it('lets the server decide when entitlements fail to load', async () => {
+    plan = { ...FREE, isError: true }
+    renderPage()
+    expect(await screen.findByText('Coffee for the compiler.')).toBeInTheDocument()
+  })
+  it('hides the language filter when the catalogue is English only', async () => {
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><InternationalContext.Provider value={false}><CreatorContentPage /></InternationalContext.Provider></MemoryRouter></QueryClientProvider>)
+    await screen.findByText('Coffee for the compiler.')
+    expect(screen.queryByLabelText('Language')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Format')).toBeInTheDocument()
+  })
+  it('the Creator Pro gate does not promise a language filter when the catalogue is English only', () => {
+    plan = FREE
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><InternationalContext.Provider value={false}><CreatorContentPage /></InternationalContext.Provider></MemoryRouter></QueryClientProvider>)
+    expect(screen.getByText('Filter by format, theme, category and activity window')).toBeInTheDocument()
+    expect(screen.queryByText(/language/i)).not.toBeInTheDocument()
+  })
+  it('the gate lists the language filter again when international is on', () => {
+    plan = FREE
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><InternationalContext.Provider value={true}><CreatorContentPage /></InternationalContext.Provider></MemoryRouter></QueryClientProvider>)
+    expect(screen.getByText('Filter by format, language, theme, category and activity window')).toBeInTheDocument()
   })
 })

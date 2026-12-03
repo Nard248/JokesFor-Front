@@ -26,9 +26,9 @@ describe('OneLinerEditor', () => {
   it('renders inline error from errors.text', () => {
     const draft = emptyEditorDraft('oneliner')
     render(
-      <OneLinerEditor draft={draft} dispatch={vi.fn()} errors={{ text: 'Text is required' }} />
+      <OneLinerEditor draft={draft} dispatch={vi.fn()} errors={{ text: 'Write your joke first.' }} />
     )
-    expect(screen.getByText('Text is required')).toBeInTheDocument()
+    expect(screen.getByText('Write your joke first.')).toBeInTheDocument()
   })
 
   it('does not render error when errors.text is absent', () => {

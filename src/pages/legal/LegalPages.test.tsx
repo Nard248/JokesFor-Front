@@ -2,7 +2,8 @@
  * LegalPages.test.tsx
  *
  * Verifies that each legal route renders its document title and the
- * visible DRAFT notice, and that /cookies redirects to /cookie-policy.
+ * published version line (v1.0, no DRAFT banner: D-17), and that /cookies
+ * redirects to /cookie-policy.
  *
  * Strategy: import the real `routes` array (which includes the legal pages)
  * and mock @/pages for the NON-legal pages so we avoid pulling in their
@@ -75,7 +76,14 @@ vi.mock('@/lib/firebase', () => ({
 
 import { routes } from '@/app/routeConfig'
 
-const DRAFT_NOTICE = 'DRAFT — pending counsel review'
+const VERSION_LINE = 'Version 1.0 · Effective 3 December 2026'
+
+/** The page shows the published version line and no DRAFT banner. */
+function expectPublishedVersion() {
+  expect(screen.getByText(VERSION_LINE)).toBeInTheDocument()
+  expect(screen.queryByText(/DRAFT/)).toBeNull()
+  expect(screen.queryByRole('note', { name: /draft/i })).toBeNull()
+}
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
@@ -86,29 +94,29 @@ function renderAt(path: string) {
   )
 }
 
-describe('Legal pages render correct title and DRAFT notice', () => {
-  it('/privacy renders Privacy Policy with DRAFT notice', async () => {
+describe('Legal pages render correct title and the v1.0 version line', () => {
+  it('/privacy renders Privacy Policy with the version line, no DRAFT banner', async () => {
     renderAt('/privacy')
     expect(await screen.findByText('Privacy Policy')).toBeInTheDocument()
-    expect(screen.getByText(DRAFT_NOTICE)).toBeInTheDocument()
+    expectPublishedVersion()
   })
 
-  it('/terms renders Terms of Service with DRAFT notice', async () => {
+  it('/terms renders Terms of Service with the version line, no DRAFT banner', async () => {
     renderAt('/terms')
     expect(await screen.findByText('Terms of Service')).toBeInTheDocument()
-    expect(screen.getByText(DRAFT_NOTICE)).toBeInTheDocument()
+    expectPublishedVersion()
   })
 
-  it('/cookie-policy renders Cookie Policy with DRAFT notice', async () => {
+  it('/cookie-policy renders Cookie Policy with the version line, no DRAFT banner', async () => {
     renderAt('/cookie-policy')
     expect(await screen.findByText('Cookie Policy')).toBeInTheDocument()
-    expect(screen.getByText(DRAFT_NOTICE)).toBeInTheDocument()
+    expectPublishedVersion()
   })
 
-  it("/childrens-privacy renders Children's Privacy Policy with DRAFT notice", async () => {
+  it("/childrens-privacy renders Children's Privacy Policy with the version line, no DRAFT banner", async () => {
     renderAt('/childrens-privacy')
     expect(await screen.findByText("Children's Privacy Policy")).toBeInTheDocument()
-    expect(screen.getByText(DRAFT_NOTICE)).toBeInTheDocument()
+    expectPublishedVersion()
   })
 })
 
@@ -117,6 +125,48 @@ describe('/cookies redirect', () => {
     renderAt('/cookies')
     // After redirect, cookie-policy content should be visible
     expect(await screen.findByText('Cookie Policy')).toBeInTheDocument()
-    expect(screen.getByText(DRAFT_NOTICE)).toBeInTheDocument()
+    expectPublishedVersion()
+  })
+})
+
+describe('Cookie policy is factually accurate about session storage (COPY-014 / SWARM-015)', () => {
+  it('describes the session as HttpOnly cookies, not a localStorage token', async () => {
+    renderAt('/cookie-policy')
+    await screen.findByText('Cookie Policy')
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/HttpOnly cookies/)
+    expect(text).not.toMatch(/localStorage to store your session/i)
+    // localStorage is still named, but only for the consent choice.
+    const localStorageSentences = text.split(/(?<=\.)\s*/).filter((t) => /localStorage/.test(t))
+    expect(localStorageSentences.length).toBeGreaterThan(0)
+    localStorageSentences.forEach((t) => expect(t).not.toMatch(/session|token/i))
+  })
+})
+
+describe('Legal page contrast (A11Y-011)', () => {
+  it('"Last updated" uses the secondary-text token (contrast >= 4.5:1, A11Y-011)', async () => {
+    renderAt('/cookie-policy')
+    const updated = await screen.findByText(/Last updated:/)
+    expect(updated.getAttribute('style')).toContain('color: var(--color-text-secondary)')
+  })
+})
+
+describe("Children's privacy uses US spelling (COPY-022)", () => {
+  it('says "initialized", not "initialised"', async () => {
+    renderAt('/childrens-privacy')
+    await screen.findByText("Children's Privacy Policy")
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/initialized/)
+    expect(text).not.toMatch(/initialised/)
+  })
+})
+
+describe('Version line contrast (legal-draft-banner-brand)', () => {
+  it('is a plain muted line on the secondary-text token, not warning styling', async () => {
+    renderAt('/privacy')
+    const line = await screen.findByText(VERSION_LINE)
+    expect(line.tagName).toBe('P')
+    expect(line.getAttribute('style')).toContain('color: var(--color-text-secondary)')
+    expect(line.getAttribute('style')).not.toMatch(/background/)
   })
 })

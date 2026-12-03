@@ -88,3 +88,37 @@ test('under-13 rejection shows the same block message and does not navigate', as
   expect(screen.queryByText('home-page')).not.toBeInTheDocument()
   expect(mockMutateAsync).toHaveBeenCalledTimes(1)
 })
+
+test('returns to a safe stashed returnTo after the exchange (ONB-1)', async () => {
+  sessionStorage.setItem('auth.returnTo', '/explore')
+  mockMutateAsync.mockResolvedValue({ user: { pk: 2 }, access: 'jwt' })
+  render(
+    <MemoryRouter initialEntries={['/auth/google/callback?code=auth-code-123']}>
+      <Routes>
+        <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
+        <Route path="/" element={<div>home-page</div>} />
+        <Route path="/explore" element={<div>explore-page</div>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  await waitFor(() => expect(screen.getByText('explore-page')).toBeInTheDocument())
+})
+
+test.each(['//evil.com', 'https://evil.com', '/\\evil.com', '/login'])(
+  'ignores the unsafe stashed returnTo %s and lands on the home route (ONB-1)',
+  async (value) => {
+    sessionStorage.setItem('auth.returnTo', value)
+    mockMutateAsync.mockResolvedValue({ user: { pk: 2 }, access: 'jwt' })
+    render(
+      <MemoryRouter initialEntries={['/auth/google/callback?code=auth-code-123']}>
+        <Routes>
+          <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
+          <Route path="/" element={<div>home-page</div>} />
+          <Route path="*" element={<div>other-page</div>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.getByText('home-page')).toBeInTheDocument())
+    expect(sessionStorage.getItem('auth.returnTo')).toBeNull()
+  },
+)

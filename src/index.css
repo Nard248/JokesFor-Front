@@ -3,10 +3,54 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Metric-matched fallback faces (PERF-002).
+   The Google Fonts stylesheet loads without blocking render (index.html), so the
+   first paint uses these local faces. size-adjust / ascent / descent were
+   measured against the real Epilogue and Plus Jakarta Sans files (width of an
+   English sample sentence vs Arial, OS/2 typo metrics), so the swap to the web
+   font moves text by a pixel or two instead of re-wrapping the landing hero.
+   Roboto is listed for Android, which ships no Arial and is metrically close. */
+@font-face {
+  font-family: "Epilogue Fallback";
+  src: local("Arial"), local("ArialMT"), local("Roboto"), local("Roboto-Regular");
+  font-weight: 100 599;
+  size-adjust: 112.6%;
+  ascent-override: 70.16%;
+  descent-override: 20.87%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Epilogue Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Roboto Bold"), local("Roboto-Bold");
+  font-weight: 600 900;
+  size-adjust: 110.71%;
+  ascent-override: 71.36%;
+  descent-override: 21.23%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans Fallback";
+  src: local("Arial"), local("ArialMT"), local("Roboto"), local("Roboto-Regular");
+  font-weight: 100 599;
+  size-adjust: 103.97%;
+  ascent-override: 99.84%;
+  descent-override: 21.35%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Roboto Bold"), local("Roboto-Bold");
+  font-weight: 600 900;
+  size-adjust: 100.07%;
+  ascent-override: 103.73%;
+  descent-override: 22.18%;
+  line-gap-override: 0%;
+}
+
 @theme {
   /* Typography — Figma design system */
-  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-display: "Epilogue", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Plus Jakarta Sans Fallback", system-ui, sans-serif;
+  --font-display: "Epilogue", "Epilogue Fallback", system-ui, sans-serif;
 
   /* Extended color palette */
   --color-lime: #CAFD00;
@@ -27,6 +71,12 @@
   --color-border-light: #E9E8E7;
   --color-border: #E3E2E2;
   --color-border-muted: #DDDCDC;
+
+  /* Status colours (VIS-013). The dominant values already used for error and
+     success copy; new code uses these instead of one-off reds/greens. */
+  --color-danger: #A02B16;
+  --color-danger-bg: rgba(214, 67, 43, 0.08);
+  --color-success: #1E7A34;
 
   /* Border radii */
   --radius-card: 48px;
@@ -179,8 +229,11 @@ img, svg, video {
 .tag-flow {
   display: inline-flex;
   align-items: center;
-  height: 22px;
-  padding: 0 10px;
+  /* min-height, not height: a long tag that wraps at 320px (home "Joke of
+     the day · Knock-knock") grows instead of spilling out of its fill. */
+  min-height: 22px;
+  padding: 3px 10px;
+  line-height: 1.4;
   border-radius: 6px;
   font-family: var(--font-mono);
   font-size: 10px;
@@ -203,8 +256,12 @@ img, svg, video {
   border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
   font-weight: 500;
   gap: 5px;
+  /* The AI-generated disclosure lives here: 12px is the floor for metadata
+     that has to be read on a phone (VIS-009). */
+  font-size: 12px;
+  letter-spacing: 0.12em;
 }
-.tag-flow.meta [lang] { letter-spacing: normal; text-transform: none; font-size: 11px; }
+.tag-flow.meta [lang] { letter-spacing: normal; text-transform: none; font-size: 12px; }
 
 /* Streak chip — lime daily-ritual gamification chip with flame dot. */
 .streak-chip {
@@ -395,11 +452,85 @@ img, svg, video {
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
   body {
     @apply bg-background text-foreground;
   }
+
+  /* Keyboard focus indicator (A11Y-003). A solid 3px brand ring (>= 3:1 on
+     every Flow surface) replaces the old 50%-alpha outline colour, which
+     measured 2.1–2.5:1. In the base layer on purpose: components that draw
+     their own indicator (Tailwind ring utilities, page <style> blocks) still
+     win, and inline `outline: none` still opts a control out.
+     The 2px white halo fills the outline-offset gap, so the ring stays
+     visible on brand-purple surfaces too (the pack hero card is #6A1CF6, where
+     a purple ring alone measured 1:1). Elements with their own box-shadow keep
+     it. */
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #fff;
+  }
+
+  /* The consent banner is near-black (#1A1A1A): a dark ring there is
+     invisible, so its controls get the lime ring (3.3 visible focus). */
+  [data-consent-banner] :focus-visible {
+    outline-color: #CAFD00;
+  }
+
+  /* Hover affordance for the inline-styled controls (VIS-005). Inline styles
+     own background and border, so the hover is drawn with inset box-shadows:
+     a 1px light-purple ring plus a faint tint. Elements that set their own
+     inline box-shadow keep it. Pointer devices only, so a tap never leaves a
+     sticky hover on phones. */
+  @media (hover: hover) {
+    button[aria-pressed]:not(:disabled):hover,
+    [role="tab"]:not([aria-selected="true"]):not(:disabled):hover,
+    header nav a:hover,
+    .btn-flow-ghost:not(:disabled):hover,
+    .hoverable:not(:disabled):hover,
+    article button:not(:disabled):hover {
+      box-shadow:
+        inset 0 0 0 1px var(--color-purple-light),
+        inset 0 0 0 999px color-mix(in srgb, var(--primary) 6%, transparent);
+    }
+    /* A whole joke card that is a link (search media cards, "More like this"):
+       outline the card, since the card's own inline border/shadow win. */
+    a:hover > article {
+      outline: 2px solid var(--color-purple-light);
+      outline-offset: 0;
+    }
+    /* Text-sized links and text buttons ("Open joke", pack "Back") underline
+       on hover. */
+    .tap44:not(:disabled):hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+
+  /* iOS Safari zooms the page when a focused field's text is under 16px
+     (MOB-004). Phones only; desktop keeps the denser 14–15px fields.
+     Single-character code boxes (OTP, maxlength=1) are already 20px and keep
+     their larger digits. */
+  @media (max-width: 639.98px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([maxlength="1"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
+/* Full-width primary buttons centre their label (MOB-014), including when a
+   long label wraps on a narrow phone. The label must be allowed to wrap: a
+   nowrap label ("Create account & start setup") forced the register step-2
+   row wider than a 320–390px viewport. Buttons that must stay on one line
+   (the header "Sign in", MOB-008) set white-space: nowrap themselves. The rest
+   of .btn-flow-primary lives in the page/shell <style> blocks. */
+.btn-flow-primary {
+  justify-content: center;
+  text-align: center;
 }
 
 /* Space reserved for the fixed cookie-consent banner while it is on screen.
@@ -418,6 +549,39 @@ html {
   scroll-padding-bottom: var(--consent-h, 0px);
 }
 
+/* Keep keyboard focus clear of the sticky header and, on phones, the fixed
+   bottom tab bar (MOB-010, WCAG 2.4.11). Tabbing scrolls the focused control
+   into view inside this padding instead of underneath the chrome. */
+@media (min-width: 640px) {
+  html {
+    scroll-padding-top: 104px;
+  }
+}
+@media (max-width: 639.98px) {
+  html {
+    scroll-padding-top: 72px;
+    scroll-padding-bottom: calc(var(--consent-h, 0px) + 72px);
+  }
+}
+
+/* Mouse pointers: the same hit-area expander at the 24px WCAG 2.2 minimum
+   (rule 3.2), so a 21px-tall text control (pack 'Back', 'Open joke NN') is
+   not a 22px target at desktop widths. The coarse-pointer block below,
+   later in the file, raises it to 44px for touch. */
+.tap44 {
+  position: relative;
+}
+.tap44::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 24px;
+  min-width: 24px;
+}
+
 /* Touch-target expander.
    Docs/RESPONSIVE.md requires >= 44px targets on mobile (Apple's HIG says 44pt,
    which also matters for the planned iOS port). Several controls are visually
@@ -426,6 +590,11 @@ html {
    design is unchanged and the control is still comfortably tappable.
    Applied only for coarse pointers so mouse users keep tight hit boxes. */
 @media (pointer: coarse) {
+  /* Dialog actions (Block / Appeal / Report / Delete confirmations) use the
+     36px default Button; on touch they get the 44px aim of rule 3.2. */
+  [role="dialog"] button {
+    min-height: 44px;
+  }
   .tap44 {
     position: relative;
   }

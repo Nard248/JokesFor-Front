@@ -1,9 +1,78 @@
 import { Link } from 'react-router'
-import { Settings, Edit3, Bookmark, FolderOpen, Flame, Award } from 'lucide-react'
+import {
+  Settings,
+  Edit3,
+  Bookmark,
+  FolderOpen,
+  Flame,
+  Award,
+  Library,
+  Archive,
+  Heart,
+  Share2,
+  Megaphone,
+  ThumbsUp,
+  ThumbsDown,
+  Gavel,
+  Gem,
+  PenTool,
+  Star,
+  Lock,
+  type LucideIcon,
+} from 'lucide-react'
 import { FlowAppShell } from '@/components/FlowAppShell'
+import { Seo } from '@/lib/seo'
 import { useAuth } from '@/features/auth'
 import { useProfile, useActivity, useAchievements } from '@/features/profile'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
+import { FEATURES } from '@/lib/features'
+
+/**
+ * Decision D-05: while reader collections are off, a reader has no Favorites
+ * and no collections to open, so the "Collections" stat and the badge that
+ * can only be earned by favoriting are hidden rather than shown as dead ends.
+ */
+const RETIRED_WITHOUT_COLLECTIONS = new Set(['first_favorite'])
+
+/**
+ * Achievement icons arrive from the API as lucide-style slugs
+ * (`seed_achievements`: "star", "pen-tool", "megaphone", ...). Rendering the
+ * slug as text printed developer identifiers on the page, so each slug maps
+ * to its lucide component; anything unknown (incl. legacy emoji) gets Award.
+ */
+const ACHIEVEMENT_ICONS: Record<string, LucideIcon> = {
+  bookmark: Bookmark,
+  library: Library,
+  archive: Archive,
+  heart: Heart,
+  share: Share2,
+  megaphone: Megaphone,
+  'thumbs-up': ThumbsUp,
+  gavel: Gavel,
+  flame: Flame,
+  diamond: Gem,
+  'pen-tool': PenTool,
+  star: Star,
+}
+
+/** Activity rows are keyed by their `type`; same fallback as achievements. */
+const ACTIVITY_ICONS: Record<string, LucideIcon> = {
+  save: Bookmark,
+  like: Heart,
+  dislike: ThumbsDown,
+  share: Share2,
+  achievement: Award,
+  collection: FolderOpen,
+  draft: PenTool,
+}
+
+function achievementIcon(slug: string | null | undefined): LucideIcon {
+  return (slug && ACHIEVEMENT_ICONS[slug]) || Award
+}
+
+function activityIcon(type: string | null | undefined): LucideIcon {
+  return (type && ACTIVITY_ICONS[type]) || Award
+}
 
 /**
  * ProfilePage — redesigned for iteration 4.
@@ -19,17 +88,23 @@ export function ProfilePage() {
   const { user } = useAuth()
   const { data: profile } = useProfile()
   const { data: activity } = useActivity(8)
-  const { data: achievements } = useAchievements()
+  const { data: allAchievements } = useAchievements()
+  const achievements = FEATURES.readerCollections
+    ? allAchievements
+    : allAchievements?.filter((a) => !RETIRED_WITHOUT_COLLECTIONS.has(a.id))
 
   const displayName = profile?.name ?? user?.first_name ?? user?.username ?? 'Friend'
   const handle = profile?.username ?? (user?.username ? `@${user.username}` : '@you')
-  const bio = profile?.bio ?? 'No bio yet — give the people something to read.'
+  // No bio editor exists yet (Settings edits name + handle only), so an empty
+  // bio renders nothing instead of prompting for an impossible action.
+  const bio = profile?.bio?.trim() ?? ''
   const memberSince = profile?.memberSince
     ? new Date(profile.memberSince).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
     : '—'
 
   return (
     <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
+      <Seo title="Your profile · JokesFor" canonicalPath="/profile" />
       <FlowAppShell active="library">
         <div style={{ padding: '40px 0', maxWidth: 1200, margin: '0 auto' }}>
           {/* Identity card */}
@@ -99,9 +174,11 @@ export function ProfilePage() {
                   {displayName}
                 </h1>
                 <div style={{ marginTop: 4, fontFamily: 'var(--font-mono)', fontSize: 13, color: '#6A1CF6' }}>{handle}</div>
-                <p style={{ marginTop: 12, fontSize: 16, color: '#52525B', lineHeight: 1.5, maxWidth: 580 }}>
-                  {bio}
-                </p>
+                {bio && (
+                  <p style={{ marginTop: 12, fontSize: 16, color: '#52525B', lineHeight: 1.5, maxWidth: 580 }}>
+                    {bio}
+                  </p>
+                )}
                 <div style={{ marginTop: 18, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   {/* The real, working profile editor is the "Public identity"
                       section on the Settings page (PATCHes /users/me/profile/). */}
@@ -119,7 +196,9 @@ export function ProfilePage() {
           {/* Stats row */}
           <div style={{ marginTop: 24, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
             <ProfileStat icon={<Bookmark size={18} />} value={profile?.stats ? String(profile.stats.jokesSaved) : '—'} label="Saved jokes" accent="purple" />
-            <ProfileStat icon={<FolderOpen size={18} />} value={profile?.stats ? String(profile.stats.collections) : '—'} label="Collections" accent="amber" />
+            {FEATURES.readerCollections && (
+              <ProfileStat icon={<FolderOpen size={18} />} value={profile?.stats ? String(profile.stats.collections) : '—'} label="Collections" accent="amber" />
+            )}
             <ProfileStat icon={<Flame size={18} />} value={profile?.stats ? String(profile.stats.daysActive) : '—'} label="Days active" accent="lime" />
           </div>
 
@@ -149,42 +228,45 @@ export function ProfilePage() {
                 What you've <em className="wink">been up to.</em>
               </h2>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                {(activity ?? []).map((a, i, arr) => (
-                  <div
-                    key={a.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 14,
-                      padding: '14px 0',
-                      borderBottom: i < arr.length - 1 ? '1px solid #E9E8E7' : '0',
-                    }}
-                  >
+                {(activity ?? []).map((a, i, arr) => {
+                  const ActivityIcon = activityIcon(a.type)
+                  return (
                     <div
+                      key={a.id}
                       style={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: 10,
-                        background: '#F2E9FF',
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                        fontSize: 18,
+                        gap: 14,
+                        padding: '14px 0',
+                        borderBottom: i < arr.length - 1 ? '1px solid #E9E8E7' : '0',
                       }}
                     >
-                      {a.icon}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 14, color: '#1A1A1A' }}>
-                        {a.description}
+                      <div
+                        style={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: 10,
+                          background: '#F2E9FF',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                          color: '#6A1CF6',
+                        }}
+                      >
+                        <ActivityIcon size={18} aria-hidden="true" />
                       </div>
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: '0.06em', color: '#6B7280', marginTop: 2 }}>
-                        {a.timeAgo}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 14, color: '#1A1A1A' }}>
+                          {a.description}
+                        </div>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: '0.06em', color: '#6B7280', marginTop: 2 }}>
+                          {a.timeAgo}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
                 {(!activity || activity.length === 0) && (
                   <p style={{ fontSize: 14, color: '#6B7280', padding: '14px 0' }}>No activity yet.</p>
                 )}
@@ -207,29 +289,52 @@ export function ProfilePage() {
               >
                 Things you've <em className="wink">unlocked.</em>
               </h2>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12 }}>
-                {(achievements ?? []).map((a) => (
-                  <div
-                    key={a.id}
-                    style={{
-                      padding: 18,
-                      borderRadius: 14,
-                      background: a.unlocked ? '#FFC965' : '#F2F0F0',
-                      color: a.unlocked ? '#5F4200' : '#6B7280',
-                      textAlign: 'center',
-                      opacity: a.unlocked ? 1 : 0.6,
-                    }}
-                  >
-                    <div style={{ fontSize: 32 }}>{a.icon}</div>
-                    <div style={{ marginTop: 8, fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 13, letterSpacing: '-0.005em' }}>
-                      {a.title}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))', gap: 12 }}>
+                {(achievements ?? []).map((a) => {
+                  const AchievementIcon = achievementIcon(a.icon)
+                  return (
+                    <div
+                      key={a.id}
+                      data-testid="achievement-tile"
+                      style={{
+                        padding: 18,
+                        borderRadius: 14,
+                        // Locked tiles stay fully opaque: the old 0.6 opacity put
+                        // their text at ~2:1. The state is named in text, not colour.
+                        background: a.unlocked ? '#FFC965' : '#F2F0F0',
+                        color: a.unlocked ? '#5F4200' : 'var(--color-text-secondary)',
+                        textAlign: 'center',
+                        minWidth: 0,
+                        overflowWrap: 'anywhere',
+                      }}
+                    >
+                      <AchievementIcon size={32} aria-hidden="true" style={{ margin: '0 auto', display: 'block' }} />
+                      <div style={{ marginTop: 8, fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 13, letterSpacing: '-0.005em' }}>
+                        {a.title}
+                      </div>
+                      <div style={{ fontSize: 11, marginTop: 2 }}>{a.description}</div>
+                      {!a.unlocked && (
+                        <div
+                          style={{
+                            marginTop: 8,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: 11,
+                            fontWeight: 700,
+                            letterSpacing: '0.02em',
+                          }}
+                        >
+                          <Lock size={12} aria-hidden="true" /> Locked
+                        </div>
+                      )}
                     </div>
-                    <div style={{ fontSize: 11, marginTop: 2, opacity: 0.85 }}>{a.description}</div>
-                  </div>
-                ))}
+                  )
+                })}
                 {(!achievements || achievements.length === 0) && (
-                  <div style={{ padding: 18, borderRadius: 14, background: '#F2F0F0', textAlign: 'center', color: '#6B7280' }}>
-                    <Award size={24} style={{ margin: '0 auto', display: 'block' }} />
+                  <div style={{ padding: 18, borderRadius: 14, background: '#F2F0F0', textAlign: 'center', color: 'var(--color-text-secondary)' }}>
+                    <Award size={24} aria-hidden="true" style={{ margin: '0 auto', display: 'block' }} />
                     <div style={{ marginTop: 8, fontSize: 13 }}>No achievements yet.</div>
                   </div>
                 )}
@@ -285,7 +390,6 @@ function ProfileStat({ icon, value, label, accent }: { icon: React.ReactNode; va
             fontSize: 10,
             letterSpacing: '0.18em',
             textTransform: 'uppercase',
-            opacity: 0.85,
             marginTop: 4,
           }}
         >

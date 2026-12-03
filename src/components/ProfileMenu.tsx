@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { User as UserIcon, Settings, Bookmark, LogOut, ChevronRight, PenLine } from 'lucide-react'
+import { User as UserIcon, Settings, Bookmark, LogOut, ChevronRight, PenLine, LifeBuoy } from 'lucide-react'
 import { useAuth, useLogout } from '@/features/auth'
+import { usePublicIdentity } from '@/features/profile'
+import { displayNameOf, handleOf } from '@/lib/displayName'
 
 /**
  * ProfileMenu — dropdown shown when the user clicks their avatar in
@@ -15,7 +17,7 @@ import { useAuth, useLogout } from '@/features/auth'
  *  - outside click (mousedown anywhere not inside this panel)
  *  - Escape key
  *  - any link click (because navigation unmounts)
- *  - sign-out completion
+ *  - sign-out completion (then navigates to '/')
  */
 export function ProfileMenu({ onClose }: { onClose: () => void }) {
   const { user } = useAuth()
@@ -43,18 +45,33 @@ export function ProfileMenu({ onClose }: { onClose: () => void }) {
     }
   }, [onClose])
 
-  const displayName = user?.first_name || user?.username || 'You'
-  const email = user?.email ?? ''
-  const handle = user?.username ? `@${user.username}` : ''
-  const initial = displayName[0]?.toUpperCase() ?? 'U'
+  // Display name → first name → "Your account"; never the username, which
+  // registration sets to the email address (VIS-001 / COPY-002).
+  const { data: identity } = usePublicIdentity()
+  const name = displayNameOf(user, identity, '')
+  const displayName = name || 'Your account'
+  // Identity line: the chosen @handle, else the public @username /profile
+  // shows (e.g. "@user3742"). Never the email: a student without a handle saw
+  // their full address here while /profile showed "@user3742" (COPY-002).
+  const handle = handleOf(identity) || handleOf({ handle: identity?.username })
+  const initial = name ? Array.from(name)[0].toUpperCase() : null
 
-  const handleSignOut = () => {
-    logout.mutate(undefined, {
-      onSettled: () => {
-        onClose()
-        navigate('/', { replace: true })
-      },
-    })
+  // Sign out lands on '/' (UXR-023). Clearing the session re-renders the
+  // protected page into a /login?returnTo=<page> redirect and unmounts this
+  // menu, and React Query drops per-call mutate() callbacks of an unmounted
+  // observer, so the old onSettled navigate never ran. mutateAsync's promise
+  // settles regardless; the router navigate works after unmount. We navigate
+  // after (not before) the session is cleared because '/' redirects a
+  // signed-in visitor to /flow-canvas. useLogout clears the session on error
+  // too, so a failed request still signs out locally.
+  const handleSignOut = async () => {
+    try {
+      await logout.mutateAsync()
+    } catch {
+      /* the session is already cleared by useLogout's onError */
+    }
+    onClose()
+    navigate('/', { replace: true })
   }
 
   return (
@@ -94,7 +111,7 @@ export function ProfileMenu({ onClose }: { onClose: () => void }) {
             flexShrink: 0,
           }}
         >
-          {initial}
+          {initial ?? <UserIcon size={20} aria-hidden />}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div
@@ -107,23 +124,26 @@ export function ProfileMenu({ onClose }: { onClose: () => void }) {
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
             }}
+            title={displayName}
           >
             {displayName}
           </div>
-          <div
-            style={{
-              fontSize: 11,
-              color: '#6B7280',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              fontFamily: 'var(--font-mono)',
-              letterSpacing: '0.04em',
-            }}
-            title={email}
-          >
-            {handle || email}
-          </div>
+          {handle && (
+            <div
+              style={{
+                fontSize: 11,
+                color: '#6B7280',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                fontFamily: 'var(--font-mono)',
+                letterSpacing: '0.04em',
+              }}
+              title={handle}
+            >
+              {handle}
+            </div>
+          )}
         </div>
       </div>
 
@@ -133,13 +153,16 @@ export function ProfileMenu({ onClose }: { onClose: () => void }) {
           View profile
         </MenuLink>
         <MenuLink to="/library" onClick={onClose} icon={<Bookmark size={16} />}>
-          Your library
+          Saved
         </MenuLink>
         <MenuLink to="/create" onClick={onClose} icon={<PenLine size={16} />}>
           Creator Studio
         </MenuLink>
         <MenuLink to="/settings" onClick={onClose} icon={<Settings size={16} />}>
           Settings
+        </MenuLink>
+        <MenuLink to="/support" onClick={onClose} icon={<LifeBuoy size={16} />}>
+          Help and support
         </MenuLink>
       </nav>
 

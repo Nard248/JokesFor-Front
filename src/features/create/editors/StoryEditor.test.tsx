@@ -39,7 +39,7 @@ describe('StoryEditor', () => {
     expect(screen.getByText(/3 \/ 30 words/i)).toBeInTheDocument()
     // amber color is present in the counter element
     const counter = container.querySelector('[data-testid="word-counter"]')
-    expect(counter).toHaveStyle({ color: '#D97706' })
+    expect((counter as HTMLElement).style.color).toBe('var(--color-amber-dark)')
   })
 
   it('shows green styling when word count reaches 30', () => {
@@ -48,7 +48,7 @@ describe('StoryEditor', () => {
     const { container } = render(<StoryEditor draft={draft} dispatch={vi.fn()} />)
     expect(screen.getByText(/30 \/ 30 words/i)).toBeInTheDocument()
     const counter = container.querySelector('[data-testid="word-counter"]')
-    expect(counter).toHaveStyle({ color: '#16A34A' })
+    expect((counter as HTMLElement).style.color).toBe('var(--color-success)')
   })
 
   it('renders inline error from errors.text', () => {

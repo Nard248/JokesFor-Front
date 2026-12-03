@@ -33,6 +33,16 @@ const recordShare = vi.fn()
 vi.mock('@/features/saved-jokes', () => ({
   useSaveJoke: () => ({ mutate: saveMutate }),
   useSavedJokes: () => ({ data: { count: 1, next: null, previous: null, results: [savedRow] } }),
+  // The Saved page (LibraryPage) pages through every save.
+  useSavedJokePages: () => ({
+    data: { pages: [{ count: 1, next: null, previous: null, results: [savedRow] }], pageParams: [1] },
+    isPending: false,
+    isError: false,
+    hasNextPage: false,
+  }),
+  // FlowJokeCard reads server saved state; unknown here, so its Save stays a save.
+  useUnsaveJoke: () => ({ mutate: vi.fn() }),
+  useSavedJokeIndex: () => ({ data: undefined }),
 }))
 vi.mock('@/features/reactions', () => ({
   useReactions: () => ({ data: undefined }),

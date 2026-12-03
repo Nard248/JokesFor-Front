@@ -48,7 +48,7 @@ export function TrendingPage() {
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
             <div>
               <span className="eyebrow-mono">Trending · what's landing right now</span>
-              <h2
+              <h1
                 style={{
                   marginTop: 8,
                   fontFamily: 'var(--font-display)',
@@ -60,7 +60,7 @@ export function TrendingPage() {
                 }}
               >
                 What's <em className="wink">hitting hard.</em>
-              </h2>
+              </h1>
               <p style={{ marginTop: 6, fontSize: 18, color: '#52525B' }}>
                 The community's funniest, most-saved, most-shared. Updated continuously.
               </p>
@@ -123,7 +123,7 @@ export function TrendingPage() {
               <span className="eyebrow-mono" style={{ color: '#3A4A00' }}>
                 Rising fast
               </span>
-              <h3
+              <h2
                 style={{
                   fontFamily: 'var(--font-display)',
                   fontWeight: 800,
@@ -135,7 +135,7 @@ export function TrendingPage() {
                 }}
               >
                 Topics with <em className="wink" style={{ color: '#3A4A00' }}>velocity.</em>
-              </h3>
+              </h2>
               <div style={{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {(risingTopics ?? []).slice(0, 5).map((topic, i) => (
                   <div
@@ -174,7 +174,7 @@ export function TrendingPage() {
                   </div>
                 ))}
                 {(!risingTopics || risingTopics.length === 0) && (
-                  <p style={{ fontSize: 13, opacity: 0.85 }}>Nothing rising yet — quiet week in the catalog.</p>
+                  <p style={{ fontSize: 14, opacity: 0.85 }}>Nothing rising yet — quiet week in the catalog.</p>
                 )}
               </div>
             </div>
@@ -182,7 +182,7 @@ export function TrendingPage() {
             {/* Top jokesters */}
             <div style={{ padding: 28, background: '#fff', border: '1px solid #E9E8E7', borderRadius: 22 }}>
               <span className="eyebrow-mono">Top jokesters · {period === '24h' ? '24h' : period === 'week' ? 'This week' : 'This month'}</span>
-              <h3
+              <h2
                 style={{
                   fontFamily: 'var(--font-display)',
                   fontWeight: 800,
@@ -195,7 +195,7 @@ export function TrendingPage() {
                 }}
               >
                 The five <em className="wink">carrying us.</em>
-              </h3>
+              </h2>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 {(jokesters ?? []).map((j, i, arr) => (
                   <div
@@ -360,7 +360,7 @@ function SectionHeader({ eyebrow, title }: { eyebrow: string; title: React.React
   return (
     <div>
       <span className="eyebrow-mono">{eyebrow}</span>
-      <h3
+      <h2
         style={{
           fontFamily: 'var(--font-display)',
           fontWeight: 800,
@@ -371,7 +371,7 @@ function SectionHeader({ eyebrow, title }: { eyebrow: string; title: React.React
         }}
       >
         {title}
-      </h3>
+      </h2>
     </div>
   )
 }

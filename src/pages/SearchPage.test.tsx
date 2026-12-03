@@ -16,6 +16,8 @@ vi.mock('@/components/flowJokeData', () => ({
   jokeToFlowData: (joke: Joke) => joke,
 }))
 vi.mock('@/lib/api-adapter', () => ({ jokesAdapter: { search: vi.fn() } }))
+const breakpoint = { isMobile: false, isTablet: false, isDesktop: true }
+vi.mock('@/hooks/useBreakpoint', () => ({ useBreakpoint: () => breakpoint }))
 vi.mock('@/features/create/queries', () => ({
   useFormats: () => ({ data: [{ slug: 'oneliner', name: 'One-liner' }], isError: false }),
   useTones: () => ({ data: [{ slug: 'dad', name: 'Dad' }], isError: false }),
@@ -35,6 +37,7 @@ function renderPage(entries = ['/search']) {
 }
 beforeEach(() => {
   vi.clearAllMocks()
+  Object.assign(breakpoint, { isMobile: false, isTablet: false, isDesktop: true })
   vi.mocked(jokesAdapter.search).mockResolvedValue(page([21, 22]))
 })
 afterEach(() => { vi.useRealTimers() })
@@ -177,6 +180,71 @@ describe('unified search page', () => {
     await screen.findByText('joke-23')
     expect(screen.getByText('joke-21')).toBeInTheDocument()
     expect(jokesAdapter.search).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }), expect.any(AbortSignal))
+  })
+
+  it('sends no empty language scope so the server applies the viewer default', async () => {
+    renderPage(['/search?q=coffee'])
+    await screen.findByText('joke-21')
+    for (const [params] of vi.mocked(jokesAdapter.search).mock.calls) {
+      expect(params).not.toHaveProperty('language')
+      expect(params).not.toHaveProperty('country')
+      expect(params).not.toHaveProperty('culture_tags')
+    }
+  })
+
+  it('formats large match counts for the reader locale', async () => {
+    vi.mocked(jokesAdapter.search).mockResolvedValue({ ...page([21, 22], '?page=2'), count: 1454 })
+    renderPage(['/search?q=coffee'])
+    await screen.findByText('joke-21')
+    expect(screen.getByText(`${(1454).toLocaleString()} matches`)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `Load more · 2 of ${(1454).toLocaleString()}` })).toBeInTheDocument()
+  })
+
+  it('uses a short placeholder on phones and the full hint on wider screens', () => {
+    const { unmount } = renderPage()
+    expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Try coffee, dad jokes, or a few words you remember')
+    unmount()
+    Object.assign(breakpoint, { isMobile: true, isTablet: false, isDesktop: false })
+    renderPage()
+    expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Search jokes')
+  })
+
+  it('on phones, closes the keyboard and scrolls the result count into view on submit', async () => {
+    Object.assign(breakpoint, { isMobile: true, isTablet: false, isDesktop: false })
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    try {
+      renderPage()
+      await screen.findByText('joke-21')
+      const input = screen.getByRole('searchbox')
+      input.focus()
+      fireEvent.change(input, { target: { value: 'coffee' } })
+      fireEvent.submit(screen.getByRole('search'))
+      expect(input).not.toHaveFocus()
+      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
+      expect(scrollIntoView.mock.contexts[0]).toBe(document.querySelector('.joke-search-result-heading'))
+      expect(screen.getByTestId('location')).toHaveTextContent('q=coffee')
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
+
+  it('keeps focus in the field and does not scroll on wider screens', async () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    try {
+      renderPage()
+      await screen.findByText('joke-21')
+      const input = screen.getByRole('searchbox')
+      input.focus()
+      fireEvent.change(input, { target: { value: 'coffee' } })
+      fireEvent.submit(screen.getByRole('search'))
+      expect(input).toHaveFocus()
+      expect(scrollIntoView).not.toHaveBeenCalled()
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
   })
 
   it('shows server query validation and lets the reader retry a failed request', async () => {

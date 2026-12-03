@@ -9,20 +9,30 @@ import { track } from '@/features/create/analytics'
 import { useCreatorStore } from '@/features/create/store'
 import { useMyAppeals } from '@/features/appeals'
 import { CreatorStudioLayout } from '@/features/creator-studio'
+import { Seo } from '@/lib/seo'
 
-type TabId = 'all' | SubmissionStatus
+type TabId = 'all' | SubmissionStatus | 'removed'
 
 const TABS: Array<{ id: TabId; label: string }> = [
   { id: 'all',       label: 'All'       },
   { id: 'draft',     label: 'Drafts'    },
   { id: 'pending',   label: 'Pending'   },
   { id: 'published', label: 'Published' },
+  { id: 'removed',   label: 'Removed'   },
   { id: 'rejected',  label: 'Rejected'  },
 ]
 
+// A taken-down joke keeps status 'published' on its submission; the card says
+// "Removed", so the tabs count it under Removed, never under Published (UXC-004).
+function inTab(draft: ContentDraft, id: TabId): boolean {
+  if (id === 'all') return true
+  if (id === 'removed') return draft.isRemoved === true
+  if (id === 'published') return draft.status === 'published' && !draft.isRemoved
+  return draft.status === id
+}
+
 function tabCount(drafts: ContentDraft[], id: TabId): number {
-  if (id === 'all') return drafts.length
-  return drafts.filter((d) => d.status === id).length
+  return drafts.filter((d) => inTab(d, id)).length
 }
 
 function sortByLastEdited(drafts: ContentDraft[]): ContentDraft[] {
@@ -54,7 +64,7 @@ export function CreatorHubPage() {
   const allDrafts: ContentDraft[] = data ?? []
   const filtered = activeTab === 'all'
     ? sortByLastEdited(allDrafts)
-    : sortByLastEdited(allDrafts.filter((d) => d.status === activeTab))
+    : sortByLastEdited(allDrafts.filter((d) => inTab(d, activeTab)))
 
   function handleCardClick(draft: ContentDraft) {
     // Only an in-progress draft goes to the editor. Pending/published/rejected
@@ -69,6 +79,8 @@ export function CreatorHubPage() {
   }
 
   return (
+    <>
+    <Seo title="Studio · JokesFor" canonicalPath="/create" />
     <CreatorStudioLayout
       section="overview"
       title="Overview"
@@ -120,6 +132,8 @@ export function CreatorHubPage() {
       >
         {TABS.map(({ id, label }) => {
           const count = tabCount(allDrafts, id)
+          // The Removed tab appears only when a joke has been taken down.
+          if (id === 'removed' && count === 0 && activeTab !== 'removed') return null
           const isActive = activeTab === id
           return (
             <button
@@ -150,7 +164,7 @@ export function CreatorHubPage() {
                   style={{
                     fontSize: 11,
                     fontWeight: 700,
-                    background: isActive ? '#AC8EFF' : '#E9E8E7',
+                    background: isActive ? '#6A1CF6' : '#E9E8E7',
                     color: isActive ? '#fff' : '#52525B',
                     padding: '1px 6px',
                     borderRadius: 999,
@@ -257,5 +271,6 @@ export function CreatorHubPage() {
         </div>
       )}
     </CreatorStudioLayout>
+    </>
   )
 }

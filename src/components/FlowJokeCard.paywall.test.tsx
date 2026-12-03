@@ -28,7 +28,12 @@ vi.mock('@/features/reactions', () => ({
   useReactions: () => ({ data: undefined }),
   useReactToJoke: () => ({ mutate: vi.fn() }),
 }))
-vi.mock('@/features/saved-jokes', () => ({ useSaveJoke: () => ({ mutate: vi.fn() }) }))
+vi.mock('@/features/saved-jokes', () => ({
+  useSaveJoke: () => ({ mutate: vi.fn() }),
+  useUnsaveJoke: () => ({ mutate: vi.fn() }),
+  useSavedJokeIndex: () => ({ data: undefined }),
+  useSavedJokeFor: () => ({ data: undefined }),
+}))
 vi.mock('@/features/telemetry', () => ({
   useImpression: () => ({ current: null }),
   useDwell: () => ({ current: null }),
@@ -62,7 +67,7 @@ describe('FlowJokeCard — free reading and unavailable content', () => {
   it('withheld content stays hidden without offering a subscription', () => {
     renderCard({ ...setupJoke, isLocked: true })
     expect(screen.getByText('This joke is unavailable.')).toBeInTheDocument()
-    expect(screen.queryByText(/tap to reveal/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /reveal punchline/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /unlock|subscribe/i })).toBeNull()
     expect(navigateSpy).not.toHaveBeenCalled()
     expect(trackRevealSpy).not.toHaveBeenCalled()
@@ -70,10 +75,10 @@ describe('FlowJokeCard — free reading and unavailable content', () => {
 
   it('unlocked card reveals on tap and records the reveal', () => {
     renderCard(setupJoke)
-    expect(screen.getByText(/tap to reveal punchline/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reveal punchline' })).toBeInTheDocument()
     fireEvent.click(screen.getByText('Why did the scarecrow win an award?'))
     expect(trackRevealSpy).toHaveBeenCalledWith(42, 'feed')
-    expect(screen.queryByText(/tap to reveal/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /reveal punchline/i })).not.toBeInTheDocument()
   })
 
   it('stale reader quota cannot prevent a new joke from revealing', () => {

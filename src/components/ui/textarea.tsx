@@ -8,7 +8,7 @@ const textareaVariants = cva(
     variants: {
       variant: {
         default: 'rounded-md px-3 py-2 shadow-xs focus-visible:border-ring focus-visible:ring-ring/50',
-        pill: 'rounded-[18px] px-5 py-4 bg-white border-[#E9E8E7] focus-visible:border-[#6A1CF6] focus-visible:ring-[#6A1CF6]/20',
+        pill: 'rounded-[18px] px-5 py-4 bg-white border-[#E9E8E7] focus-visible:border-[#6A1CF6] focus-visible:ring-[#6A1CF6]',
       },
     },
     defaultVariants: { variant: 'default' },

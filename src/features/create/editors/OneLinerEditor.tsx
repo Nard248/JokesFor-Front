@@ -23,6 +23,8 @@ export function OneLinerEditor({ draft, dispatch, errors }: EditorProps) {
         }
         placeholder="Write your one-liner here — short, punchy, no setup needed."
         rows={3}
+        data-field="text"
+        aria-invalid={errors?.text ? true : undefined}
         aria-describedby={errors?.text ? errorId : undefined}
       />
       {errors?.text && (
@@ -33,7 +35,7 @@ export function OneLinerEditor({ draft, dispatch, errors }: EditorProps) {
             display: 'flex',
             alignItems: 'center',
             gap: 6,
-            color: '#DC2626',
+            color: 'var(--color-danger)',
             fontSize: 13,
           }}
         >

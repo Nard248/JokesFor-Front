@@ -1,6 +1,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { HelmetProvider } from 'react-helmet-async'
 import { MemoryRouter, useLocation } from 'react-router'
 import type { Joke, JokeSearchParams, PaginatedResponse } from '@/lib/api'
 import { EMPTY_SELECTION } from '@/features/discovery/selection'
@@ -22,12 +23,35 @@ vi.mock('@/components/flowJokeData', () => ({
   jokeToFlowData: (j: unknown) => j,
 }))
 
+const viewport = vi.hoisted(() => ({ isMobile: false }))
+vi.mock('@/hooks/useBreakpoint', () => ({
+  useBreakpoint: () => ({ isMobile: viewport.isMobile, isTablet: false, isDesktop: !viewport.isMobile }),
+}))
+
 const mockUseJokeSearch = vi.fn()
 vi.mock('@/features/jokes', () => ({
   useJokeSearch: (params: JokeSearchParams) => mockUseJokeSearch(params),
 }))
 
+// /formats/ as the server returns it (alphabetical by name, all 9 formats).
+const SERVER_FORMATS = [
+  { id: 5, name: 'Anti-joke', slug: 'anti' },
+  { id: 9, name: 'Audio', slug: 'audio' },
+  { id: 7, name: 'Image', slug: 'image' },
+  { id: 3, name: 'Knock-knock', slug: 'knock' },
+  { id: 6, name: 'Observational', slug: 'observ' },
+  { id: 1, name: 'One-liner', slug: 'oneliner' },
+  { id: 2, name: 'Setup → Punchline', slug: 'setup' },
+  { id: 4, name: 'Story', slug: 'story' },
+  { id: 8, name: 'Video', slug: 'video' },
+]
+const mockUseFormats = vi.fn()
+vi.mock('@/features/create/queries', () => ({
+  useFormats: () => mockUseFormats(),
+}))
+
 import { ExplorePage } from './ExplorePage'
+import { jokesApi } from '@/lib/api'
 
 function makeJoke(id: number): Joke {
   return {
@@ -52,15 +76,23 @@ function page(jokes: Joke[]): PaginatedResponse<Joke> {
 }
 
 function LocationState() {
-  return <output data-testid="explore-url">{useLocation().search}</output>
+  const location = useLocation()
+  return (
+    <>
+      <output data-testid="explore-url">{location.search}</output>
+      <output data-testid="explore-path">{location.pathname}</output>
+    </>
+  )
 }
 
 function renderPage(path = '/explore') {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <ExplorePage />
-      <LocationState />
-    </MemoryRouter>,
+    <HelmetProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <ExplorePage />
+        <LocationState />
+      </MemoryRouter>
+    </HelmetProvider>,
   )
 }
 
@@ -71,7 +103,9 @@ function lastParams(): JokeSearchParams {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  viewport.isMobile = false
   useDiscoveryStore.getState().setSelection(EMPTY_SELECTION)
+  mockUseFormats.mockReturnValue({ data: SERVER_FORMATS, isLoading: false, isError: false })
   mockUseJokeSearch.mockReturnValue({
     data: page([makeJoke(11), makeJoke(12)]),
     isLoading: false,
@@ -93,7 +127,28 @@ describe('ExplorePage — real backend search', () => {
 
   it('shows the real total count from the paginated response', () => {
     renderPage()
-    expect(screen.getByText(/2 jokes loaded/)).toBeDefined()
+    expect(screen.getByText('Explore · 2 jokes')).toBeDefined()
+  })
+
+  it('pluralises and formats the count ("1 joke", "1,234 jokes")', () => {
+    mockUseJokeSearch.mockReturnValue({ data: page([makeJoke(11)]), isLoading: false, isError: false })
+    const { unmount } = renderPage()
+    expect(screen.getByText('Explore · 1 joke')).toBeDefined()
+    unmount()
+    mockUseJokeSearch.mockReturnValue({
+      data: { count: 1234, next: 'x', previous: null, results: [makeJoke(11)] }, isLoading: false, isError: false,
+    })
+    renderPage()
+    expect(screen.getByText(`Explore · ${(1234).toLocaleString()} jokes`)).toBeDefined()
+    expect(screen.queryByText(/jokes loaded/)).toBeNull()
+  })
+
+  it('shows a count skeleton, never "0 jokes", while the first page loads', () => {
+    mockUseJokeSearch.mockReturnValue({ data: undefined, isLoading: true, isError: false, isFetching: true })
+    renderPage()
+    expect(screen.getByTestId('explore-count-skeleton')).toBeInTheDocument()
+    expect(screen.queryByText(/\b0 jokes?\b/)).toBeNull()
+    expect(screen.getByText(/no filters/)).toBeInTheDocument()
   })
 
   it('keeps the query enabled by default (page:1, no filters)', () => {
@@ -131,13 +186,55 @@ describe('ExplorePage — real backend search', () => {
     expect(lastParams().tones).toBe('puns')
   })
 
-  it('sends the REAL tone slug for remapped Category chips (office-proper / kid-safe)', () => {
+  it('sends the REAL tone slug for remapped Category chips (office-proper)', () => {
     renderPage()
-    // These chips used to send `office` / `kid`, which return 0 rows.
+    // This chip used to send `office`, which returns 0 rows.
     fireEvent.click(screen.getByRole('button', { name: 'Office-proper' }))
     expect(lastParams().tones).toBe('office-proper')
-    fireEvent.click(screen.getByRole('button', { name: 'Kid-safe' }))
-    expect(lastParams().tones).toBe('office-proper,kid-safe')
+    fireEvent.click(screen.getByRole('button', { name: 'Dad' }))
+    expect(lastParams().tones).toBe('office-proper,dad')
+  })
+
+  it('does not offer Kid-safe as a category: it is an age rating (D-09)', () => {
+    renderPage()
+    expect(screen.queryByRole('button', { name: 'Kid-safe' })).toBeNull()
+    expect(screen.getByText('Category')).toBeInTheDocument()
+  })
+
+  it('offers all 9 formats from /formats/, media included, and filters on them', () => {
+    renderPage()
+    for (const name of ['One-liner', 'Setup → Punchline', 'Knock-knock', 'Story', 'Anti-joke', 'Observational', 'Image', 'Audio', 'Video']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Video' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Image' }))
+    expect(lastParams().joke_format).toBe('video,image')
+  })
+
+  it('styles a selected chip with the D-16 passing selected state (WCAG 1.4.11)', () => {
+    renderPage()
+    const chip = screen.getByRole('button', { name: 'Knock-knock' })
+    expect(chip).toHaveAttribute('aria-pressed', 'false')
+    expect(chip.querySelector('svg')).toBeNull()
+    fireEvent.click(chip)
+    const selected = screen.getByRole('button', { name: 'Knock-knock' })
+    expect(selected).toHaveAttribute('aria-pressed', 'true')
+    expect(selected.style.background).toBe('rgb(242, 233, 255)')
+    expect(selected.style.border).toBe('1px solid rgb(106, 28, 246)')
+    expect(selected.style.color).toBe('rgb(77, 19, 182)')
+    // State is not conveyed by colour alone: a check icon appears.
+    expect(selected.querySelector('svg')).not.toBeNull()
+    expect(selected.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('keeps every format chip usable when /formats/ fails', () => {
+    mockUseFormats.mockReturnValue({ data: undefined, isLoading: false, isError: true })
+    renderPage()
+    for (const name of ['One-liner', 'Knock-knock', 'Image', 'Audio', 'Video']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Audio' }))
+    expect(lastParams().joke_format).toBe('audio')
   })
 
   it('renders a loading skeleton while fetching', () => {
@@ -150,6 +247,15 @@ describe('ExplorePage — real backend search', () => {
     mockUseJokeSearch.mockReturnValue({ data: page([]), isLoading: false, isError: false })
     renderPage()
     expect(screen.getByText(/No jokes match/)).toBeDefined()
+  })
+
+  it('the empty state "Surprise me" opens a random joke (was a dead button)', async () => {
+    mockUseJokeSearch.mockReturnValue({ data: page([]), isLoading: false, isError: false })
+    const spy = vi.spyOn(jokesApi, 'getRandom').mockResolvedValue({ data: { id: 4242 } } as never)
+    renderPage('/explore?tones=dad')
+    fireEvent.click(screen.getByRole('button', { name: /Surprise me/ }))
+    await waitFor(() => expect(screen.getByTestId('explore-path')).toHaveTextContent('/jokes/4242'))
+    expect(spy).toHaveBeenCalled()
   })
 
   it.each(['Clear all', 'Clear filters'])('%s clears locale and category filters, including URL and saved preferences', (action) => {
@@ -173,9 +279,8 @@ describe('ExplorePage — real backend search', () => {
     expect(lastParams().page).toBe(1)
     expect(useDiscoveryStore.getState().selection).toEqual(EMPTY_SELECTION)
     const params = new URLSearchParams(screen.getByTestId('explore-url').textContent ?? '')
-    expect(params.get('language')).toBe('')
-    expect(params.get('country')).toBe('')
-    expect(params.get('culture_tags')).toBe('')
+    // No empty ?language=&country=&culture_tags= noise left in a shareable URL.
+    for (const key of ['language', 'country', 'culture_tags', 'tones']) expect(params.has(key)).toBe(false)
     expect(screen.getByText('joke-11')).toBeInTheDocument()
     expect(screen.getByText(/no filters/)).toBeInTheDocument()
   })
@@ -239,8 +344,99 @@ describe('ExplorePage — real backend search', () => {
     expect(document.querySelector('[aria-busy="true"]')).toBeNull()
     expect(screen.getByText('joke-11')).toBeDefined()
     expect(screen.getByText('joke-12')).toBeDefined()
-    expect(screen.getByText(/Explore · 3 jokes loaded/)).toBeDefined()
+    expect(screen.getByText('Explore · 3 jokes')).toBeDefined()
     const button = screen.getByRole('button', { name: /loading/i })
     expect((button as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('ExplorePage — page identity (A11Y-014)', () => {
+  it('has one h1 and a specific document title', async () => {
+    renderPage()
+    const headings = screen.getAllByRole('heading', { level: 1 })
+    expect(headings).toHaveLength(1)
+    expect(headings[0]).toHaveTextContent('Find a joke for any moment.')
+    await waitFor(() => expect(document.title).toBe('Explore jokes · JokesFor'))
+  })
+})
+
+describe('ExplorePage — failures (PERF-005, UXR-017)', () => {
+  it('shows an error with a working Try again when the first page fails', () => {
+    const refetch = vi.fn()
+    mockUseJokeSearch.mockReturnValue({ data: undefined, isLoading: false, isError: true, isFetching: false, refetch })
+    renderPage()
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent("Couldn't load jokes.")
+    expect(screen.queryByText(/No jokes match/)).toBeNull()
+    expect(screen.queryByText(/\b0 jokes?\b/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows an error, not "No jokes match", when the first page is paused offline', () => {
+    mockUseJokeSearch.mockReturnValue({ data: undefined, isLoading: false, isError: false, isFetching: false, isPaused: true, refetch: vi.fn() })
+    renderPage()
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load jokes.")
+    expect(screen.queryByText(/No jokes match/)).toBeNull()
+  })
+
+  it('says "Couldn\'t load more" in a status line and retries the same page', () => {
+    const p1 = {
+      data: { count: 3, next: 'x', previous: null, results: [makeJoke(11), makeJoke(12)] },
+      isLoading: false, isError: false, isFetching: false,
+    }
+    const refetch = vi.fn()
+    const failed = { data: undefined, isLoading: false, isError: true, isFetching: false, refetch }
+    mockUseJokeSearch.mockImplementation((p: JokeSearchParams) => ((p.page ?? 1) >= 2 ? failed : p1))
+    renderPage()
+    // (The test's own <output> URL probe is also a status region.)
+    const loadStatus = () => screen.getAllByRole('status').find((el) => el.tagName === 'P')!
+    expect(loadStatus()).toHaveTextContent('')
+
+    fireEvent.click(screen.getByRole('button', { name: /load more/i }))
+    expect(loadStatus()).toHaveTextContent("Couldn't load more jokes.")
+    // The jokes already loaded stay on screen.
+    expect(screen.getByText('joke-11')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+    expect(lastParams().page).toBe(2)
+  })
+})
+
+describe('ExplorePage — phone layout (UXR-019)', () => {
+  it('folds the filter rows behind a closed "Filters" disclosure on a phone', () => {
+    viewport.isMobile = true
+    renderPage()
+    const summary = screen.getByText('Filters')
+    expect(summary.tagName).toBe('SUMMARY')
+    const drawer = summary.closest('details')!
+    expect(drawer.open).toBe(false)
+    // The chips stay in the drawer and still filter once it is opened.
+    fireEvent.click(screen.getByRole('button', { name: 'Knock-knock', hidden: true }))
+    expect(lastParams().joke_format).toBe('knock')
+    expect(screen.getByText('Filters (1)')).toBeInTheDocument()
+  })
+
+  it('keeps the drawer closed on arrival when the URL already filters, and counts the filters (UXR-019 deep link)', () => {
+    viewport.isMobile = true
+    renderPage('/explore?joke_format=knock&tones=dad')
+    const summary = screen.getByText('Filters (2)')
+    expect(summary.closest('details')!.open).toBe(false)
+    // The filters still apply.
+    expect(lastParams().joke_format).toBe('knock')
+  })
+
+  it('keeps the rows always visible on desktop', () => {
+    renderPage()
+    expect(document.querySelector('details')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Knock-knock' })).toBeInTheDocument()
+  })
+
+  it.each([true, false])('shows no ⌘K shortcut hint (no such shortcut exists) — mobile=%s', (isMobile) => {
+    viewport.isMobile = isMobile
+    renderPage()
+    expect(screen.queryByText('⌘K')).toBeNull()
   })
 })

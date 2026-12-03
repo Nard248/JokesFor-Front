@@ -16,8 +16,13 @@ import { Seo, siteJsonLd } from '@/lib/seo'
  * try-it card.
  *
  * Authenticated users never see the pitch: they redirect straight into the app
- * (`/flow-canvas`, matching the post-login target in LoginPage). All primary /
- * secondary CTAs go to `/register`; "Sign in" goes to `/login`.
+ * (`/flow-canvas`, matching the post-login target in LoginPage). Browse first
+ * (decision D-06): the primary CTA "Start reading" goes to `/explore` (reading
+ * is free and needs no account); "Create free account" / "Sign up" go to
+ * `/register`; "Sign in" goes to `/login`.
+ *
+ * Every claim here must be true of the product: no daily-quota promise (reading
+ * is unlimited), nine formats, and only member jokes are claimed as reviewed.
  *
  * The prior in-shell HomePage is preserved at `/legacy`.
  */
@@ -34,8 +39,8 @@ export function LandingPage() {
   return (
     <div className="lp-root">
       <Seo
-        title="JokesFor — A Fresh Joke Every Morning"
-        description="Hand-picked jokes in six formats — setups, one-liners, stories and more. Reveal the punchline, save your favorites, and follow real comedians."
+        title="JokesFor — a fresh joke every morning"
+        description="Jokes in nine formats — setups, one-liners, stories and more. Reveal the punchline, save your favorites, and follow real comedians."
         canonicalPath="/"
         jsonLd={siteJsonLd()}
       />
@@ -56,7 +61,7 @@ export function LandingPage() {
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// Header — marketing chrome (logo · Sign in · Start free)
+// Header — marketing chrome (logo · Sign in · Sign up)
 // ──────────────────────────────────────────────────────────────────────────
 
 function LandingHeader() {
@@ -71,7 +76,7 @@ function LandingHeader() {
           Sign in
         </Link>
         <Link to="/register" className="lp-btn lp-btn-primary lp-btn-sm">
-          Start free
+          Sign up
         </Link>
       </div>
     </header>
@@ -92,15 +97,11 @@ function Hero() {
             You're ten seconds from your new <span className="lp-hl">favorite joke.</span>
           </h1>
           <p className="lp-sub">
-            Hand-picked, format-crafted, and blissfully free of recycled memes. Read them,
-            react, save the best — and if you're funny, publish your own.
+            Format-crafted and blissfully free of recycled memes. Read them, react, save
+            the best — and if you're funny, publish your own.
           </p>
-          <div className="lp-cta-row">
-            <Link to="/register" className="lp-btn lp-btn-primary">
-              Start reading free <ArrowRight size={18} />
-            </Link>
-          </div>
-          <p className="lp-trust">Free · no card · 10 fresh jokes a day.</p>
+          <PrimaryCtas />
+          <p className="lp-trust">Free · no card needed</p>
         </div>
         <div className="lp-hero-card">
           <TryItCard />
@@ -111,9 +112,26 @@ function Hero() {
 }
 
 /**
+ * PrimaryCtas — browse first (D-06): reading needs no account, so the primary
+ * action opens the collection; account creation is the secondary action.
+ */
+function PrimaryCtas({ center = false }: { center?: boolean }) {
+  return (
+    <div className="lp-cta-row" style={center ? { justifyContent: 'center', marginTop: 28 } : undefined}>
+      <Link to="/explore" className="lp-btn lp-btn-primary">
+        Start reading <ArrowRight size={18} />
+      </Link>
+      <Link to="/register" className="lp-btn lp-btn-secondary">
+        Create free account
+      </Link>
+    </div>
+  )
+}
+
+/**
  * TryItCard — the signature moment. A real setup with the punchline blurred via
  * `.punch-blur`; one tap (or keypress) reveals it with a smooth transition, then
- * a soft "Loved it? Sign up to keep reading →" appears. Fully keyboard-accessible
+ * "More like this →" (to /explore) appears with a small sign-up link. Fully keyboard-accessible
  * (native <button>), and the reveal transition is honored/skipped per
  * `prefers-reduced-motion` (handled in index.css + the scoped styles below).
  */
@@ -138,19 +156,28 @@ function TryItCard() {
           className="lp-reveal-btn"
           onClick={() => setRevealed(true)}
           disabled={revealed}
-          aria-label={revealed ? undefined : 'Reveal the punchline'}
           data-testid="try-it-reveal"
         >
-          <span className={`lp-punch punch-blur ${revealed ? 'is-revealed' : ''}`}>
+          {/* Name the control by its action without an aria-label: an aria-label
+              that omits the (blurred) visible text fails WCAG 2.5.3 label in
+              name (axe label-content-name-mismatch). The blurred punchline is
+              hidden from assistive tech until it is revealed. */}
+          {!revealed && <span className="sr-only">Reveal the punchline</span>}
+          <span className={`lp-punch punch-blur ${revealed ? 'is-revealed' : ''}`} aria-hidden={!revealed}>
             We'll see about that.
           </span>
         </button>
 
         <div className="lp-try-foot">
           {revealed ? (
-            <Link to="/register" className="lp-signup-line" data-testid="try-it-signup">
-              Loved it? Sign up to keep reading <ArrowRight size={16} />
-            </Link>
+            <div className="lp-try-next">
+              <Link to="/explore" className="lp-signup-line" data-testid="try-it-more">
+                More like this <ArrowRight size={16} />
+              </Link>
+              <Link to="/register" className="lp-try-signup" data-testid="try-it-signup">
+                or create a free account
+              </Link>
+            </div>
           ) : (
             <span className="eyebrow-mono" style={{ color: '#6A1CF6' }}>
               Tap to reveal the punchline →
@@ -170,8 +197,8 @@ const BEATS = [
   {
     icon: Sunrise,
     title: 'Discover',
-    head: 'A fresh set every morning',
-    body: 'Ten hand-picked jokes land at dawn. New material daily — never the same feed twice.',
+    head: 'A fresh joke every morning',
+    body: 'A new joke of the day lands every morning, and the whole collection is open to browse by format.',
     badgeBg: '#F2E9FF',
     iconColor: '#6A1CF6',
   },
@@ -225,7 +252,7 @@ function ThreeBeats() {
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// Six formats — showcase the real card skins via JokeRenderer
+// Nine formats — showcase a few of the real card skins via JokeRenderer
 // ──────────────────────────────────────────────────────────────────────────
 
 interface ShowcaseJoke {
@@ -271,13 +298,13 @@ function FormatsShowcase() {
   return (
     <section className="lp-section lp-section-tint" aria-labelledby="lp-formats-title">
       <div className="lp-wrap">
-        <span className="eyebrow-mono">Six formats · one library</span>
+        <span className="eyebrow-mono">Nine formats · one library</span>
         <h2 id="lp-formats-title" className="lp-h2">
-          Six ways to <em className="wink">laugh.</em>
+          Nine ways to <em className="wink">laugh.</em>
         </h2>
         <p className="lp-lead">
-          Some jokes need a setup. Some hit best in one breath. We render each format the
-          way it actually lands.
+          Some jokes need a setup. Some hit best in one breath. Some are a picture, a clip
+          or a sound. We render each format the way it actually lands.
         </p>
         <div className="lp-formats">
           {SHOWCASE.map((j) => {
@@ -317,20 +344,20 @@ function FormatsShowcase() {
 
 const WHY = [
   {
-    head: 'Curated, not scraped.',
-    body: 'Every joke is chosen by a human who actually thought it was funny. No bot-farmed, recycled feeds.',
+    head: 'Reviewed, not scraped.',
+    body: 'Member jokes are reviewed before they go live. No bot-farmed, recycled feeds.',
   },
   {
     head: 'Every format, crafted.',
     body: 'Setups, one-liners, anti-jokes, stories — each one rendered the way it lands best.',
   },
   {
-    head: 'A daily habit, not a doomscroll.',
-    body: 'Ten jokes, then you are done. A ritual with an ending — not an endless feed built to trap you.',
+    head: 'The right joke, fast.',
+    body: 'Browse by format, or search for a few words you remember. Find the one you need and get back to your day.',
   },
   {
-    head: 'Made by real comedians.',
-    body: 'Written and picked by people who do this for a living, not an algorithm chasing engagement.',
+    head: 'Written by real people.',
+    body: 'Comedians, students and anyone with a good line publish their own jokes here and see how readers react.',
   },
 ]
 
@@ -439,13 +466,9 @@ function FinalCta() {
         <h2 id="lp-final-title" className="lp-final-h">
           Your first joke is <em className="wink">waiting.</em>
         </h2>
-        <div className="lp-cta-row" style={{ justifyContent: 'center', marginTop: 28 }}>
-          <Link to="/register" className="lp-btn lp-btn-primary">
-            Start reading free <ArrowRight size={18} />
-          </Link>
-        </div>
+        <PrimaryCtas center />
         <p className="lp-trust" style={{ textAlign: 'center' }}>
-          Free · no card · 10 fresh jokes a day.
+          Free · no card needed
         </p>
       </div>
     </section>
@@ -468,8 +491,9 @@ function LandingFooter() {
           <Link to="/login">Sign in</Link>
           <Link to="/privacy">Privacy</Link>
           <Link to="/terms">Terms</Link>
-          <Link to="/cookie-policy">Cookie Policy</Link>
-          <Link to="/childrens-privacy">Children's Privacy</Link>
+          <Link to="/cookie-policy">Cookie policy</Link>
+          <Link to="/childrens-privacy">Children's privacy</Link>
+          <Link to="/support">Help and support</Link>
         </nav>
         <span className="lp-copyright">© {new Date().getFullYear()} JokesFor</span>
       </div>
@@ -523,6 +547,10 @@ function LandingStyles() {
       .lp-btn-primary:hover { background:#5D00E4; box-shadow:0 14px 32px -8px rgba(106,28,246,0.55); }
       .lp-btn-lime { background:#CAFD00; color:#3A4A00; height:54px; padding:0 26px; font-size:16px; }
       .lp-btn-lime:hover { background:#bff000; }
+      .lp-btn-secondary {
+        background:transparent; color:var(--color-flow-ink); border:2px solid var(--color-border); height:54px; padding:0 26px; font-size:16px;
+      }
+      .lp-btn-secondary:hover { background:var(--color-flow-line2); }
       .lp-btn-ghost {
         background:transparent; color:#1A1A1A; border:1px solid #E3E2E2;
         height:44px; padding:0 18px; font-size:14px; font-weight:600;
@@ -544,7 +572,7 @@ function LandingStyles() {
       }
       .lp-hl { background:linear-gradient(transparent 60%, #CAFD00 60%); padding:0 .05em; }
       .lp-sub { margin:22px 0 0; font-size:clamp(1.05rem,1.6vw,1.25rem); line-height:1.55; color:#52525B; max-width:36ch; }
-      .lp-trust { margin:18px 0 0; font-family:var(--font-mono); font-size:12px; letter-spacing:0.05em; color:#6B7280; }
+      .lp-trust { margin:18px 0 0; font-family:var(--font-mono); font-size:12px; letter-spacing:0.05em; color:var(--color-text-secondary); }
       .lp-cta-row { margin-top:30px; display:flex; flex-wrap:wrap; gap:14px; align-items:center; }
 
       /* Try-it card — the tilted "physical joke card" aesthetic risk */
@@ -566,6 +594,11 @@ function LandingStyles() {
       .lp-try-foot { margin-top:18px; min-height:24px; }
       .lp-signup-line { display:inline-flex; align-items:center; gap:6px; font-family:var(--font-sans); font-weight:700; font-size:15px; color:#6A1CF6; text-decoration:none; }
       .lp-signup-line:hover { text-decoration:underline; }
+      .lp-try-next { display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; }
+      /* UXR-009: both links after the reveal are standalone touch targets: 44px tall. */
+      .lp-try-next > a { min-height:44px; }
+      .lp-try-signup { display:inline-flex; align-items:center; min-height:24px; font-size:14px; color:var(--color-text-secondary); text-decoration:underline; }
+      .lp-try-signup:hover { color:var(--primary); }
 
       /* Sections */
       .lp-section { padding-top:clamp(46px,7vw,84px); padding-bottom:clamp(46px,7vw,84px); }
@@ -612,7 +645,7 @@ function LandingStyles() {
       .lp-footer-links { display:flex; flex-wrap:wrap; align-items:center; gap:6px 20px; }
       .lp-footer-links a { display:inline-flex; align-items:center; min-height:44px; color:#6B7280; text-decoration:none; font-size:14px; font-weight:500; }
       .lp-footer-links a:hover { color:#6A1CF6; }
-      .lp-copyright { color:#9A9A9A; font-size:13px; font-family:var(--font-mono); }
+      .lp-copyright { color:var(--color-text-secondary); font-size:13px; font-family:var(--font-mono); }
 
       /* ── Responsive ── */
       @media (max-width: 900px) {
@@ -629,7 +662,7 @@ function LandingStyles() {
         .lp-beats { grid-template-columns:1fr; }
         .lp-formats { columns:1; }
         .lp-sub { max-width:none; }
-        .lp-btn-primary { height:52px; font-size:15px; }
+        .lp-btn-primary, .lp-btn-secondary { height:52px; font-size:15px; }
         .lp-footer-inner { justify-content:flex-start; }
       }
 

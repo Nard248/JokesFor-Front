@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { Link } from 'react-router'
-import { Bookmark, BookmarkCheck, Share2, History, Dice5, Sparkles, ArrowRight, Music } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { Bookmark, BookmarkCheck, Share2, Dice5, Sparkles, ArrowRight, Music, Snowflake } from 'lucide-react'
 import { useAuth } from '@/features/auth'
 import { FlowJokeCard } from '@/components/FlowJokeCard'
 import { jokeToFlowData } from '@/components/flowJokeData'
@@ -14,11 +14,14 @@ import { useJokeSearch } from '@/features/jokes'
 import { useSaveJoke } from '@/features/saved-jokes'
 import { useDailyJokeHistory } from '@/features/daily-joke'
 import { useTopJokesters } from '@/features/trending'
+import { usePublicIdentity } from '@/features/profile'
+import { displayNameOf } from '@/lib/displayName'
 import { recordShare, useDwell } from '@/features/telemetry'
 import { trackReveal } from '@/lib/telemetry'
 import { timeUntilDailyReset, dailyResetLocalLabel } from '@/lib/dailyReset'
-import { jokeShareUrl } from '@/lib/seo'
+import { Seo, jokeShareUrl } from '@/lib/seo'
 import type { JokeMediaItem } from '@/lib/api'
+import { Skeleton } from '@/components/ui/skeleton'
 
 /**
  * Flow Canvas — the "Today" hub, redesigned per Docs/JokesFor/parts/flow-screens.jsx
@@ -49,6 +52,9 @@ export function FlowCanvasPage() {
   const [revealedJokeId, setRevealedJokeId] = useState<number | null>(null)
   const [savedJokeId, setSavedJokeId] = useState<number | null>(null)
   const saveJoke = useSaveJoke()
+  // One roll mutation shared by the hero "Mystery box" button and the
+  // Mystery box card, so both show the same pending state (QA-009).
+  const mystery = useMysteryRoll()
 
   // Real-API data sources for the Today hub.
   const { data: today, isLoading: loadingToday, isError: todayError, error: todayErrorDetail } = useTodayAugmented()
@@ -56,8 +62,11 @@ export function FlowCanvasPage() {
   const todayUnmatched = (todayErrorDetail as { response?: { status?: number } } | null)?.response?.status === 404
   const revealed = !!today?.joke?.id && revealedJokeId === today.joke.id
   const saved = !!today?.joke?.id && savedJokeId === today.joke.id
-  const { data: streak } = useStreak()
-  const { data: tomorrow } = useTomorrowTeaser()
+  // Save/Share act on today's joke; until it exists they are disabled (VIS-007).
+  const noJokeYet = !today?.joke?.id
+  const disabledLook = noJokeYet ? { opacity: 0.5, cursor: 'not-allowed' } : {}
+  const { data: streak, isLoading: loadingStreak } = useStreak()
+  const { data: tomorrow, isLoading: loadingTomorrow } = useTomorrowTeaser()
   const { data: featuredPack } = useFeaturedPack()
   const { data: inProgressPacks } = usePacksInProgress()
   const { data: tasteProfile } = useTasteProfile('month')
@@ -65,24 +74,29 @@ export function FlowCanvasPage() {
   const { data: jokesters } = useTopJokesters(5)
   // "Three you'll probably save" — filter by user's top vibe; fall back to recent.
   const topVibe = tasteProfile?.top_vibe?.slug
-  const { data: forYouJokes } = useJokeSearch(topVibe ? { vibe: topVibe, page_size: 3 } : { page_size: 3, ordering: '-created_at' })
+  const { data: forYouJokes, isLoading: loadingForYou } = useJokeSearch(topVibe ? { vibe: topVibe, page_size: 3 } : { page_size: 3, ordering: '-created_at' })
 
-  const firstName = user?.first_name || user?.username || 'friend'
+  // Chosen display name → first name → no name. Never the username/email:
+  // registration stores the email as the username (VIS-001).
+  const { data: identity } = usePublicIdentity()
+  const greetingName = displayNameOf(user, identity, '')
 
   // Read-time on the daily-joke hero (source 'daily'). No-op until id resolves.
   const heroDwellRef = useDwell<HTMLElement>(today?.joke?.id, 'daily')
 
   return (
     <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
+      {/* A specific page title (A11Y-014), not the generic site title. */}
+      <Seo title="Today · JokesFor" description="Your joke of the day, streak and picks." canonicalPath="/flow-canvas" />
       <FlowAppShell active="today">
         <div style={{ padding: '40px 0' }}>
           {/* ── Hero strip ─────────────────────────────────────── */}
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
-            <div>
+            <div style={{ minWidth: 0, maxWidth: '100%' }}>
               <span className="eyebrow-mono">
-                {formatDateline()} · {today?.issue_label ?? 'Vol. I'}
+                {formatDateline(today?.date)} · {today?.issue_label ?? 'Vol. I'}
               </span>
-              <h2
+              <h1
                 style={{
                   marginTop: 8,
                   fontFamily: 'var(--font-display)',
@@ -91,20 +105,28 @@ export function FlowCanvasPage() {
                   letterSpacing: '-0.02em',
                   lineHeight: 1.05,
                   color: '#1A1A1A',
+                  overflowWrap: 'anywhere',
                 }}
               >
-                Good {greetingTime()}, <em className="wink">{firstName}.</em>
-              </h2>
+                {greetingName
+                  ? <>Good {greetingTime()}, <em className="wink">{greetingName}.</em></>
+                  : <>Good <em className="wink">{greetingTime()}.</em></>}
+              </h1>
               <p style={{ marginTop: 6, fontSize: 18, color: '#52525B' }}>
                 Your daily joke, plus more to explore whenever you like.
               </p>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" className="btn-flow-ghost" style={{ height: isMobile ? 44 : undefined }}>
-                <History size={14} /> Yesterday
-              </button>
-              <button type="button" className="btn-flow-ghost" style={{ height: isMobile ? 44 : undefined }}>
-                <Dice5 size={14} /> Mystery box{' '}
+              {/* "Yesterday" had no destination yet; hidden until one exists (QA-009). */}
+              <button
+                type="button"
+                className="btn-flow-ghost"
+                onClick={mystery.roll}
+                disabled={mystery.isPending}
+                aria-busy={mystery.isPending || undefined}
+                style={{ height: isMobile ? 44 : undefined }}
+              >
+                <Dice5 size={14} /> {mystery.isPending ? 'Rolling…' : 'Mystery box'}{' '}
                 <span className="tag-flow lime" style={{ marginLeft: 6 }}>
                   FREE
                 </span>
@@ -129,6 +151,7 @@ export function FlowCanvasPage() {
             >
               <div
                 aria-hidden
+                data-testid="jotd-glow"
                 style={{
                   position: 'absolute',
                   top: -60,
@@ -137,6 +160,8 @@ export function FlowCanvasPage() {
                   height: 240,
                   borderRadius: '50%',
                   background: 'radial-gradient(circle, #F2E9FF, transparent 70%)',
+                  zIndex: 0,
+                  pointerEvents: 'none',
                 }}
               />
               <header lang="en"
@@ -158,17 +183,21 @@ export function FlowCanvasPage() {
                   {(today?.joke?.categories?.[0]?.name ?? today?.joke?.tones?.[0]?.name) || ''}
                 </span>
               </header>
+              {/* Content sits above the decorative glow (VIS-018). */}
+              <div data-testid="jotd-content" style={{ position: 'relative', zIndex: 1 }}>
               {todayError && (todayUnmatched
-                ? <p role="status" style={{ marginTop: 24 }}>No daily joke is available for this selection. Adjust the joke languages above or <Link to="/explore">explore the collection</Link>.</p>
+                ? <p role="status" style={{ marginTop: 24 }}>No daily joke is available yet. <Link to="/explore">Explore the collection</Link>.</p>
                 : <p role="status" style={{ marginTop: 24 }}>Today's joke could not be loaded. Try again later or <Link to="/explore">explore the collection</Link>.</p>)}
               {!todayError && <JotdBody
                 joke={today?.joke}
+                loading={loadingToday}
                 revealed={revealed}
                 onReveal={() => {
                   setRevealedJokeId(today?.joke?.id ?? null)
                   if (today?.joke?.id) trackReveal(today.joke.id, 'daily')
                 }}
               />}
+              </div>
               <footer lang="en"
                 style={{
                   marginTop: 32,
@@ -194,8 +223,9 @@ export function FlowCanvasPage() {
                       saveJoke.mutate({ jokeId: id }, { onError: () => setSavedJokeId((current) => current === id ? null : current) })
                     }}
                     aria-pressed={saved}
+                    disabled={noJokeYet}
                     className={saved ? 'btn-flow-reward' : 'btn-flow-ghost'}
-                    style={{ height: 44 }}
+                    style={{ height: 44, ...disabledLook }}
                   >
                     {saved ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
                     {saved ? 'Saved' : 'Save'}
@@ -209,8 +239,9 @@ export function FlowCanvasPage() {
                       navigator.clipboard?.writeText(url).catch(() => { /* best-effort */ })
                       recordShare(id, 'copy')
                     }}
+                    disabled={noJokeYet}
                     className="btn-flow-ghost"
-                    style={{ height: 44 }}
+                    style={{ height: 44, ...disabledLook }}
                   >
                     <Share2 size={14} /> Share
                   </button>
@@ -220,9 +251,9 @@ export function FlowCanvasPage() {
 
             {/* Right rail: streak + mystery box + tomorrow teaser */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-              <StreakRail days={streak?.current_count ?? 0} streakState={streak} />
-              <MysteryBox />
-              <TomorrowTeaser tomorrow={tomorrow} />
+              <StreakRail days={streak?.current_count ?? 0} streakState={streak} loading={loadingStreak} />
+              <MysteryBox roll={mystery.roll} isPending={mystery.isPending} />
+              <TomorrowTeaser tomorrow={tomorrow} loading={loadingTomorrow} />
             </div>
           </div>
 
@@ -233,7 +264,7 @@ export function FlowCanvasPage() {
           <div style={{ marginTop: 48, display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
             <div>
               <span className="eyebrow-mono">Hand-picked from your vibes</span>
-              <h3
+              <h2
                 style={{
                   fontFamily: 'var(--font-display)',
                   fontWeight: 800,
@@ -245,7 +276,7 @@ export function FlowCanvasPage() {
                 }}
               >
                 Three you'll <em className="wink">probably</em> save.
-              </h3>
+              </h2>
             </div>
             <Link
               to="/explore"
@@ -258,6 +289,8 @@ export function FlowCanvasPage() {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 4,
+                // 44px touch target (3.2); was a 21px-tall text link.
+                minHeight: 44,
               }}
             >
               See more in Explore <ArrowRight size={14} />
@@ -269,6 +302,15 @@ export function FlowCanvasPage() {
                 const flow = jokeToFlowData(j)
                 return flow && <FlowJokeCard key={j.id} joke={flow} source="feed" />
               })
+            ) : loadingForYou ? (
+              // Loading is not "empty" (VIS-007): placeholders, not the
+              // still-learning message, while the picks are on their way.
+              <div role="status" data-testid="for-you-loading" style={{ display: 'contents' }}>
+                <span className="sr-only">Loading picks…</span>
+                {[0, 1, 2].map((i) => (
+                  <div key={i} aria-hidden="true" style={{ height: 180, borderRadius: 18, background: '#F2F0F0' }} />
+                ))}
+              </div>
             ) : (
               <p style={{ fontSize: 15, color: '#52525B', gridColumn: '1 / -1', padding: '8px 0' }}>
                 We're still learning your taste — read and save a few jokes and picks will show up here.
@@ -299,6 +341,7 @@ export function FlowCanvasPage() {
 
 interface JotdBodyProps {
   joke?: {
+    id?: number
     setup: string | null
     punchline: string | null
     text: string
@@ -306,12 +349,31 @@ interface JotdBodyProps {
     format?: { slug: string }
     media?: JokeMediaItem[] | null
   }
+  loading?: boolean
   revealed: boolean
   onReveal: () => void
 }
 
-function JotdBody({ joke, revealed, onReveal }: JotdBodyProps) {
-  // Loading / no joke yet
+function JotdBody({ joke, loading, revealed, onReveal }: JotdBodyProps) {
+  // The Reveal button disappears once used; keyboard focus moves to the
+  // punchline it revealed instead of falling to <body> (3.3 focus order).
+  const punchRef = useRef<HTMLDivElement>(null)
+  const revealFromButton = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const hadFocus = document.activeElement === e.currentTarget
+    onReveal()
+    if (hadFocus) requestAnimationFrame(() => punchRef.current?.focus())
+  }
+  // Loading: a skeleton, not the "brewing" copy (VIS-007).
+  if (!joke && loading) {
+    return (
+      <div style={{ marginTop: 32 }} data-testid="jotd-skeleton">
+        <span role="status" className="sr-only">Loading today's joke…</span>
+        <Skeleton style={{ height: 28, width: '85%' }} />
+        <Skeleton style={{ height: 28, width: '60%', marginTop: 12 }} />
+      </div>
+    )
+  }
+  // Loaded but no joke yet
   if (!joke) {
     return (
       <div style={{ marginTop: 32 }}>
@@ -359,6 +421,8 @@ function JotdBody({ joke, revealed, onReveal }: JotdBodyProps) {
           Punchline
         </span>
         <div
+          ref={punchRef}
+          tabIndex={-1}
           onClick={onReveal}
           className={`punch-blur ${revealed ? 'is-revealed' : ''}`}
           style={{
@@ -391,7 +455,7 @@ function JotdBody({ joke, revealed, onReveal }: JotdBodyProps) {
         {!revealed && (
           <button
             type="button"
-            onClick={onReveal}
+            onClick={revealFromButton}
             className="btn-flow-reward"
             style={{ marginTop: 24 }}
           >
@@ -434,12 +498,11 @@ function JotdBody({ joke, revealed, onReveal }: JotdBodyProps) {
             hero stays image-based either way — no players here, reveal
             behaves as before. */}
         {first.kind === 'audio' ? (
-          <div
-            onClick={onReveal}
-            className={`punch-blur ${revealed ? 'is-revealed' : ''}`}
+          <MediaRevealTarget
+            revealed={revealed}
+            onReveal={onReveal}
             data-testid="daily-audio-placeholder"
             style={{
-              cursor: revealed ? 'default' : 'pointer',
               marginTop: 8,
               maxWidth: 640,
               height: 88,
@@ -452,13 +515,13 @@ function JotdBody({ joke, revealed, onReveal }: JotdBodyProps) {
             }}
           >
             <Music size={28} color="#6A1CF6" aria-hidden />
-          </div>
+          </MediaRevealTarget>
         ) : (
-          <div
-            onClick={onReveal}
-            className={`punch-blur ${revealed ? 'is-revealed' : ''}`}
+          <MediaRevealTarget
+            revealed={revealed}
+            onReveal={onReveal}
+            data-testid="daily-media-reveal"
             style={{
-              cursor: revealed ? 'default' : 'pointer',
               marginTop: 8,
               maxWidth: 640,
               aspectRatio: first.width && first.height ? `${first.width} / ${first.height}` : '4 / 3',
@@ -472,7 +535,18 @@ function JotdBody({ joke, revealed, onReveal }: JotdBodyProps) {
               alt={joke.setup}
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             />
-          </div>
+          </MediaRevealTarget>
+        )}
+        {/* The hero has no player, so a revealed clip would be a dead end:
+            point to the joke page, which plays it (3.5 no dead ends). */}
+        {revealed && (first.kind === 'audio' || first.kind === 'video') && joke.id != null && (
+          <Link
+            to={`/jokes/${joke.id}`}
+            className="btn-flow-reward"
+            style={{ marginTop: 16, display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 44, textDecoration: 'none' }}
+          >
+            {first.kind === 'audio' ? 'Listen to the punchline' : 'Watch the punchline'} <ArrowRight size={16} aria-hidden />
+          </Link>
         )}
       </div>
     )
@@ -591,11 +665,71 @@ function JotdBody({ joke, revealed, onReveal }: JotdBodyProps) {
   )
 }
 
+/**
+ * The blurred media punchline. Until revealed it is a real <button> (Tab +
+ * Enter/Space reveal it, A11Y-001); once revealed it is a plain block, since
+ * there is nothing left to do.
+ */
+function MediaRevealTarget({
+  revealed,
+  onReveal,
+  style,
+  children,
+  'data-testid': testId,
+}: {
+  revealed: boolean
+  onReveal: () => void
+  style: React.CSSProperties
+  children: React.ReactNode
+  'data-testid'?: string
+}) {
+  const className = `punch-blur ${revealed ? 'is-revealed' : ''}`
+  // The button is replaced by a plain block on reveal; keyboard focus follows
+  // to that block instead of falling to <body> (3.3 focus order).
+  const revealedRef = useRef<HTMLDivElement>(null)
+  const focusAfterReveal = useRef(false)
+  useEffect(() => {
+    if (revealed && focusAfterReveal.current) {
+      focusAfterReveal.current = false
+      revealedRef.current?.focus()
+    }
+  }, [revealed])
+  if (revealed) {
+    return <div ref={revealedRef} tabIndex={-1} className={className} data-testid={testId} style={style}>{children}</div>
+  }
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        focusAfterReveal.current = document.activeElement === e.currentTarget
+        onReveal()
+      }}
+      aria-label="Reveal punchline"
+      className={className}
+      data-testid={testId}
+      style={{
+        // Reset native button chrome so it looks exactly like the old block.
+        display: 'block',
+        width: '100%',
+        padding: 0,
+        border: 0,
+        font: 'inherit',
+        color: 'inherit',
+        textAlign: 'inherit',
+        cursor: 'pointer',
+        ...style,
+      }}
+    >
+      {children}
+    </button>
+  )
+}
+
 // ──────────────────────────────────────────────────────────────────────────
 // Right-rail components
 // ──────────────────────────────────────────────────────────────────────────
 
-function StreakRail({ days, streakState }: { days: number; streakState: ReturnType<typeof useStreak>['data'] }) {
+function StreakRail({ days, streakState, loading }: { days: number; streakState: ReturnType<typeof useStreak>['data']; loading?: boolean }) {
   // Use last_14_days from real backend if available; otherwise approximate.
   const cells = streakState?.last_14_days ?? Array.from({ length: 14 }).map(() => ({ status: 'pending' as const }))
   const cellColor = (status: string) => {
@@ -618,31 +752,54 @@ function StreakRail({ days, streakState }: { days: number; streakState: ReturnTy
           {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase()}
         </span>
       </div>
+      {loading ? (
+        // A skeleton, not a false "0 days" (VIS-007).
+        <div style={{ marginTop: 8 }} data-testid="streak-skeleton">
+          <span role="status" className="sr-only">Loading your streak…</span>
+          <Skeleton style={{ height: 64, width: 140, background: cellColor('missed') }} />
+        </div>
+      ) : (
       <div style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 64, lineHeight: 1, marginTop: 8 }}>
         {days} <span style={{ fontSize: 20 }}>{days === 1 ? 'day' : 'days'}</span>
       </div>
-      <div style={{ marginTop: 14, display: 'grid', gridTemplateColumns: `repeat(${cells.length}, 1fr)`, gap: 3 }}>
+      )}
+      {/* Each day is a labelled image ("Dec 2: read"); frozen days also carry a
+          snowflake so the state is not conveyed by colour alone (A11Y-009). */}
+      <div
+        role="group"
+        aria-label={`Last ${cells.length} days`}
+        style={{ marginTop: 14, display: 'grid', gridTemplateColumns: `repeat(${cells.length}, 1fr)`, gap: 3 }}
+      >
         {cells.map((cell, i) => (
           <div
             key={i}
+            role="img"
+            aria-label={streakCellLabel(cell)}
+            data-status={cell.status}
             style={{
               height: 14,
               borderRadius: 3,
               background: cellColor(cell.status),
               border: cellBorder(cell.status),
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
-            aria-label={cell.status}
-          />
+          >
+            {cell.status === 'frozen' && <Snowflake size={10} color="var(--color-lime)" aria-hidden />}
+          </div>
         ))}
       </div>
       <div style={{ marginTop: 14, fontSize: 13, fontFamily: 'var(--font-display)', fontWeight: 600 }}>
-        {atRisk ? (
+        {loading ? (
+          <Skeleton style={{ height: 16, width: '60%', background: cellColor('missed') }} />
+        ) : atRisk ? (
           <>
             Read today to <em className="wink" style={{ color: '#3A4A00' }}>save it.</em>
           </>
         ) : days > 0 ? (
           <>
-            Longest: <em className="wink" style={{ color: '#3A4A00' }}>{streakState?.longest_count ?? days} days.</em>
+            Longest: <em className="wink" style={{ color: '#3A4A00' }}>{plural(streakState?.longest_count ?? days, 'day')}.</em>
           </>
         ) : (
           <>
@@ -654,25 +811,26 @@ function StreakRail({ days, streakState }: { days: number; streakState: ReturnTy
   )
 }
 
-function MysteryBox() {
-  const roll = useRollMysteryBox()
-
-  const handleRoll = () => {
-    if (roll.isPending) return
-    roll.mutate(undefined, {
-      onSuccess: (data) => {
-        // For now, just navigate to the joke detail. Phase 7 introduces a modal.
-        window.location.href = `/jokes/${data.joke.id}?source=mystery`
-      },
+/** Roll the mystery box and open the joke it lands on. */
+function useMysteryRoll() {
+  const mutation = useRollMysteryBox()
+  const navigate = useNavigate()
+  const roll = () => {
+    if (mutation.isPending) return
+    mutation.mutate(undefined, {
+      onSuccess: (data) => navigate(`/jokes/${data.joke.id}?source=mystery`),
     })
   }
+  return { roll, isPending: mutation.isPending }
+}
 
+function MysteryBox({ roll, isPending }: { roll: () => void; isPending: boolean }) {
   return (
     <div style={{ padding: 24, borderRadius: 18, background: '#FFC965', color: '#5F4200', position: 'relative', overflow: 'hidden' }}>
       <span className="eyebrow-mono" style={{ color: '#5F4200' }}>
         Mystery box · Free discovery
       </span>
-      <h3
+      <h2
         style={{
           marginTop: 8,
           color: '#5F4200',
@@ -684,14 +842,14 @@ function MysteryBox() {
         }}
       >
         Roll for a <em className="wink" style={{ color: '#5F4200' }}>random</em> joke.
-      </h3>
-      <p style={{ fontSize: 13, marginTop: 6, marginBottom: 14, color: '#5F4200', opacity: 0.8 }}>
+      </h2>
+      <p style={{ fontSize: 13, marginTop: 6, marginBottom: 14, color: '#5F4200' }}>
         Find another joke from your vibes.
       </p>
       <button
         type="button"
-        onClick={handleRoll}
-        disabled={roll.isPending}
+        onClick={roll}
+        disabled={isPending}
         style={{
           background: '#5F4200',
           color: '#FFC965',
@@ -702,14 +860,14 @@ function MysteryBox() {
           fontFamily: 'var(--font-sans)',
           fontWeight: 700,
           fontSize: 14,
-          cursor: roll.isPending ? 'wait' : 'pointer',
-          opacity: roll.isPending ? 0.5 : 1,
+          cursor: isPending ? 'wait' : 'pointer',
+          opacity: isPending ? 0.5 : 1,
           display: 'inline-flex',
           alignItems: 'center',
           gap: 8,
         }}
       >
-        <Dice5 size={14} /> {roll.isPending ? 'Rolling…' : 'Roll'}
+        <Dice5 size={14} /> {isPending ? 'Rolling…' : 'Roll'}
       </button>
     </div>
   )
@@ -717,11 +875,14 @@ function MysteryBox() {
 
 function TomorrowTeaser({
   tomorrow,
+  loading = false,
 }: {
   tomorrow: ReturnType<typeof useTomorrowTeaser>['data']
+  loading?: boolean
 }) {
   const previewText = tomorrow?.preview ?? "Tomorrow's joke is brewing…"
-  const formatName = tomorrow?.format ? formatLabel(tomorrow.format) : 'TBD'
+  // No "Format: TBD" placeholder copy (VIS-007): the line waits for the format.
+  const formatName = tomorrow?.format ? formatLabel(tomorrow.format) : null
   // Next joke drops at midnight UTC — shown in the reader's local time.
   const resetLocal = dailyResetLocalLabel()
   return (
@@ -729,22 +890,32 @@ function TomorrowTeaser({
       <span className="eyebrow-mono" style={{ color: 'rgba(255,255,255,0.6)' }}>
         Next joke · {resetLocal}
       </span>
-      <div
-        style={{
-          fontFamily: 'var(--font-display)',
-          fontWeight: 600,
-          fontSize: 18,
-          marginTop: 10,
-          lineHeight: 1.4,
-          filter: 'blur(8px)',
-          color: 'rgba(255,255,255,0.85)',
-        }}
-      >
-        {previewText}
-      </div>
-      <div style={{ marginTop: 14, fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
-        Format: <span style={{ color: '#CAFD00' }}>{formatName}</span>
-      </div>
+      {loading ? (
+        // Loading: skeleton bars, not the "brewing" empty-state copy (VIS-007).
+        <div role="status" aria-label="Loading tomorrow's joke" style={{ marginTop: 10 }}>
+          <Skeleton style={{ height: 18, width: '85%', background: 'rgba(255,255,255,0.12)' }} />
+          <Skeleton style={{ height: 18, width: '55%', marginTop: 8, background: 'rgba(255,255,255,0.12)' }} />
+        </div>
+      ) : (
+        <div
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontWeight: 600,
+            fontSize: 18,
+            marginTop: 10,
+            lineHeight: 1.4,
+            filter: 'blur(8px)',
+            color: 'rgba(255,255,255,0.85)',
+          }}
+        >
+          {previewText}
+        </div>
+      )}
+      {formatName && (
+        <div style={{ marginTop: 14, fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
+          Format: <span style={{ color: '#CAFD00' }}>{formatName}</span>
+        </div>
+      )}
     </div>
   )
 }
@@ -793,10 +964,8 @@ function ContinueBanner({ pack }: { pack?: { slug: string; title: string; joke_c
           Finish <em className="wink">"{pack.title}"</em> — {remaining} {remaining === 1 ? 'joke' : 'jokes'} left.
         </div>
       </div>
+      {/* "Skip" had no behaviour; hidden until dismissing a pack exists (QA-009). */}
       <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" className="btn-flow-ghost" style={{ height: 42, fontSize: 13 }}>
-          <History size={14} /> Skip
-        </button>
         <Link to={`/packs/${pack.slug}`} className="btn-flow-primary" style={{ height: 42, fontSize: 13, textDecoration: 'none' }}>
           Continue <ArrowRight size={14} />
         </Link>
@@ -855,7 +1024,7 @@ function SevenDayArchive({
       >
         <div>
           <span className="eyebrow-mono">The Week in Punchlines</span>
-          <h3
+          <h2
             style={{
               fontFamily: 'var(--font-serif)',
               fontStyle: 'italic',
@@ -867,7 +1036,7 @@ function SevenDayArchive({
             }}
           >
             Your last {days.length === 1 ? 'morning' : `${days.length} mornings`}.
-          </h3>
+          </h2>
         </div>
         <span className="tag-flow">Recent archive</span>
       </div>
@@ -962,7 +1131,7 @@ function TopJokestersAndSpecial({
   isMobile?: boolean
 }) {
   // Backend returns either {results: [...]} or [...] directly. Normalize.
-  type Row = { name: string; username?: string; punchlineCount?: number; punchline_count?: number; rank?: number; top_vibes?: { slug: string; label: string; icon: string }[] }
+  type Row = { id?: number; name: string; username?: string; punchlineCount?: number; punchline_count?: number; rank?: number; top_vibes?: { slug: string; label: string; icon: string }[] }
   let realList: Row[] = []
   if (Array.isArray(realJokesters)) {
     realList = realJokesters as Row[]
@@ -980,12 +1149,16 @@ function TopJokestersAndSpecial({
 
   // Real leaderboard only — no fabricated fallback list.
   const jokesters = realList.slice(0, 5).map((j, i) => ({
+    id: j.id,
     rank: j.rank ?? i + 1,
     name: j.name,
-    handle: j.username ? `@${j.username}` : '',
     // Backend uses `punchline_count`; legacy mock uses `punchlineCount` (camelCase).
-    punchlines: String(j.punchline_count ?? j.punchlineCount ?? 0),
-    desc: (j.top_vibes ?? []).slice(0, 2).map((v) => v.label).join(' · ') || '—',
+    // It counts published jokes, so the unit is "jokes" (as on the creator profile).
+    jokeCount: j.punchline_count ?? j.punchlineCount ?? 0,
+    // Handle and top vibes, joined; empty parts are dropped (no "· —" placeholder).
+    subtitle: [j.username ? `@${j.username}` : '', (j.top_vibes ?? []).slice(0, 2).map((v) => v.label).join(' · ')]
+      .filter(Boolean)
+      .join(' · '),
     avatarBg: palettes[i % palettes.length].avatarBg,
     avatarFg: palettes[i % palettes.length].avatarFg,
   }))
@@ -1012,7 +1185,7 @@ function TopJokestersAndSpecial({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
           <div>
             <span className="eyebrow-mono">Top jokesters · This week</span>
-            <h4
+            <h3
               style={{
                 fontFamily: 'var(--font-display)',
                 fontWeight: 800,
@@ -1022,8 +1195,8 @@ function TopJokestersAndSpecial({
                 color: '#1A1A1A',
               }}
             >
-              The five carrying us.
-            </h4>
+              {jokesters.length === 1 ? 'The one carrying us.' : `The ${numberWord(jokesters.length)} carrying us.`}
+            </h3>
           </div>
           <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.18em', color: '#52525B' }}>
             {weekRangeLabel()}
@@ -1031,14 +1204,15 @@ function TopJokestersAndSpecial({
         </div>
         <div style={{ marginTop: 18, display: 'flex', flexDirection: 'column' }}>
           {jokesters.map((j, i) => (
-            <div
+            <JokesterRowShell
               key={j.rank}
+              creatorId={j.id}
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: 14,
                 padding: '12px 0',
-                borderBottom: i < 4 ? '1px solid #E9E8E7' : '0',
+                borderBottom: i < jokesters.length - 1 ? '1px solid #E9E8E7' : '0',
               }}
             >
               <div
@@ -1072,19 +1246,21 @@ function TopJokestersAndSpecial({
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>{j.name}</div>
-                <div
-                  style={{
-                    fontSize: 11,
-                    color: '#52525B',
-                    fontFamily: 'var(--font-mono)',
-                    letterSpacing: '0.06em',
-                  }}
-                >
-                  {j.handle} · {j.desc}
-                </div>
+                {j.subtitle && (
+                  <div
+                    style={{
+                      fontSize: 11,
+                      color: '#52525B',
+                      fontFamily: 'var(--font-mono)',
+                      letterSpacing: '0.06em',
+                    }}
+                  >
+                    {j.subtitle}
+                  </div>
+                )}
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 14 }}>{j.punchlines}</div>
+                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 14 }}>{j.jokeCount}</div>
                 <div
                   style={{
                     fontSize: 10,
@@ -1094,10 +1270,10 @@ function TopJokestersAndSpecial({
                     textTransform: 'uppercase',
                   }}
                 >
-                  punchlines
+                  {j.jokeCount === 1 ? 'joke' : 'jokes'}
                 </div>
               </div>
-            </div>
+            </JokesterRowShell>
           ))}
         </div>
       </div>
@@ -1130,7 +1306,7 @@ function TopJokestersAndSpecial({
             <span className="tag-flow" style={{ background: '#5F4200', color: '#FFC965' }}>
               Weekly Special · Curated
             </span>
-            <h3
+            <h2
               style={{
                 marginTop: 14,
                 color: '#5F4200',
@@ -1142,7 +1318,7 @@ function TopJokestersAndSpecial({
               }}
             >
               {renderTitle(featuredPack.title)}
-            </h3>
+            </h2>
             <p style={{ marginTop: 10, fontSize: 14, color: '#5F4200', opacity: 0.85, maxWidth: 280 }}>
               {featuredPack.description}
             </p>
@@ -1167,28 +1343,9 @@ function TopJokestersAndSpecial({
                 textDecoration: 'none',
               }}
             >
-              Read collection <ArrowRight size={14} />
+              Read pack <ArrowRight size={14} />
             </Link>
-            <button
-              type="button"
-              style={{
-                height: 44,
-                padding: '0 24px',
-                background: 'transparent',
-                color: '#5F4200',
-                border: '1px solid #5F4200',
-                borderRadius: 9999,
-                fontFamily: 'var(--font-sans)',
-                fontWeight: 600,
-                fontSize: 13,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
-            >
-              <Bookmark size={14} /> Save list
-            </button>
+            {/* "Save list" had no behaviour; hidden until packs can be saved (QA-009). */}
           </div>
         </div>
         <div
@@ -1244,6 +1401,16 @@ function TopJokestersAndSpecial({
   )
 }
 
+/** A leaderboard row: a link to the creator's profile when we know their id (UXR-014). */
+function JokesterRowShell({ creatorId, style, children }: { creatorId?: number; style: React.CSSProperties; children: React.ReactNode }) {
+  if (creatorId == null) return <div style={style}>{children}</div>
+  return (
+    <Link to={`/creators/${creatorId}`} style={{ ...style, color: 'inherit', textDecoration: 'none' }}>
+      {children}
+    </Link>
+  )
+}
+
 // ──────────────────────────────────────────────────────────────────────────
 // Stats row — "How you've been laughing" + "Themes you laugh at most" +
 // "Test on a friend"
@@ -1257,14 +1424,25 @@ function StatsRow({
   // No taste profile yet → hide the whole section rather than invent numbers.
   if (!tasteProfile) return null
 
-  // Combine themes + categories + formats into a single pill cloud, biggest first.
-  // Real data only — no fabricated fallback pills.
+  // Combine themes + categories into a single pill cloud, biggest first.
+  // Formats ("Setup → Punchline", "Video") are not themes: they get their own
+  // line below the pills (COPY-009). Real data only — no fabricated fallback
+  // pills. A theme and a category can share a name ("Puns"), so pills are
+  // de-duplicated by label, keeping the larger count (the data rename is
+  // tracked separately).
+  const seenLabels = new Set<string>()
+  const favouriteFormats = [...tasteProfile.top_formats].sort((a, b) => b.count - a.count).slice(0, 3)
   const themes = [
     ...tasteProfile.top_themes,
     ...tasteProfile.top_categories,
-    ...tasteProfile.top_formats,
   ]
     .sort((a, b) => b.count - a.count)
+    .filter((p) => {
+      const key = p.label.trim().toLocaleLowerCase()
+      if (seenLabels.has(key)) return false
+      seenLabels.add(key)
+      return true
+    })
     .slice(0, 12)
     .map((p, i) => ({ t: p.label, s: p.count, big: i < 3 }))
 
@@ -1288,7 +1466,7 @@ function StatsRow({
         <span className="eyebrow-mono" style={{ color: '#CAFD00' }}>
           How you've been laughing
         </span>
-        <h4
+        <h3
           style={{
             color: '#fff',
             marginTop: 6,
@@ -1299,7 +1477,7 @@ function StatsRow({
           }}
         >
           This month, in numbers.
-        </h4>
+        </h3>
         <div style={{ marginTop: 20, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
           <StatCell value={String(tasteProfile?.jokes_read ?? '—')} label="JOKES READ" valueColor="#CAFD00" />
           <StatCell value={String(tasteProfile?.jokes_saved ?? '—')} label="SAVED" valueColor="#fff" />
@@ -1331,7 +1509,7 @@ function StatsRow({
                 fontFamily: 'var(--font-mono)',
                 fontSize: 10,
                 letterSpacing: '0.18em',
-                color: 'rgba(255, 255, 255, 0.4)',
+                color: 'rgba(255, 255, 255, 0.6)',
               }}
             >
               {last28DaysLabel()}
@@ -1340,10 +1518,11 @@ function StatsRow({
         )}
       </div>
 
-      {/* Themes you laugh at most */}
+      {/* What you laugh at most: the pills mix themes AND categories (Nerd,
+          Dark, Dad…), so the heading must not call them all themes (COPY-009). */}
       <div style={{ padding: 28, background: '#fff', border: '1px solid #E9E8E7', borderRadius: 22 }}>
-        <span className="eyebrow-mono">Themes you laugh at most</span>
-        <h4
+        <span className="eyebrow-mono">What you laugh at most</span>
+        <h3
           style={{
             marginTop: 6,
             fontSize: 22,
@@ -1354,7 +1533,7 @@ function StatsRow({
           }}
         >
           Your taste, in pills.
-        </h4>
+        </h3>
         {themes.length === 0 && (
           <p style={{ marginTop: 14, fontSize: 14, color: '#52525B' }}>
             Read and save a few jokes and your taste will start showing up here.
@@ -1385,18 +1564,19 @@ function StatsRow({
                 }}
               >
                 {p.t}
-                <span style={{ opacity: 0.7, marginLeft: 6, fontFamily: 'var(--font-mono)', fontSize: 10 }}>{p.s}</span>
+                <span style={{ marginLeft: 6, fontFamily: 'var(--font-mono)', fontSize: 10 }}>{p.s}</span>
               </span>
             )
           })}
         </div>
-        <button
-          type="button"
-          className="btn-flow-ghost"
-          style={{ marginTop: 18, height: 40, fontSize: 13, width: '100%', justifyContent: 'center' }}
-        >
-          See full taste profile <ArrowRight size={14} />
-        </button>
+        {favouriteFormats.length > 0 && (
+          <p data-testid="favourite-formats" style={{ marginTop: 16, marginBottom: 0, fontSize: 14, lineHeight: 1.5, color: '#52525B' }}>
+            <span style={{ fontWeight: 700, color: '#1A1A1A' }}>Favorite formats:</span>{' '}
+            {favouriteFormats.map((f) => `${f.label} (${f.count})`).join(' · ')}
+          </p>
+        )}
+        {/* "See full taste profile" had no behaviour and no page shows a fuller
+            taste profile yet (/profile has none), so it is hidden (QA-009). */}
       </div>
     </div>
   )
@@ -1456,7 +1636,9 @@ function BrandQuoteFooter({ issueLabel, isMobile }: { issueLabel?: string; isMob
       >
         “
       </div>
-      <div style={{ flex: 1, minWidth: 280 }}>
+      {/* min(): at 320 the card's content box is under 280px, and a fixed
+          280px floor pushed the quote past the card and the viewport. */}
+      <div data-testid="brand-quote" style={{ flex: 1, minWidth: 'min(280px, 100%)' }}>
         <div
           style={{
             fontFamily: 'var(--font-serif)',
@@ -1505,9 +1687,18 @@ function BrandQuoteFooter({ issueLabel, isMobile }: { issueLabel?: string; isMob
 // Helpers
 // ──────────────────────────────────────────────────────────────────────────
 
-function formatDateline() {
-  const d = new Date()
-  return d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
+/**
+ * The issue date of today's joke (the server's UTC day) when known, so the
+ * dateline agrees with the joke of the day and the archive (COPY-017: the
+ * dateline said "Thursday, Dec 3" in +04 while the joke and archive were
+ * Dec 2's). Falls back to the local date while the joke loads.
+ */
+function formatDateline(issueDate?: string) {
+  const opts: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'short', day: 'numeric' }
+  if (issueDate && /^\d{4}-\d{2}-\d{2}$/.test(issueDate)) {
+    return new Date(`${issueDate}T12:00:00Z`).toLocaleDateString('en-US', { ...opts, timeZone: 'UTC' })
+  }
+  return new Date().toLocaleDateString('en-US', opts)
 }
 
 function greetingTime() {
@@ -1515,6 +1706,33 @@ function greetingTime() {
   if (h < 12) return 'morning'
   if (h < 18) return 'afternoon'
   return 'evening'
+}
+
+const STREAK_STATUS_LABEL: Record<string, string> = {
+  read: 'read',
+  frozen: 'frozen (streak freeze used)',
+  missed: 'missed',
+  pending: 'not read yet',
+}
+
+/** Screen-reader label for one streak-rail day, e.g. "Dec 2: read". */
+function streakCellLabel(cell: { date?: string; status: string }): string {
+  const status = STREAK_STATUS_LABEL[cell.status] ?? cell.status
+  if (!cell.date) return status
+  // A bare YYYY-MM-DD is a calendar day: parse it as local midnight, not UTC.
+  const d = new Date(`${cell.date}T00:00:00`)
+  if (Number.isNaN(d.getTime())) return status
+  return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}: ${status}`
+}
+
+/** "1 day" / "3 days". */
+function plural(n: number, unit: string): string {
+  return `${n} ${n === 1 ? unit : `${unit}s`}`
+}
+
+/** Small counts as words ("The four carrying us."); larger ones as digits. */
+function numberWord(n: number): string {
+  return ['zero', 'one', 'two', 'three', 'four', 'five'][n] ?? String(n)
 }
 
 /** Map a format slug to a human label. */

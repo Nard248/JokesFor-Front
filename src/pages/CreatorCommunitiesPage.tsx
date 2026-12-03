@@ -80,30 +80,36 @@ function SummaryStrip({ data }: { data: CreatorCommunityReach }) {
     <dl className="m-0 mb-8 grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="community-summary">
       <div className={cn(cardClass, 'p-5')}>
         <dt className="text-xs font-bold uppercase tracking-[0.06em] text-text-muted">Your audience</dt>
-        <dd className="m-0 mt-2 font-display text-2xl font-extrabold text-flow-ink">
-          {size === null ? `Fewer than ${minimum} readers yet` : `${size.toLocaleString()} ${size === 1 ? 'reader' : 'readers'}`}
+        <dd className="m-0 mt-2">
+          <span className="block font-display text-2xl font-extrabold text-flow-ink">
+            {size === null ? `Fewer than ${minimum} readers yet` : `${size.toLocaleString()} ${size === 1 ? 'reader' : 'readers'}`}
+          </span>
+          <span className="mt-1 block text-xs text-text-muted">Last {data.window_days} days · updated daily</span>
         </dd>
-        <p className="m-0 mt-1 text-xs text-text-muted">Last {data.window_days} days · updated daily</p>
       </div>
       <div className={cn(cardClass, 'p-5')}>
         <dt className="text-xs font-bold uppercase tracking-[0.06em] text-text-muted">Active communities reached</dt>
-        <dd className="m-0 mt-2 font-display text-2xl font-extrabold text-flow-ink">{reachedActive.toLocaleString()}</dd>
-        <p className="m-0 mt-1 text-xs text-text-muted">
-          {withheld > 0
-            ? `Plus ${withheld} where fewer than ${minimum} of your readers are members`
-            : `Out of ${active.length.toLocaleString()} active ${active.length === 1 ? 'community' : 'communities'}`}
-        </p>
+        <dd className="m-0 mt-2">
+          <span className="block font-display text-2xl font-extrabold text-flow-ink">{reachedActive.toLocaleString()}</span>
+          <span className="mt-1 block text-xs text-text-muted">
+            {withheld > 0
+              ? `Plus ${withheld} where fewer than ${minimum} of your readers are members`
+              : `Out of ${active.length.toLocaleString()} active ${active.length === 1 ? 'community' : 'communities'}`}
+          </span>
+        </dd>
       </div>
       <div className={cn(cardClass, 'p-5')}>
         <dt className="text-xs font-bold uppercase tracking-[0.06em] text-text-muted">Top community</dt>
-        <dd className="m-0 mt-2 font-display text-2xl font-extrabold text-flow-ink [overflow-wrap:anywhere]">
-          {top ? <><span aria-hidden="true">{top.emoji}</span> {top.name}</> : 'Not enough readers yet'}
+        <dd className="m-0 mt-2">
+          <span className="block font-display text-2xl font-extrabold text-flow-ink [overflow-wrap:anywhere]">
+            {top ? <><span aria-hidden="true">{top.emoji}</span> {top.name}</> : 'Not enough readers yet'}
+          </span>
+          <span className="mt-1 block text-xs text-text-muted">
+            {top
+              ? `${top.reached_members.toLocaleString()} of your readers are members`
+              : `Shown once ${minimum} or more of your readers share a community`}
+          </span>
         </dd>
-        <p className="m-0 mt-1 text-xs text-text-muted">
-          {top
-            ? `${top.reached_members.toLocaleString()} of your readers are members`
-            : `Shown once ${minimum} or more of your readers share a community`}
-        </p>
       </div>
     </dl>
   )
@@ -210,24 +216,31 @@ function NotCreatorYet() {
   )
 }
 
+function CommunitiesProGate() {
+  return (
+    <CreatorProGate
+      feature="Community audience"
+      description="See which self-forming communities your readers belong to, and where your next joke could find an audience."
+      unlocks={COMMUNITY_UNLOCKS}
+    />
+  )
+}
+
 function CommunitiesBody() {
   const plan = useCreatorPlan()
-  const { data, isLoading, isError, error, refetch } = useCreatorCommunityReach()
+  // Ask only once the plan says community insights are unlocked, so a free
+  // creator's visit logs no 403 (SWARM-031). If entitlements fail, the server
+  // decides.
+  const planLocked = !plan.isLoading && !plan.isError && !plan.features.creator_community_insights
+  const { data, isLoading, isError, error, refetch } = useCreatorCommunityReach(!plan.isLoading && !planLocked)
 
-  if (isLoading) return <LoadingState />
+  if (plan.isLoading || isLoading) return <LoadingState />
+
+  if (planLocked) return <CommunitiesProGate />
 
   if (isError && httpStatus(error) === 403) {
     // The server is authoritative; the plan only decides which explanation fits.
-    if (plan.isLoading) return <LoadingState />
-    if (!plan.features.creator_community_insights) {
-      return (
-        <CreatorProGate
-          feature="Community audience"
-          description="See which self-forming communities your readers belong to, and where your next joke could find an audience."
-          unlocks={COMMUNITY_UNLOCKS}
-        />
-      )
-    }
+    if (!plan.features.creator_community_insights) return <CommunitiesProGate />
     return <NotCreatorYet />
   }
 

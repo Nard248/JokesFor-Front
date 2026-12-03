@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { HelmetProvider } from 'react-helmet-async'
 
@@ -112,11 +112,16 @@ describe('DailyJokePage — history', () => {
     expect(screen.queryByText(/this selection/)).toBeNull()
   })
 
-  it('uses selection-specific copy only when a selection filters an empty history', () => {
+  // English-only MVP (owner decision 2026-12-03, decisions.md conflict 7): the
+  // empty-history copy is neutral in every mode and never points at a language
+  // picker, even when a stored selection still narrows the history.
+  it('uses neutral copy for an empty history even when a selection is stored', () => {
     mockUseHistory.mockReturnValue({ data: [], isLoading: false, isError: false })
     useDiscoveryStore.getState().setSelection({ ...EMPTY_SELECTION, language: 'fr' })
     renderPage()
-    expect(screen.getByText(/No history for this selection yet/)).toBeDefined()
+    expect(screen.getByText(/No history yet/)).toBeDefined()
+    expect(screen.queryByText(/this selection/)).toBeNull()
+    expect(screen.queryByText(/joke languages/)).toBeNull()
   })
 
   it('uses neutral copy for an empty, unfiltered history', () => {
@@ -130,6 +135,93 @@ describe('DailyJokePage — history', () => {
     mockUseHistory.mockReturnValue({ data: undefined, isLoading: false, isError: true })
     renderPage()
     expect(screen.getByText(/History could not be loaded/)).toBeDefined()
+  })
+})
+
+describe('DailyJokePage — truthful personalization copy (COPY-003)', () => {
+  it('does not claim "Picked for you" to a signed-out reader', () => {
+    mockUseAuth.mockReturnValue({ isAuthenticated: false })
+    renderPage()
+    expect(screen.queryByText(/picked for you/i)).toBeNull()
+    expect(screen.getByText('One per morning. Fresh.')).toBeDefined()
+  })
+
+  it('says "Picked for you" to a signed-in reader (their daily pick is personalized)', () => {
+    renderPage()
+    expect(screen.getByText(/picked for you/i)).toBeDefined()
+  })
+
+  it('has no hand-picked claim in the page description', async () => {
+    mockUseAuth.mockReturnValue({ isAuthenticated: false })
+    renderPage()
+    await waitFor(() => {
+      const meta = document.head.querySelector('meta[name="description"]')
+      expect(meta?.getAttribute('content')).toMatch(/fresh joke every day/i)
+    })
+    expect(document.head.querySelector('meta[name="description"]')?.getAttribute('content')).not.toMatch(/hand-picked/i)
+  })
+})
+
+// UXR-009 (r1a v2): signed out, Today is this page; 'Back to Today' led to
+// /flow-canvas, which is a sign-in wall.
+// A11Y-014 (r1a v2): /daily had no h1; its first heading was an h2.
+describe('DailyJokePage — headings', () => {
+  it('has exactly one h1, the page title', () => {
+    renderPage()
+    const h1s = screen.getAllByRole('heading', { level: 1 })
+    expect(h1s).toHaveLength(1)
+    expect(h1s[0].textContent).toBe("Today's joke.")
+  })
+})
+
+describe('DailyJokePage — Back to Today', () => {
+  it('is not offered to a signed-out reader', () => {
+    mockUseAuth.mockReturnValue({ isAuthenticated: false })
+    renderPage()
+    expect(screen.queryByRole('link', { name: /back to today/i })).toBeNull()
+  })
+
+  it('takes a signed-in reader to their home', () => {
+    renderPage()
+    expect(screen.getByRole('link', { name: /back to today/i })).toHaveAttribute('href', '/flow-canvas')
+  })
+})
+
+describe('DailyJokePage — empty today state (English-only MVP)', () => {
+  it('shows neutral copy and an Explore link when no daily joke exists', () => {
+    mockUseAuth.mockReturnValue({ isAuthenticated: false })
+    mockUseTodaysJoke.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: { response: { status: 404 } },
+      refetch: vi.fn(),
+    })
+    renderPage()
+    expect(screen.getByText('No daily joke yet.')).toBeDefined()
+    expect(screen.getByText('Explore the collection.')).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Explore jokes' }).getAttribute('href')).toBe('/explore')
+    expect(screen.queryByText(/language|country|culture/i)).toBeNull()
+    // Nothing failed, so there is nothing to retry.
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('an empty answer (204, no error) shows the same neutral copy, not a load failure (WP-14 r1b)', () => {
+    mockUseAuth.mockReturnValue({ isAuthenticated: false })
+    mockUseTodaysJoke.mockReturnValue({ data: undefined, isLoading: false, error: null, refetch: vi.fn() })
+    renderPage()
+    expect(screen.getByText('No daily joke yet.')).toBeDefined()
+    expect(screen.queryByText(/could not be loaded/)).toBeNull()
+  })
+
+  it('a failure says so and offers Try again, with a 44px Explore link beside it', () => {
+    mockUseAuth.mockReturnValue({ isAuthenticated: false })
+    const refetch = vi.fn()
+    mockUseTodaysJoke.mockReturnValue({ data: undefined, isLoading: false, error: { response: { status: 500 } }, refetch })
+    renderPage()
+    expect(screen.getByText('The daily joke could not be loaded.')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalled()
+    expect(screen.getByRole('link', { name: 'Explore jokes' })).toHaveStyle({ minHeight: '44px' })
   })
 })
 

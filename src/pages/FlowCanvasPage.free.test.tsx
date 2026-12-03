@@ -14,6 +14,7 @@ vi.mock('@/features/jokes', () => ({ useJokeSearch: () => ({}) }))
 vi.mock('@/features/saved-jokes', () => ({ useSaveJoke: () => ({ mutate: save }) }))
 vi.mock('@/features/daily-joke', () => ({ useDailyJokeHistory: () => ({}) }))
 vi.mock('@/features/trending', () => ({ useTopJokesters: () => ({}) }))
+vi.mock('@/features/profile', () => ({ usePublicIdentity: () => ({}) }))
 import { FlowCanvasPage } from './FlowCanvasPage'
 
 beforeEach(() => { today.mockReturnValue({}); save.mockClear() })

@@ -81,4 +81,30 @@ describe('DialogueLine', () => {
     // 5 chars shown
     expect(screen.getByText('5 / 200')).toBeInTheDocument()
   })
+
+  // UXC-015: each line field has a programmatic label naming its position and speaker.
+  it('labels the field "Line N (Speaker A|B)"', () => {
+    const { unmount } = render(<DialogueLine {...makeProps({ index: 0 })} />)
+    expect(screen.getByRole('textbox', { name: 'Line 1 (Speaker A)' })).toBeInTheDocument()
+    unmount()
+    render(<DialogueLine {...makeProps({ index: 3 })} />)
+    expect(screen.getByRole('textbox', { name: 'Line 4 (Speaker B)' })).toBeInTheDocument()
+  })
+
+  // UXC-015: reorder/remove are 44×44 touch targets, not 24px icons.
+  it('renders the reorder and remove buttons as 44×44 boxes', () => {
+    render(<DialogueLine {...makeProps()} />)
+    for (const name of ['Move line up', 'Move line down', 'Remove line']) {
+      expect(screen.getByRole('button', { name })).toHaveStyle({ width: '44px', height: '44px' })
+    }
+  })
+
+  // The counter sits on the purple tint; #9CA3AF there was ~2.3:1 (axe serious).
+  it('renders the char counter in contrast-safe token colours', () => {
+    const { unmount } = render(<DialogueLine {...makeProps({ value: 'Hello' })} />)
+    expect(screen.getByText('5 / 200')).toHaveStyle({ color: 'var(--color-text-secondary)' })
+    unmount()
+    render(<DialogueLine {...makeProps({ value: 'x'.repeat(190) })} />)
+    expect(screen.getByText('190 / 200')).toHaveStyle({ color: 'var(--color-amber-dark)' })
+  })
 })

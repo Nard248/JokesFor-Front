@@ -29,7 +29,7 @@ function ProChip() {
 }
 
 const HONEST_NOTE =
-  "Creator Pro is a set of tools for understanding and organising your work. It doesn't buy distribution or reach. Reading, publishing and basic insights stay free."
+  "Creator Pro is a set of tools for understanding and organizing your work. It doesn't buy distribution or reach. Reading, publishing and basic insights stay free."
 
 /**
  * The one locked state for every Creator Pro tool (a 403 or a missing

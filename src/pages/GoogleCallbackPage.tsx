@@ -9,6 +9,7 @@ import {
   getOAuthRedirectUri,
 } from '@/features/auth/google-oauth'
 import { Button } from '@/components/ui/button'
+import { safeReturnTo } from '@/lib/safeReturnTo'
 
 interface ApiError {
   detail?: string
@@ -37,7 +38,8 @@ const NEW_USER_NOTICE =
  * Flow:
  *   1. Read `code` (or `error`) from URL and the stashed signup DOB.
  *   2. POST { code, redirect_uri, date_of_birth? } to `/auth/google/` ONCE.
- *   3. Success: navigate to stashed returnTo (or `/`).
+ *   3. Success: navigate to the stashed returnTo when it is a safe local
+ *      path (safeReturnTo, decision D-06), else `/`.
  *   4. dob_required (new user via the login button, no DOB): route to /register
  *      with a notice. The spent code is discarded, never reused.
  *   5. Under-13: show the same message the email path shows.
@@ -93,7 +95,7 @@ export function GoogleCallbackPage() {
         ...(signupDob ? { date_of_birth: signupDob } : {}),
       })
       .then(() => {
-        navigate(consumeReturnTo(), { replace: true })
+        navigate(safeReturnTo(consumeReturnTo()) ?? '/', { replace: true })
       })
       .catch((err) => {
         const axiosError = err as AxiosError<ApiError>

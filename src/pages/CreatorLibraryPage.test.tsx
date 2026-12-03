@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import axios from 'axios'
@@ -60,7 +60,7 @@ it('preserves read and erase access after cancellation while disabling new write
 
 it('saves deliberate set-list order using move controls', async () => {
   renderPage()
-  fireEvent.click(await screen.findByRole('button', { name: 'Open Friday set' }))
+  fireEvent.click(await screen.findByRole('button', { name: /^Friday set/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Move Morning commute up' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save collection' }))
   await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: 'PATCH', url: '/creators/me/collections/7/', data: expect.objectContaining({ joke_ids: [43, 42] }) })))
@@ -69,7 +69,7 @@ it('saves deliberate set-list order using move controls', async () => {
 it('does not silently drop inaccessible collection members on a name edit', async () => {
   unavailable = 1
   renderPage()
-  fireEvent.click(await screen.findByRole('button', { name: 'Open Friday set' }))
+  fireEvent.click(await screen.findByRole('button', { name: /^Friday set/ }))
   expect(screen.getByText(/unavailable item/i)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Move Morning commute up' })).toBeDisabled()
   fireEvent.change(screen.getByLabelText('Collection name'), { target: { value: 'Saturday set' } })
@@ -114,7 +114,7 @@ it('stops displaying a cached note when the server reports its material unavaila
 
 it('rechecks collection visibility after a refetch before saving membership', async () => {
   const { client } = renderPage()
-  fireEvent.click(await screen.findByRole('button', { name: 'Open Friday set' }))
+  fireEvent.click(await screen.findByRole('button', { name: /^Friday set/ }))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Move Morning commute up' })).toBeEnabled())
   unavailable = 1
   await act(async () => { await client.invalidateQueries({ queryKey: ['creator-library'] }) })
@@ -122,4 +122,21 @@ it('rechecks collection visibility after a refetch before saving membership', as
   fireEvent.change(screen.getByLabelText('Collection name'), { target: { value: 'Still private' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save collection' }))
   await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: 'PATCH', data: { name: 'Still private', kind: 'set_list', description: 'Five-minute opener' } })))
+})
+
+it('lists private notes by their joke text rather than an internal id', async () => {
+  renderPage('/create/library')
+  fireEvent.click(await screen.findByRole('button', { name: 'Private notes' }))
+  const index = await screen.findByRole('complementary')
+  expect(await within(index).findByRole('button', { name: /Coffee routine/ })).toBeInTheDocument()
+  expect(within(index).queryByText('Joke #42')).toBeNull()
+})
+
+it('falls back to the joke id when the workbench is locked', async () => {
+  canWrite = false
+  renderPage('/create/library')
+  fireEvent.click(await screen.findByRole('button', { name: 'Private notes' }))
+  const index = await screen.findByRole('complementary')
+  expect(await within(index).findByText('Joke #42')).toBeInTheDocument()
+  expect(request).not.toHaveBeenCalledWith(expect.objectContaining({ url: expect.stringContaining('/creators/me/content/?') }))
 })

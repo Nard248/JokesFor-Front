@@ -1,14 +1,16 @@
-import { DRAFT_NOTICE, type LegalDoc } from './types'
+import { SUPPORT_EMAIL } from './contact'
+import { LEGAL_EFFECTIVE, LEGAL_VERSION, type LegalDoc } from './types'
 
 const terms: LegalDoc = {
   title: 'Terms of Service',
-  lastUpdated: '2026-07-23',
-  draftNotice: DRAFT_NOTICE,
+  lastUpdated: '2026-12-03',
+  version: LEGAL_VERSION,
+  effective: LEGAL_EFFECTIVE,
   sections: [
     {
       heading: 'Acceptance of Terms',
       body: [
-        'By creating an account or using Jokes For, you agree to these Terms of Service ("Terms").',
+        'By creating an account or using JokesFor, you agree to these Terms of Service ("Terms").',
         'If you do not agree, please do not use the service.',
         'We may update these Terms from time to time. Continued use of the service after changes constitutes acceptance.',
       ],
@@ -16,7 +18,7 @@ const terms: LegalDoc = {
     {
       heading: 'Eligibility',
       body: [
-        'You must be at least 13 years old to use Jokes For.',
+        'You must be at least 13 years old to use JokesFor.',
         'By registering, you represent that you meet this age requirement.',
         'Users under 18 may use the service but analytics features require adult (18+) consent.',
       ],
@@ -42,10 +44,25 @@ const terms: LegalDoc = {
       ],
     },
     {
+      heading: 'Moderation, Notices and Appeals',
+      body: [
+        'You can report any joke and block any creator from the joke itself. Blocking hides that creator\'s content from you and yours from them.',
+        'Member jokes are reviewed by a person before they go live, and reports are reviewed by our moderation team.',
+        'If we take down your content, we tell you by email and in your notifications, with a statement of the reasons for the decision.',
+        'You can appeal a takedown within 14 days of the notice. Taken-down content is set aside rather than deleted, so it can be restored if your appeal succeeds.',
+      ],
+    },
+    {
+      heading: 'AI-Generated Content',
+      body: [
+        'Some jokes on JokesFor are written with AI. These jokes are labelled "AI-generated".',
+      ],
+    },
+    {
       heading: 'Content You Submit',
       body: [
         'You retain ownership of jokes and other text content you submit.',
-        'By submitting content, you grant Jokes For a non-exclusive, worldwide, royalty-free license to display and distribute your content on the platform.',
+        'By submitting content, you grant JokesFor a non-exclusive, worldwide, royalty-free license to display and distribute your content on the platform.',
         'You represent that you have the right to submit the content and that it does not violate any third-party rights.',
         'We reserve the right to remove content that violates these Terms or our community guidelines.',
       ],
@@ -61,20 +78,20 @@ const terms: LegalDoc = {
     {
       heading: 'Disclaimer of Warranties',
       body: [
-        'Jokes For is provided "as is" without warranties of any kind, express or implied.',
+        'JokesFor is provided "as is" without warranties of any kind, express or implied.',
         'We do not warrant that the service will be uninterrupted, error-free, or secure.',
       ],
     },
     {
       heading: 'Limitation of Liability',
       body: [
-        'To the fullest extent permitted by law, Jokes For shall not be liable for any indirect, incidental, or consequential damages arising from your use of the service.',
+        'To the fullest extent permitted by law, JokesFor shall not be liable for any indirect, incidental, or consequential damages arising from your use of the service.',
       ],
     },
     {
       heading: 'Contact Us',
       body: [
-        'For questions about these Terms, please contact us at legal@jokesfor.com.',
+        `For questions about these Terms, please contact us at ${SUPPORT_EMAIL}.`,
       ],
     },
   ],

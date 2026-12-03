@@ -1,7 +1,9 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { ImagePlus, X, ArrowUp, ArrowDown } from 'lucide-react'
 import { useUploadMedia } from '../mutations'
 import type { EditorProps } from './types'
+import { uploadErrorMessage } from './uploadError'
+import { FieldError } from './FieldError'
 
 const MAX_IMAGES = 6
 
@@ -10,6 +12,10 @@ export function ImageEditor({ draft, dispatch, errors }: EditorProps) {
   const upload = useUploadMedia()
   const [progress, setProgress] = useState<number | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
+  const fieldId = useId()
+  const captionErrorId = `${fieldId}-caption-error`
+  const mediaErrorId = `${fieldId}-media-error`
+  const uploadErrorId = `${fieldId}-upload-error`
 
   const onPick = async (files: FileList | null) => {
     const file = files?.[0]
@@ -19,8 +25,10 @@ export function ImageEditor({ draft, dispatch, errors }: EditorProps) {
     try {
       const asset = await upload.mutateAsync({ file, kind: 'image', onProgress: setProgress })
       dispatch({ type: 'setMedia', media: [...draft.media, asset] })
-    } catch {
-      setUploadError('Upload failed — check the file (JPEG/PNG/WebP, max 10MB) and try again.')
+    } catch (error) {
+      // Show the server's reason ("Clips must be 60 seconds or shorter.") when it
+      // gave one; the generic hint covers network errors and unknown shapes.
+      setUploadError(uploadErrorMessage(error, 'Upload failed — check the file (JPEG/PNG/WebP, max 10MB) and try again.'))
     } finally {
       setProgress(null)
       if (fileRef.current) fileRef.current.value = ''
@@ -40,18 +48,23 @@ export function ImageEditor({ draft, dispatch, errors }: EditorProps) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <label style={{ display: 'block' }}>
         <span className="eyebrow-mono">Caption (the setup)</span>
         <textarea
           aria-label="Caption"
+          data-field="setup"
+          aria-invalid={errors?.setup ? true : undefined}
+          aria-describedby={errors?.setup ? captionErrorId : undefined}
           value={draft.setup}
           onChange={(e) => dispatch({ type: 'setField', field: 'setup', value: e.target.value })}
           rows={2}
           placeholder="When the intern says 'quick question'…"
           style={{ width: '100%', marginTop: 8, padding: 12, borderRadius: 10, border: '1px solid #E9E8E7', fontFamily: 'var(--font-display)', fontSize: 16 }}
         />
-        {errors?.setup && <span style={{ color: '#D33', fontSize: 12 }}>{errors.setup}</span>}
       </label>
+      {errors?.setup && <FieldError id={captionErrorId}>{errors.setup}</FieldError>}
+      </div>
 
       <div>
         <span className="eyebrow-mono">Image punchline ({draft.media.length}/{MAX_IMAGES})</span>
@@ -70,6 +83,9 @@ export function ImageEditor({ draft, dispatch, errors }: EditorProps) {
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={progress !== null}
+              data-field="media"
+              aria-describedby={[uploadError ? uploadErrorId : null, errors?.media ? mediaErrorId : null].filter(Boolean).join(' ') || undefined}
+              aria-invalid={uploadError || errors?.media ? true : undefined}
               style={{ height: 64, borderRadius: 10, border: '2px dashed #E9E8E7', background: '#FBFAF7', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, color: '#52525B', fontWeight: 600 }}
             >
               <ImagePlus size={18} />
@@ -84,8 +100,8 @@ export function ImageEditor({ draft, dispatch, errors }: EditorProps) {
             style={{ display: 'none' }}
             onChange={(e) => onPick(e.target.files)}
           />
-          {uploadError && <span style={{ color: '#D33', fontSize: 12 }}>{uploadError}</span>}
-          {errors?.media && <span style={{ color: '#D33', fontSize: 12 }}>{errors.media}</span>}
+          {uploadError && <FieldError id={uploadErrorId}>{uploadError}</FieldError>}
+          {errors?.media && <FieldError id={mediaErrorId}>{errors.media}</FieldError>}
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { validate, isBlank } from './validation'
+import { validate, isBlank, AGE_RATING_REQUIRED_MESSAGE } from './validation'
 import type { FormatRule } from './types'
 import type { JokePayload } from '@/components/JokeRenderer'
 
@@ -287,9 +287,9 @@ test('knock: null lines → "required" message wins over constraint message', ()
   }
   const errors = validate(payload, knockRule)
   expect(errors).toHaveProperty('lines')
-  expect(errors['lines']).toMatch(/required/)
-  // constraint message should NOT overwrite the required message
-  expect(errors['lines']).not.toMatch(/at least 4 lines/i)
+  // The required message (which names the format's minimum) is kept; the
+  // constraint branch does not run once a required error exists.
+  expect(errors['lines']).toBe('Add at least 4 lines.')
 })
 
 test('story: empty text → "required" message wins over min_text_words constraint', () => {
@@ -303,6 +303,104 @@ test('story: empty text → "required" message wins over min_text_words constrai
   }
   const errors = validate(payload, storyRule)
   expect(errors).toHaveProperty('text')
-  expect(errors['text']).toMatch(/required/)
+  expect(errors['text']).toBe('Write your joke first.')
   expect(errors['text']).not.toMatch(/30 words/i)
+})
+
+// ── plain-language messages (UXC-008 / COPY-005) ──
+
+const emptyPayload = (format: JokePayload['format']): JokePayload => ({
+  format, text: '', setup: '', punchline: '', lines: null, media: null,
+})
+
+test('messages tell the writer what to do, not which key is missing', () => {
+  expect(validate(emptyPayload('oneliner'), onelineRule)).toEqual({ text: 'Write your joke first.' })
+  expect(validate(emptyPayload('setup'), setupRule)).toEqual({
+    setup: 'Write the setup.',
+    punchline: 'Add the punchline.',
+  })
+  expect(validate(emptyPayload('knock'), knockRule)).toEqual({ lines: 'Add at least 4 lines.' })
+})
+
+test('missing media asks for a file', () => {
+  const imageRule: FormatRule = {
+    id: 7, slug: 'image', name: 'Image', description: '',
+    required_fields: ['media'], forbidden_fields: [], constraints: { max_media: 1 },
+  }
+  expect(validate(emptyPayload('image'), imageRule)).toEqual({ media: 'Add a file.' })
+})
+
+test('constraint messages are plain sentences', () => {
+  const twoLines: JokePayload = { ...emptyPayload('knock'), lines: ['Knock knock', "Who's there?"] }
+  expect(validate(twoLines, knockRule).lines).toBe('Add at least 4 lines.')
+  const nine: JokePayload = { ...emptyPayload('knock'), lines: Array.from({ length: 9 }, (_, i) => `l${i}`) }
+  expect(validate(nine, knockRule).lines).toBe('Use 8 lines or fewer.')
+  const short: JokePayload = { ...emptyPayload('story'), text: 'Only five words in here.' }
+  expect(validate(short, storyRule).text).toBe('Write at least 30 words (you have 5).')
+})
+
+test('no message uses developer wording', () => {
+  const all = [
+    ...Object.values(validate(emptyPayload('oneliner'), onelineRule)),
+    ...Object.values(validate(emptyPayload('setup'), setupRule)),
+    ...Object.values(validate(emptyPayload('knock'), knockRule)),
+    ...Object.values(validate({ ...emptyPayload('oneliner'), text: 'x', setup: 'y' }, onelineRule)),
+  ]
+  for (const msg of all) {
+    expect(msg).not.toMatch(/is required|must not be set|attachment/)
+    expect(msg).toMatch(/^[A-Z]/)
+  }
+})
+
+// ── age rating (D-08) ──
+
+test('a null age rating gives "Choose who this joke is for."', () => {
+  const valid: JokePayload = { ...emptyPayload('oneliner'), text: 'A complete joke.' }
+  expect(AGE_RATING_REQUIRED_MESSAGE).toBe('Choose who this joke is for.')
+  expect(validate(valid, onelineRule, { ageRating: null })).toEqual({
+    ageRating: 'Choose who this joke is for.',
+  })
+  expect(validate(valid, onelineRule, { ageRating: '' })).toHaveProperty('ageRating')
+})
+
+test('a chosen age rating, or no meta at all, adds no age-rating error', () => {
+  const valid: JokePayload = { ...emptyPayload('oneliner'), text: 'A complete joke.' }
+  expect(validate(valid, onelineRule, { ageRating: 'teen' })).toEqual({})
+  expect(validate(valid, onelineRule)).toEqual({})
+  expect(validate(valid, onelineRule, {})).toEqual({})
+})
+
+// ── knock-knock seeded blank lines (WP-20 r1b) ──
+
+test('knock: the seeded opener plus two blank lines is not 4 lines → "Add at least 4 lines."', () => {
+  const payload: JokePayload = { format: 'knock', text: '', setup: '', punchline: '', lines: ['Knock, knock.', "Who's there?", '', '  '], media: null }
+  expect(validate(payload, knockRule).lines).toBe('Add at least 4 lines.')
+})
+
+test('knock: four written lines pass', () => {
+  const payload: JokePayload = { format: 'knock', text: '', setup: '', punchline: '', lines: ['Knock, knock.', "Who's there?", 'Lettuce.', 'Lettuce who?'], media: null }
+  expect(validate(payload, knockRule).lines).toBeUndefined()
+})
+
+// ── D-14 text limits (QA-019) ──
+
+test('oneliner: 281 Armenian letters exceed max_text_chars 280; 280 pass', () => {
+  const rule: FormatRule = { ...onelineRule, constraints: { max_text_chars: 280 } }
+  const over: JokePayload = { ...emptyPayload('oneliner'), text: 'Հ'.repeat(281) }
+  expect(validate(over, rule).text).toBe('Keep the joke text to 280 characters or fewer (now 281).')
+  expect(validate({ ...over, text: 'Հ'.repeat(280) }, rule).text).toBeUndefined()
+})
+
+test('length caps count an emoji as one character, like the server', () => {
+  const rule: FormatRule = { ...onelineRule, constraints: { max_text_chars: 280 } }
+  const emoji: JokePayload = { ...emptyPayload('oneliner'), text: '😂'.repeat(280) }
+  expect(validate(emoji, rule).text).toBeUndefined()
+})
+
+test('setup: setup and punchline are capped separately', () => {
+  const rule: FormatRule = { ...setupRule, constraints: { max_setup_chars: 500, max_punchline_chars: 500 } }
+  const payload: JokePayload = { ...emptyPayload('setup'), setup: 'x'.repeat(501), punchline: 'y'.repeat(1200) }
+  const errors = validate(payload, rule)
+  expect(errors.setup).toBe('Keep the setup to 500 characters or fewer (now 501).')
+  expect(errors.punchline).toBe('Keep the punchline to 500 characters or fewer (now 1,200).')
 })

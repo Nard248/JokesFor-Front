@@ -10,6 +10,13 @@ export const FORMAT_SLUGS = ['oneliner', 'setup', 'knock', 'story', 'anti', 'obs
 
 export type SubmissionStatus = 'draft' | 'pending' | 'published' | 'rejected'
 
+/**
+ * What the Studio shows for a submission. A takedown leaves the submission at
+ * status 'published' and sets `isRemoved`, so 'removed' is derived on the
+ * client (see `displayStatus`) and never sent back to the API.
+ */
+export type SubmissionDisplayStatus = SubmissionStatus | 'removed'
+
 export interface Taxon {
   id: number
   slug: string
@@ -40,6 +47,10 @@ export interface FormatRule {
     max_lines?: number
     max_line_chars?: number
     min_text_words?: number
+    /** D-14 text limits, counted in Unicode code points (server: `len(str)`). */
+    max_text_chars?: number
+    max_setup_chars?: number
+    max_punchline_chars?: number
     min_media?: number
     max_media?: number
     media_kind?: string
@@ -90,6 +101,20 @@ export interface ContentDraft extends Omit<JokePayload, 'media'> {
   likes: number | null
   stats?: PublishedStats | null
   media: MediaAssetDTO[]
+  /** Id of the live/removed public joke once published; null before that. */
+  publishedJokeId?: number | null
+  /** True when the published joke was taken down by a moderator. */
+  isRemoved?: boolean
+  removedAt?: string | null
+  /** Statement-of-reasons slug from the takedown notice (a REPORT_REASONS value). */
+  removalReason?: string | null
+  /** Last moment the takedown can be appealed (removed_at + 14 days). */
+  appealDeadline?: string | null
+}
+
+/** Display status: 'removed' for a taken-down joke, else the API status. */
+export function displayStatus(d: Pick<ContentDraft, 'status' | 'isRemoved'>): SubmissionDisplayStatus {
+  return d.isRemoved ? 'removed' : d.status
 }
 
 /** DTO shapes from the backend (snake_case). */
@@ -116,6 +141,12 @@ export interface ContentDraftDTO {
   rejection_reason?: string
   stats?: PublishedStats | null
   media?: MediaAssetDTO[]
+  // Additive takedown fields (backend WP-11); absent on older APIs.
+  published_joke_id?: number | null
+  is_removed?: boolean
+  removed_at?: string | null
+  removal_reason?: string | null
+  appeal_deadline?: string | null
 }
 
 export interface CreateDraftBody {

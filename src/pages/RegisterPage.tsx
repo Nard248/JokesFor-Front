@@ -1,28 +1,32 @@
-import { useState, type FormEvent } from 'react'
-import { useNavigate, useLocation, Link } from 'react-router'
-import { ArrowLeft, ArrowRight, Eye, EyeOff } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { useNavigate, useLocation, useSearchParams, Link } from 'react-router'
+import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 import type { AxiosError } from 'axios'
 import { useRegister } from '@/features/auth'
 import { useUpdateIdentity } from '@/features/profile'
 import { getGoogleAuthUrl, stashSignupDob } from '@/features/auth/google-oauth'
 import { isAtLeast13 } from '@/features/consent/age'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
+import { useToast } from '@/components/ui/toast'
+import { Seo } from '@/lib/seo'
+import { safeReturnTo } from '@/lib/safeReturnTo'
 
 /**
- * RegisterPage — 2-step create-account, redesigned per
- * Docs/JokesFor/parts/flow-screens.jsx::RegisterScreen.
+ * RegisterPage — one-screen create-account (decision D-07, data
+ * minimisation), redesigned per Docs/JokesFor/parts/flow-screens.jsx.
  *
- * Step 1 (functional):  first name, handle, email, password.
- * Step 2 (mostly cosmetic): pronouns, "where you'll tell jokes", daily-joke
- *   checkbox. The backend's /auth/registration/ accepts only email +
- *   password; first_name and username (handle) are saved via PATCH /auth/user/
- *   on success. Pronouns and venue have no backend fields yet — clear TODO
- *   below for when the schema grows.
+ * Fields: first name (required, public, max 50), handle (optional), email,
+ * date of birth (required, starts empty), password. The backend's
+ * /auth/registration/ accepts only email + password + DOB; display name and
+ * handle are saved on the profile after the email code is confirmed. The old
+ * step 2 (pronouns, "where you'll tell jokes") was never sent anywhere and was
+ * removed; so was the "daily joke at 9:00 AM" push checkbox (UXR-015).
  *
- * Right pane: Hooked-loop infographic (Trigger / Action / Variable Reward /
- * Investment) — encoded brand psychology.
+ * Right pane: what a reader gets (search, read, share, write).
  *
- * On finish: register → patch user → navigate /flow (onboarding).
+ * returnTo (decision D-06): a safe local path (safeReturnTo) is carried to
+ * /verify-email so the new user lands back where they asked for an account,
+ * skipping onboarding. Without one: register → verify → /flow (onboarding).
  */
 
 interface RegistrationApiError {
@@ -34,137 +38,277 @@ interface RegistrationApiError {
   detail?: string
 }
 
-const PRONOUN_OPTIONS = [
-  { id: 'he/him', label: 'he/him' },
-  { id: 'she/her', label: 'she/her' },
-  { id: 'they/them', label: 'they/them' },
-] as const
-
-const VENUE_OPTIONS = [
-  { id: 'office', icon: '💼', label: 'Office / Slack' },
-  { id: 'irl', icon: '🍻', label: 'Friends / IRL' },
-  { id: 'group_chat', icon: '📲', label: 'Group chats' },
-  { id: 'stage', icon: '🎤', label: 'On stage' },
-] as const
-
-type PronounId = typeof PRONOUN_OPTIONS[number]['id']
-type VenueId = typeof VENUE_OPTIONS[number]['id']
-
 // Today (ISO 'YYYY-MM-DD') — caps the DOB picker to discourage future dates.
 const TODAY_ISO = new Date().toISOString().slice(0, 10)
 
 // Same COPPA copy the backend/email path returns for an under-13 rejection.
-const UNDER_13_MSG = 'You must be at least 13 years old to use Jokes For.'
+const UNDER_13_MSG = 'You must be at least 13 years old to use JokesFor.'
+
+// The public display name is capped at 50 characters (decision AUTH-4 text
+// limits; the profile serializer enforces the same bound).
+const NAME_MAX = 50
+
+/**
+ * Name + handle chosen at sign-up, kept in sessionStorage until the email
+ * code is confirmed so a reload of /verify-email does not lose them (the
+ * router state alone does not survive a hard refresh). Read and cleared by
+ * VerifyEmailPage.
+ */
+const PENDING_IDENTITY_KEY = 'jokesfor-pending-identity'
+
+function stashPendingIdentity(value: { email: string; firstName: string; handle: string }) {
+  try {
+    sessionStorage.setItem(PENDING_IDENTITY_KEY, JSON.stringify(value))
+  } catch {
+    // Storage unavailable (private mode quota): the router state still works.
+  }
+}
+
+// Fields in DOM order: the first invalid one receives focus on submit.
+type FieldKey = 'firstName' | 'handle' | 'email' | 'dob' | 'password'
+type FieldErrors = Partial<Record<FieldKey, string>>
+const FIELD_ORDER: FieldKey[] = ['firstName', 'handle', 'email', 'dob', 'password']
+type FocusTarget = FieldKey | 'alert'
+
+// Handles follow the server rule (jokes/identity.py: normalize_handle +
+// HANDLE_RE): trim, drop leading '@', lower-case, then 3–30 of [a-z0-9_].
+// Checking it here stops an invalid handle (e.g. Armenian letters) from being
+// rejected after sign-up, which used to drop the display name with it.
+const HANDLE_RE = /^[a-z0-9_]{3,30}$/
+const HANDLE_HINT = 'Use 3–30 letters a–z, numbers or _.'
+function normalizeHandle(value: string): string {
+  return value.trim().replace(/^@+/, '').toLowerCase()
+}
+
+// Mirror of the server's reserved list (jokes/identity.py RESERVED_HANDLES +
+// is_reserved_handle). Without it 'admin' passed sign-up and was refused only
+// after the email code, when the account silently became @user<id> (QA-018).
+const RESERVED_HANDLES = new Set([
+  'admin', 'administrator', 'support', 'help', 'moderator', 'mod', 'staff',
+  'root', 'system', 'api', 'team', 'security', 'official', 'jokesfor',
+  'jokesfor_official', 'me', 'settings', 'null', 'undefined', 'aua', 'aua_official',
+])
+function isReservedHandle(normalized: string): boolean {
+  return (
+    RESERVED_HANDLES.has(normalized) ||
+    normalized.startsWith('jokesfor') ||
+    normalized.replace(/_/g, '').startsWith('jokesfor')
+  )
+}
+const RESERVED_HINT = 'That handle is reserved. Please pick another one.'
+
+// Full-page redirect (Google OAuth). Kept outside the component so the React
+// compiler's immutability rule does not treat it as a render-time mutation.
+function redirectTo(url: string) {
+  window.location.href = url
+}
+
+// Local calendar date (YYYY-MM-DD). The future-DOB check is a typo guard only;
+// the age gate itself (>= 13) stays server-side and in isAtLeast13().
+function localTodayIso(): string {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
 
 export function RegisterPage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const [searchParams] = useSearchParams()
+  // Validated once: only a local path survives (D-06). Carried through OTP.
+  const returnTo = safeReturnTo(searchParams.get('returnTo'))
   const { isMobile } = useBreakpoint()
   const registerMutation = useRegister()
   const updateIdentity = useUpdateIdentity()
+  const { toast } = useToast()
 
   // A new user routed here from the login page's Google button lands with a
   // notice (they must sign up DOB-first — the spent code can't be reused).
   const routedNotice =
     (location.state as { notice?: string } | null)?.notice ?? null
 
-  // Step 1 fields
   const [firstName, setFirstName] = useState('')
   const [handle, setHandle] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [dob, setDob] = useState('')
-  const [dobError, setDobError] = useState<string | null>(null)
+  // Per-field errors, rendered under each input and linked with
+  // aria-describedby + aria-invalid (the DOB/age-gate message lives here too).
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
 
-  // Step 2 fields (cosmetic in iteration 2)
-  const [pronouns, setPronouns] = useState<PronounId | null>(null)
-  const [venue, setVenue] = useState<VenueId | null>(null)
-  const [dailyJoke, setDailyJoke] = useState(true)
-
-  const [step, setStep] = useState<1 | 2>(1)
-  const [error, setError] = useState<string | null>(null)
-
-  const validateStep1 = (): string | null => {
-    if (!firstName.trim()) return 'First name is required'
-    if (!email.trim()) return 'Email is required'
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'Please enter a valid email address'
-    if (password.length < 8) return 'Password must be at least 8 characters'
-    if (!dob) return 'Date of birth is required'
-    return null
+  const uid = useId()
+  const ids: Record<FieldKey, string> = {
+    firstName: `${uid}-first-name`,
+    handle: `${uid}-handle`,
+    email: `${uid}-email`,
+    dob: `${uid}-dob`,
+    password: `${uid}-password`,
   }
 
-  const handleNextFromStep1 = (e: FormEvent) => {
-    e.preventDefault()
-    const validationError = validateStep1()
-    if (validationError) {
-      setError(validationError)
-      return
+  // Focus is applied after the render that shows the target (e.g. the
+  // summary alert appearing after a server error).
+  const pendingFocus = useRef<FocusTarget | null>(null)
+  const alertRef = useRef<HTMLDivElement>(null)
+
+  // Summary alert for errors that belong to no single field.
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const target = pendingFocus.current
+    if (!target) return
+    pendingFocus.current = null
+    const el = target === 'alert' ? alertRef.current : document.getElementById(ids[target])
+    if (!el) return
+    el.focus({ preventScroll: true })
+    // jsdom has no scrollIntoView; real browsers centre the target so a phone
+    // keyboard or the sticky top of the page never hides it.
+    el.scrollIntoView?.({ block: 'center' })
+  })
+
+  const values: Record<FieldKey, string> = { firstName, handle, email, dob, password }
+
+  const validateField = (key: FieldKey, value: string): string | undefined => {
+    switch (key) {
+      case 'firstName':
+        if (!value.trim()) return 'Enter your first name.'
+        return value.trim().length > NAME_MAX ? `Use ${NAME_MAX} characters or fewer.` : undefined
+      case 'email':
+        if (!value.trim()) return 'Enter your email address.'
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
+          ? undefined
+          : 'Enter a valid email address, like you@example.com.'
+      case 'handle': {
+        // Optional: an empty handle keeps the default @user<id>.
+        const normalized = normalizeHandle(value)
+        if (!normalized) return undefined
+        if (!HANDLE_RE.test(normalized)) return HANDLE_HINT
+        return isReservedHandle(normalized) ? RESERVED_HINT : undefined
+      }
+      case 'password':
+        return value.length >= 8 ? undefined : 'Password must be at least 8 characters.'
+      case 'dob':
+        if (!value) return 'Enter your date of birth.'
+        return value > localTodayIso() ? "Date of birth can't be in the future." : undefined
+      default:
+        return undefined
     }
+  }
+
+  const setFieldValue = (key: FieldKey, setter: (v: string) => void) => (v: string) => {
+    setter(v)
+    if (fieldErrors[key]) setFieldErrors((prev) => ({ ...prev, [key]: undefined }))
+  }
+
+  // Validate on blur, but only once there is something to judge: tabbing
+  // through empty fields should not paint the form red.
+  const blurField = (key: FieldKey) => () => {
+    const value = values[key]
+    if (!value) return
+    setFieldErrors((prev) => ({ ...prev, [key]: validateField(key, value) }))
+  }
+
+  const showFieldErrors = (errs: FieldErrors): boolean => {
+    const first = FIELD_ORDER.find((k) => errs[k])
+    if (!first) return false
+    setFieldErrors(errs)
     setError(null)
-    setStep(2)
+    pendingFocus.current = first
+    return true
+  }
+
+  const isSubmitting = registerMutation.isPending || updateIdentity.isPending
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    if (isSubmitting) return
+    const errs: FieldErrors = {}
+    for (const key of FIELD_ORDER) {
+      const msg = validateField(key, values[key])
+      if (msg) errs[key] = msg
+    }
+    if (showFieldErrors(errs)) return
+    handleFinish()
   }
 
   const handleGoogleSignUp = () => {
     setError(null)
-    setDobError(null)
     // Google auth codes are single-use, so we must collect + validate DOB
     // BEFORE the OAuth redirect (same >=13 rule as the email path) and carry it
     // through sessionStorage — never a dob_required round-trip on a spent code.
     if (!dob) {
-      setDobError('Enter your date of birth first to continue with Google.')
+      showFieldErrors({ dob: 'Enter your date of birth first to continue with Google.' })
       return
     }
     if (!isAtLeast13(dob)) {
-      setDobError(UNDER_13_MSG)
+      showFieldErrors({ dob: UNDER_13_MSG })
       return
     }
     try {
+      // Build the URL first: if Google sign-in is unavailable it throws, and
+      // no DOB is left behind in sessionStorage.
+      const url = getGoogleAuthUrl(returnTo ?? '/flow')
       stashSignupDob(dob)
-      window.location.href = getGoogleAuthUrl('/flow')
+      redirectTo(url)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Google sign-in unavailable.')
+      pendingFocus.current = 'alert'
     }
   }
 
+  const verifyEmailHref = (address: string) =>
+    `/verify-email?email=${encodeURIComponent(address)}` +
+    (returnTo ? `&returnTo=${encodeURIComponent(returnTo)}` : '')
+
   const handleFinish = () => {
     setError(null)
-    setDobError(null)
+    setFieldErrors({})
     registerMutation.mutate(
       { email, password1: password, password2: password, date_of_birth: dob },
       {
         onSuccess: (data) => {
-          // Public identity from step 1 — applied via updateIdentity once a session
+          // Public identity — applied via updateIdentity once a session
           // exists (it needs auth). Computed up front so both modes use them.
-          const cleanHandle = handle.replace(/^@/, '').trim()
+          const cleanHandle = normalizeHandle(handle)
           const trimmedFirst = firstName.trim()
 
           // Gated mode (EMAIL_VERIFICATION_REQUIRED on): no session yet — the
-          // backend sent a code. Route to verification carrying the email (in the
-          // query, refresh-safe) plus the profile fields (nav state, best-effort)
-          // so they're applied after the code is confirmed — not silently dropped.
+          // backend sent a code. Route to verification carrying the email and
+          // the safe returnTo (in the query, refresh-safe) plus the profile
+          // fields (nav state, and sessionStorage so a reload keeps them) so
+          // they're applied after the code is confirmed — not silently dropped.
           // While the flag is off this branch never fires (tokens are returned).
           if (!('access' in data)) {
-            navigate(`/verify-email?email=${encodeURIComponent(data.email)}`, {
+            stashPendingIdentity({ email: data.email, firstName: trimmedFirst, handle: cleanHandle })
+            navigate(verifyEmailHref(data.email), {
               replace: true,
               state: { firstName: trimmedFirst, handle: cleanHandle },
             })
             return
           }
-          // Legacy mode (logged in): patch the username (handle without @) + first name.
-          // If this fails, we still navigate forward — user can fix in profile.
+          // Legacy mode (logged in): set the profile's display name and
+          // handle — separately, so a rejected handle (e.g. already taken)
+          // never drops the name with it (QA-004). A failure never blocks
+          // entry; the user is told where to fix it.
           // Profile fields, not auth_user: `username` is set to the full email
           // at registration and is not the public handle (see VerifyEmailPage).
-          const patch: { display_name?: string; handle?: string } = {}
-          if (trimmedFirst) patch.display_name = trimmedFirst
-          if (cleanHandle) patch.handle = cleanHandle
-          if (Object.keys(patch).length > 0) {
-            updateIdentity.mutate(patch, {
-              onSettled: () => navigate('/flow', { replace: true }),
-            })
-          } else {
-            navigate('/flow', { replace: true })
-          }
+          void (async () => {
+            if (trimmedFirst) {
+              try {
+                await updateIdentity.mutateAsync({ display_name: trimmedFirst })
+              } catch {
+                toast({ message: "We couldn't save your name — you can change it in Settings.", variant: 'error' })
+              }
+            }
+            if (cleanHandle) {
+              try {
+                await updateIdentity.mutateAsync({ handle: cleanHandle })
+              } catch {
+                toast({ message: "We couldn't set your handle — you can change it in Settings.", variant: 'error' })
+              }
+            }
+            navigate(returnTo ?? '/flow', { replace: true })
+          })()
         },
         onError: (err) => {
           const axiosError = err as AxiosError<RegistrationApiError>
@@ -173,21 +317,25 @@ export function RegisterPage() {
           // send. It's recoverable via Resend — route to the code screen with a
           // send-failed hint (the registered email is the form's `email`).
           if (axiosError.response?.status === 502) {
-            navigate(`/verify-email?email=${encodeURIComponent(email)}&sendFailed=1`, { replace: true })
+            stashPendingIdentity({ email, firstName: firstName.trim(), handle: normalizeHandle(handle) })
+            navigate(`${verifyEmailHref(email)}&sendFailed=1`, {
+              replace: true,
+              state: { firstName: firstName.trim(), handle: normalizeHandle(handle) },
+            })
             return
           }
-          if (data?.date_of_birth) {
-            setDobError(data.date_of_birth[0])
-            setStep(1)
-            return // do NOT navigate; the under-13 block stops here
-          }
-          if (data?.non_field_errors) setError(data.non_field_errors[0])
-          else if (data?.email) setError(`Email: ${data.email[0]}`)
-          else if (data?.password1) setError(`Password: ${data.password1[0]}`)
-          else if (data?.password2) setError(`Password: ${data.password2[0]}`)
-          else if (data?.detail) setError(data.detail)
-          else setError('Unable to create account. Please try again.')
-          setStep(1) // Send back to fields so user can fix
+          // A field-level error (duplicate email, weak password, under-13 DOB)
+          // is shown under its field, which receives focus; anything else
+          // goes to the summary alert, which is focused instead.
+          // The under-13 block never navigates.
+          const serverErrs: FieldErrors = {}
+          if (data?.date_of_birth) serverErrs.dob = data.date_of_birth[0]
+          if (data?.email) serverErrs.email = data.email[0]
+          const pwErr = data?.password1 ?? data?.password2
+          if (pwErr) serverErrs.password = pwErr[0]
+          if (showFieldErrors(serverErrs)) return
+          setError(data?.non_field_errors?.[0] ?? data?.detail ?? 'Unable to create account. Please try again.')
+          pendingFocus.current = 'alert'
         },
       },
     )
@@ -195,6 +343,12 @@ export function RegisterPage() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#FBFAF7', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(0, 1.1fr) minmax(0, 1fr)' }}>
+      {/* A specific page title (A11Y-014), like /login. */}
+      <Seo
+        title="Create your account · JokesFor"
+        description="Create a free JokesFor account to save jokes, follow creators and write your own."
+        canonicalPath="/register"
+      />
       {/* ── Left: form pane ────────────────────────────────────── */}
       <div style={{ padding: 'clamp(48px, 6vw, 72px) clamp(32px, 6vw, 88px)', display: 'flex', flexDirection: 'column', justifyContent: isMobile ? 'flex-start' : 'center', minHeight: '100vh' }}>
         <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: '#1A1A1A' }}>
@@ -205,9 +359,9 @@ export function RegisterPage() {
         </Link>
 
         <span className="eyebrow-mono" style={{ marginTop: 36, display: 'block' }}>
-          Step {step} of 2 · Create account
+          Create account
         </span>
-        <h2
+        <h1
           style={{
             marginTop: 8,
             fontFamily: 'var(--font-display)',
@@ -218,25 +372,11 @@ export function RegisterPage() {
             lineHeight: 1.05,
           }}
         >
-          {step === 1 ? (
-            <>
-              Build a <em className="wink">funny</em> account.
-            </>
-          ) : (
-            <>
-              A few things, <em className="wink">then jokes.</em>
-            </>
-          )}
-        </h2>
+          Build a <em className="wink">funny</em> account.
+        </h1>
         <p style={{ marginTop: 8, fontSize: 18, color: '#52525B' }}>
-          {step === 1 ? 'Two quick questions, then we hand you the keys.' : "We'll personalize the daily joke around these."}
+          Create your account. It takes a minute.
         </p>
-
-        {/* Progress */}
-        <div style={{ marginTop: 32, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          <div style={{ height: 4, borderRadius: 2, background: step >= 1 ? '#6A1CF6' : '#E9E8E7' }} />
-          <div style={{ height: 4, borderRadius: 2, background: step >= 2 ? '#6A1CF6' : '#E9E8E7' }} />
-        </div>
 
         {routedNotice && !error && (
           <div
@@ -257,7 +397,9 @@ export function RegisterPage() {
 
         {error && (
           <div
+            ref={alertRef}
             role="alert"
+            tabIndex={-1}
             style={{
               marginTop: 24,
               padding: 14,
@@ -272,214 +414,161 @@ export function RegisterPage() {
           </div>
         )}
 
-        {step === 1 ? (
-          <form onSubmit={handleNextFromStep1} style={{ marginTop: 28, display: 'flex', flexDirection: 'column', gap: 18 }}>
-            {/* Google sign-up shortcut */}
-            <button
-              type="button"
-              onClick={handleGoogleSignUp}
-              style={{
-                height: 52,
-                borderRadius: 9999,
-                border: '1px solid #E9E8E7',
-                background: '#fff',
-                color: '#1A1A1A',
-                fontFamily: 'var(--font-sans)',
-                fontWeight: 600,
-                fontSize: 14,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 10,
-              }}
-            >
-              <GoogleIcon /> Continue with Google
-            </button>
+        {/* noValidate: our inline, field-linked messages replace the native
+            bubbles (iOS Safari shows none, so a future DOB failed silently). */}
+        <form noValidate onSubmit={handleSubmit} style={{ marginTop: 28, display: 'flex', flexDirection: 'column', gap: 18 }}>
+          {/* Google sign-up shortcut */}
+          <button
+            type="button"
+            onClick={handleGoogleSignUp}
+            style={{
+              height: 52,
+              borderRadius: 9999,
+              border: '1px solid #E9E8E7',
+              background: '#fff',
+              color: '#1A1A1A',
+              fontFamily: 'var(--font-sans)',
+              fontWeight: 600,
+              fontSize: 14,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 10,
+            }}
+          >
+            <GoogleIcon /> Continue with Google
+          </button>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14, color: '#6B7280', fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: '0.22em' }}>
-              <div style={{ flex: 1, height: 1, background: '#E9E8E7' }} />
-              OR
-              <div style={{ flex: 1, height: 1, background: '#E9E8E7' }} />
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, color: '#6B7280', fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: '0.22em' }}>
+            <div style={{ flex: 1, height: 1, background: '#E9E8E7' }} />
+            OR
+            <div style={{ flex: 1, height: 1, background: '#E9E8E7' }} />
+          </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14 }}>
-              <FormField label="First name">
-                <FlowInput value={firstName} onChange={setFirstName} placeholder="Alex" autoFocus />
-              </FormField>
-              <FormField label="Display handle">
-                <FlowInput value={handle} onChange={setHandle} placeholder="@alexq" />
-              </FormField>
-            </div>
-            <FormField label="Email">
-              <FlowInput value={email} onChange={setEmail} placeholder="you@studio.com" type="email" autoComplete="email" />
-            </FormField>
-            <FormField label="Date of birth" htmlFor="dob">
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14 }}>
+            <FormField label="First name" htmlFor={ids.firstName} error={fieldErrors.firstName}>
               <FlowInput
-                id="dob"
-                name="date_of_birth"
-                value={dob}
-                onChange={(v) => { setDob(v); if (dobError) setDobError(null) }}
-                type="date"
-                max={TODAY_ISO}
-                autoComplete="bday"
-                aria-describedby={dobError ? 'dob-error' : undefined}
+                id={ids.firstName}
+                value={firstName}
+                onChange={setFieldValue('firstName', setFirstName)}
+                onBlur={blurField('firstName')}
+                error={fieldErrors.firstName}
+                placeholder="Alex"
+                autoComplete="given-name"
+                maxLength={NAME_MAX}
+                autoFocus
               />
-              {dobError && (
-                <p id="dob-error" role="alert" style={{ fontSize: 12, color: '#A02B16', marginTop: 6 }}>{dobError}</p>
-              )}
             </FormField>
-            <FormField label="Password">
-              <div style={{ position: 'relative' }}>
-                <FlowInput
-                  value={password}
-                  onChange={setPassword}
-                  placeholder="At least 8 characters"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((s) => !s)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  style={{
-                    position: 'absolute',
-                    right: 14,
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    background: 'none',
-                    border: 'none',
-                    color: '#52525B',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-              <PasswordStrength value={password} />
-            </FormField>
-
-            <button type="submit" className="btn-flow-primary" style={{ height: 52, marginTop: 12 }}>
-              Continue <ArrowRight size={16} />
-            </button>
-          </form>
-        ) : (
-          <div style={{ marginTop: 28, display: 'flex', flexDirection: 'column', gap: 18 }}>
-            <FormField label="What do we call you in jokes?">
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginTop: 6 }}>
-                {PRONOUN_OPTIONS.map((p) => {
-                  const on = pronouns === p.id
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setPronouns(p.id)}
-                      aria-pressed={on}
-                      style={{
-                        height: 44,
-                        borderRadius: 9999,
-                        background: on ? '#6A1CF6' : 'transparent',
-                        color: on ? '#fff' : '#1A1A1A',
-                        border: on ? 'none' : '1px solid #E9E8E7',
-                        fontSize: 13,
-                        fontFamily: 'var(--font-sans)',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {p.label}
-                    </button>
-                  )
-                })}
-              </div>
-            </FormField>
-
-            <FormField label="Where will you tell these jokes most?">
-              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 10, marginTop: 6 }}>
-                {VENUE_OPTIONS.map((v) => {
-                  const on = venue === v.id
-                  return (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => setVenue(v.id)}
-                      aria-pressed={on}
-                      style={{
-                        padding: 14,
-                        borderRadius: 12,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 10,
-                        background: on ? '#F2E9FF' : '#fff',
-                        border: `1px solid ${on ? '#6A1CF6' : '#E9E8E7'}`,
-                        color: '#1A1A1A',
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                      }}
-                    >
-                      <span style={{ fontSize: 22 }}>{v.icon}</span>
-                      <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>{v.label}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            </FormField>
-
-            <label
-              style={{
-                padding: 14,
-                border: '1px solid #E9E8E7',
-                borderRadius: 12,
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: 12,
-                background: '#FBFAF7',
-                cursor: 'pointer',
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={dailyJoke}
-                onChange={(e) => setDailyJoke(e.target.checked)}
-                style={{ marginTop: 3 }}
+            <FormField label="Display handle" htmlFor={ids.handle} error={fieldErrors.handle}>
+              <FlowInput
+                id={ids.handle}
+                value={handle}
+                onChange={setFieldValue('handle', setHandle)}
+                onBlur={blurField('handle')}
+                error={fieldErrors.handle}
+                placeholder="@alexq"
+                autoComplete="username"
               />
-              <div>
-                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>
-                  Send me the daily joke at 9:00 AM
-                </div>
-                <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>
-                  One push, one notification — no spam, ever.
-                </div>
-              </div>
-            </label>
-
-            <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-              <button type="button" className="btn-flow-ghost" onClick={() => setStep(1)} style={{ height: 52 }}>
-                <ArrowLeft size={14} /> Back
-              </button>
+            </FormField>
+          </div>
+          <FormField label="Email" htmlFor={ids.email} error={fieldErrors.email}>
+            <FlowInput
+              id={ids.email}
+              value={email}
+              onChange={setFieldValue('email', setEmail)}
+              onBlur={blurField('email')}
+              error={fieldErrors.email}
+              placeholder="you@studio.com"
+              type="email"
+              autoComplete="email"
+            />
+          </FormField>
+          <FormField label="Date of birth" htmlFor={ids.dob} error={fieldErrors.dob}>
+            <FlowInput
+              id={ids.dob}
+              name="date_of_birth"
+              value={dob}
+              onChange={setFieldValue('dob', setDob)}
+              onBlur={blurField('dob')}
+              error={fieldErrors.dob}
+              type="date"
+              max={TODAY_ISO}
+              autoComplete="bday"
+            />
+          </FormField>
+          <FormField label="Password" htmlFor={ids.password} error={fieldErrors.password}>
+            <div style={{ position: 'relative' }}>
+              <FlowInput
+                id={ids.password}
+                value={password}
+                onChange={setFieldValue('password', setPassword)}
+                onBlur={blurField('password')}
+                error={fieldErrors.password}
+                placeholder="At least 8 characters"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                // Room for the 44px toggle so typed text never runs under it.
+                style={{ paddingRight: 48 }}
+              />
+              {/* 44x44 touch target (MOB-005); the icon stays 16px. */}
               <button
                 type="button"
-                onClick={handleFinish}
-                disabled={registerMutation.isPending || updateIdentity.isPending}
-                className="btn-flow-primary"
-                style={{ height: 52, flex: 1 }}
+                onClick={() => setShowPassword((s) => !s)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                style={{
+                  position: 'absolute',
+                  right: 2,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  width: 44,
+                  height: 44,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: 0,
+                  borderRadius: 10,
+                  background: 'none',
+                  border: 'none',
+                  color: '#52525B',
+                  cursor: 'pointer',
+                }}
               >
-                {registerMutation.isPending || updateIdentity.isPending
-                  ? 'Creating…'
-                  : 'Create account & start setup'}
-                {!(registerMutation.isPending || updateIdentity.isPending) && <ArrowRight size={16} />}
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
-          </div>
-        )}
+            <PasswordStrength value={password} />
+          </FormField>
 
-        <p style={{ fontSize: 12, color: '#6B7280', marginTop: 18, textAlign: 'center', maxWidth: 480 }}>
-          By signing up you agree to our <Link to="/terms" style={{ color: '#6A1CF6' }}>Terms</Link> and{' '}
-          <Link to="/privacy" style={{ color: '#6A1CF6' }}>Privacy</Link>. We never sell your data. We do sell jokes.
+          <button
+            type="submit"
+            className="btn-flow-primary"
+            style={{ height: 52, marginTop: 12 }}
+            disabled={isSubmitting}
+            // Keep focus in the field on press: its blur validation would
+            // otherwise insert an error above this button between pointer
+            // down and up, shifting it so the click (and the submit, with its
+            // focus-the-first-invalid-field step) never happened.
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            {isSubmitting ? 'Creating…' : 'Create account'}
+            {!isSubmitting && <ArrowRight size={16} />}
+          </button>
+        </form>
+
+        {/* A11Y-011 / VIS-009: 14px, secondary text colour, and underlined
+            links so they are not told apart by colour alone. */}
+        <p style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--color-text-secondary)', marginTop: 18, textAlign: 'center', maxWidth: 480 }}>
+          By signing up you agree to our{' '}
+          <Link to="/terms" style={{ color: '#6A1CF6', textDecoration: 'underline', textUnderlineOffset: 2 }}>Terms</Link> and{' '}
+          <Link to="/privacy" style={{ color: '#6A1CF6', textDecoration: 'underline', textUnderlineOffset: 2 }}>Privacy</Link>. We never sell your data.
         </p>
         <p style={{ textAlign: 'center', fontSize: 14, color: '#52525B', marginTop: 14 }}>
           Already in?{' '}
-          <Link to="/login" style={{ color: '#6A1CF6', fontWeight: 700, textDecoration: 'none' }}>
+          <Link
+            to={returnTo ? `/login?returnTo=${encodeURIComponent(returnTo)}` : '/login'}
+            style={{ color: '#6A1CF6', fontWeight: 700, textDecoration: 'none' }}
+          >
             Sign in →
           </Link>
         </p>
@@ -503,10 +592,10 @@ export function RegisterPage() {
 
 function RegisterRightPane() {
   const stages = [
-    { num: 1, eyebrow: '9:00 AM · Trigger', body: 'A push arrives. Today\'s joke is ready.', bg: '#6A1CF6', fg: '#fff' },
-    { num: 2, eyebrow: 'One tap · Action', body: 'Open. Read. Save in 8 seconds flat.', bg: '#CAFD00', fg: '#3A4A00' },
-    { num: 3, eyebrow: 'Variable reward', body: "You don't know which joke — that's the point.", bg: '#FFC965', fg: '#5F4200' },
-    { num: 4, eyebrow: 'Streak grows · Investment', body: "Your taste compounds. Tomorrow's joke is more 'you'.", bg: '#1A1A1A', fg: '#CAFD00' },
+    { num: 1, eyebrow: 'Search', body: 'Find a joke for the moment — a toast, a class, a group chat.', bg: '#6A1CF6', fg: '#fff' },
+    { num: 2, eyebrow: 'Read', body: 'Reveal punchlines, react, and save the ones that land.', bg: '#CAFD00', fg: '#3A4A00' },
+    { num: 3, eyebrow: 'Share', body: 'Send a joke to a friend with one link.', bg: '#FFC965', fg: '#5F4200' },
+    { num: 4, eyebrow: 'Write', body: 'Post your own jokes and see how readers react.', bg: '#1A1A1A', fg: '#CAFD00' },
   ]
 
   return (
@@ -549,7 +638,7 @@ function RegisterRightPane() {
           position: 'relative',
         }}
       >
-        One ritual. <em className="wink">Three taps.</em>
+        Find it. <em className="wink">Share it.</em>
       </h3>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, position: 'relative', marginTop: 8 }}>
         {stages.map((s) => (
@@ -590,7 +679,6 @@ function RegisterRightPane() {
                   fontSize: 10,
                   letterSpacing: '0.22em',
                   textTransform: 'uppercase',
-                  opacity: 0.7,
                 }}
               >
                 {s.eyebrow}
@@ -610,7 +698,21 @@ function RegisterRightPane() {
 // Atoms
 // ──────────────────────────────────────────────────────────────────────────
 
-function FormField({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) {
+// Each field's error <p> id is derived from its input id, so the input can
+// point at it with aria-describedby while the error shows.
+const errorIdFor = (inputId: string) => `${inputId}-error`
+
+function FormField({
+  label,
+  htmlFor,
+  error,
+  children,
+}: {
+  label: string
+  htmlFor?: string
+  error?: string
+  children: React.ReactNode
+}) {
   return (
     <div>
       <label
@@ -627,6 +729,11 @@ function FormField({ label, htmlFor, children }: { label: string; htmlFor?: stri
         {label}
       </label>
       {children}
+      {error && htmlFor && (
+        <p id={errorIdFor(htmlFor)} style={{ fontSize: 14, color: '#A02B16', marginTop: 6 }}>
+          {error}
+        </p>
+      )}
     </div>
   )
 }
@@ -634,30 +741,38 @@ function FormField({ label, htmlFor, children }: { label: string; htmlFor?: stri
 interface FlowInputProps {
   value: string
   onChange: (v: string) => void
+  onBlur?: () => void
   placeholder?: string
   type?: string
   autoComplete?: string
   autoFocus?: boolean
   max?: string
-  id?: string
+  maxLength?: number
+  id: string
   name?: string
-  'aria-describedby'?: string
+  /** When set, the input is aria-invalid and described by its error text. */
+  error?: string
+  style?: CSSProperties
 }
 
-function FlowInput({ value, onChange, placeholder, type = 'text', autoComplete, autoFocus, max, id, name, 'aria-describedby': ariaDescribedby }: FlowInputProps) {
+function FlowInput({ value, onChange, onBlur, placeholder, type = 'text', autoComplete, autoFocus, max, maxLength, id, name, error, style }: FlowInputProps) {
   return (
     <input
       id={id}
       name={name}
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      onBlur={onBlur}
       placeholder={placeholder}
       type={type}
       max={max}
+      maxLength={maxLength}
       autoComplete={autoComplete}
       autoFocus={autoFocus}
-      aria-describedby={ariaDescribedby}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error ? errorIdFor(id) : undefined}
       className="flow-input"
+      style={style}
     />
   )
 }
@@ -674,7 +789,8 @@ function PasswordStrength({ value }: { value: string }) {
           <div key={i} style={{ flex: 1, height: 4, borderRadius: 2, background: c }} />
         ))}
       </div>
-      <p style={{ fontSize: 12, color: '#6B7280', marginTop: 6 }}>{strengthLabel(score)}</p>
+      {/* COPY-005: no verdict ("Weak.") until there is a password to judge. */}
+      {value && <p style={{ fontSize: 12, color: '#6B7280', marginTop: 6 }}>{strengthLabel(score)}</p>}
     </>
   )
 }
@@ -714,6 +830,7 @@ function RegisterStyles() {
         outline: none; transition: box-shadow 0.12s ease, border-color 0.12s ease;
       }
       .flow-input:focus { border-color: #6A1CF6; box-shadow: 0 0 0 4px #F2E9FF; }
+      .flow-input[aria-invalid='true'] { border-color: #A02B16; }
       .btn-flow-primary {
         height: 48px; padding: 0 24px; border: 0; border-radius: 9999px;
         font-family: var(--font-sans); font-weight: 700; font-size: 15px;
@@ -723,14 +840,6 @@ function RegisterStyles() {
       }
       .btn-flow-primary:hover { background: #5D00E4; }
       .btn-flow-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-      .btn-flow-ghost {
-        padding: 0 16px; border: 1px solid #E9E8E7; border-radius: 9999px;
-        font-family: var(--font-sans); font-weight: 600; font-size: 13px;
-        background: transparent; color: #1A1A1A; cursor: pointer;
-        display: inline-flex; align-items: center; gap: 6px;
-        transition: background 0.12s ease;
-      }
-      .btn-flow-ghost:hover { background: #F4F2EE; }
     `}</style>
   )
 }

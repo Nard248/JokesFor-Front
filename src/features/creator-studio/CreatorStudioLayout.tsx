@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Sparkles } from 'lucide-react'
 import { FlowAppShell } from '@/components/FlowAppShell'
@@ -65,48 +65,95 @@ function PlanBadge() {
   )
 }
 
+/** Which edges of the tab scroller hide more tabs (drives the edge fades). */
+function useOverflowEdges() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [edges, setEdges] = useState({ start: false, end: false })
+  const measure = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    const start = el.scrollLeft > 1
+    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+    setEdges((current) => (current.start === start && current.end === end ? current : { start, end }))
+  }, [])
+  useEffect(() => {
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [measure])
+  return { ref, edges, measure }
+}
+
 function StudioTabs({ section }: { section: StudioSection }) {
   const { features, isLoading } = useCreatorPlan()
+  const { ref: scrollerRef, edges, measure } = useOverflowEdges()
+  // On a phone the bar overflows: bring the current section into view so the
+  // creator can see where they are (VIS-008). Only the scroller moves; the
+  // page never scrolls vertically for this.
+  useEffect(() => {
+    const scroller = scrollerRef.current
+    const current = scroller?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!scroller || !current || scroller.scrollWidth <= scroller.clientWidth) return
+    const box = scroller.getBoundingClientRect()
+    const tab = current.getBoundingClientRect()
+    const offset = tab.left + tab.width / 2 - (box.left + box.width / 2)
+    if (Math.abs(offset) > 1) scroller.scrollBy?.({ left: offset, behavior: 'instant' })
+    measure()
+  }, [section, scrollerRef, measure])
   return (
     <nav aria-label="Creator Studio sections" className="mb-8 min-w-0">
-      {/* The scroller is the only horizontally-overflowing box: the page itself
-          never scrolls sideways at 375px. */}
-      <div className="overflow-x-auto rounded-full border border-border-light bg-white p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <ul className="m-0 flex w-max min-w-full list-none gap-1 p-0">
-          {STUDIO_TABS.map((tab) => {
-            const current = tab.id === section
-            const locked = !isLoading && tab.proFeature !== undefined && !features[tab.proFeature]
-            return (
-              <li key={tab.id} className="flex-1">
-                <Link
-                  to={tab.to}
-                  aria-current={current ? 'page' : undefined}
-                  data-testid={`studio-tab-${tab.id}`}
-                  className={cn(
-                    'relative inline-flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm no-underline transition-colors',
-                    current
-                      ? 'bg-flow-ink font-bold text-white'
-                      : 'font-semibold text-text-secondary hover:bg-purple-tint hover:text-[#6A1CF6]',
-                  )}
-                >
-                  {tab.label}
-                  {locked && (
-                    <>
-                      <span
-                        aria-hidden="true"
-                        data-testid={`studio-pro-pill-${tab.id}`}
-                        className="rounded-full bg-lime px-1.5 py-px text-[10px] font-bold uppercase leading-4 tracking-[0.06em] text-lime-dark"
-                      >
-                        Pro
-                      </span>
-                      <span className="sr-only">(Creator Pro)</span>
-                    </>
-                  )}
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
+      <div className="relative">
+        {/* The scroller is the only horizontally-overflowing box: the page itself
+            never scrolls sideways at 375px. */}
+        <div
+          ref={scrollerRef}
+          data-testid="studio-tabs-scroller"
+          onScroll={measure}
+          className="overflow-x-auto rounded-full border border-border-light bg-white p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          <ul className="m-0 flex w-max min-w-full list-none gap-1 p-0">
+            {STUDIO_TABS.map((tab) => {
+              const current = tab.id === section
+              const locked = !isLoading && tab.proFeature !== undefined && !features[tab.proFeature]
+              return (
+                <li key={tab.id} className="flex-1">
+                  <Link
+                    to={tab.to}
+                    aria-current={current ? 'page' : undefined}
+                    data-testid={`studio-tab-${tab.id}`}
+                    className={cn(
+                      'relative inline-flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm no-underline transition-colors',
+                      current
+                        ? 'bg-flow-ink font-bold text-white'
+                        : 'font-semibold text-text-secondary hover:bg-purple-tint hover:text-[#6A1CF6]',
+                    )}
+                  >
+                    {tab.label}
+                    {locked && (
+                      <>
+                        <span
+                          aria-hidden="true"
+                          data-testid={`studio-pro-pill-${tab.id}`}
+                          className="rounded-full bg-lime px-1.5 py-px text-[10px] font-bold uppercase leading-4 tracking-[0.06em] text-lime-dark"
+                        >
+                          Pro
+                        </span>
+                        <span className="sr-only">(Creator Pro)</span>
+                      </>
+                    )}
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+        {/* Edge fades say "more tabs this way" while the bar overflows. */}
+        {edges.start && (
+          <span aria-hidden="true" data-testid="studio-tabs-fade-start" className="pointer-events-none absolute inset-y-px left-px w-10 rounded-l-full bg-gradient-to-r from-white to-transparent" />
+        )}
+        {edges.end && (
+          <span aria-hidden="true" data-testid="studio-tabs-fade-end" className="pointer-events-none absolute inset-y-px right-px w-10 rounded-r-full bg-gradient-to-l from-white to-transparent" />
+        )}
       </div>
     </nav>
   )

@@ -12,12 +12,11 @@ export const SITE_URL = 'https://jokesforfront.web.app'
 export const SITE_NAME = 'JokesFor'
 
 /**
- * Default social preview image. No dedicated 1200×630 raster OG image exists
- * yet in public/ — this SVG banner is the closest available brand asset.
- * Some crawlers (notably Twitter/X) don't render SVG previews; swap this for
- * a proper PNG/JPG export when one exists.
+ * Default social preview image: a 1200×630 PNG rendered from
+ * public/Logos/banner_purple.svg (crawlers such as WhatsApp, Telegram and
+ * Twitter/X do not render SVG previews). index.html's static tags use it too.
  */
-export const DEFAULT_OG_IMAGE = `${SITE_URL}/Logos/banner_purple.svg`
+export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-default.png`
 
 export const DEFAULT_DESCRIPTION =
   "Discover hand-picked jokes every morning — setups, one-liners, stories and more. Reveal the punchline, save your favorites, and follow real comedians."

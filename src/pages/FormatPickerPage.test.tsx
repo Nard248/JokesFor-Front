@@ -79,6 +79,8 @@ describe('FormatPickerPage', () => {
     const backLinks = screen.getAllByRole('link')
     const backLink = backLinks.find((l) => l.getAttribute('href') === '/create')
     expect(backLink).toBeDefined()
+    // A 44px target like the editor's Back link, not a 21px text line (rule 3.2).
+    expect(backLink).toHaveStyle({ minHeight: '44px' })
   })
 
   it('shows skeleton tiles while loading', () => {
@@ -166,5 +168,53 @@ describe('FormatPickerPage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('editor-page').textContent).toBe('/create/new/oneliner?theme=puns')
     })
+  })
+
+  // UXC-018: the catalog arrives alphabetical; One-liner must lead, media last.
+  it('orders tiles One-liner first, text formats before media, whatever the catalog order', () => {
+    const rule = (id: number, slug: string, name: string): FormatRule => ({
+      id, slug: slug as FormatRule['slug'], name, description: '', required_fields: [], forbidden_fields: [], constraints: {},
+    })
+    // Alphabetical by name, as the API serves it.
+    mockUseFormats.mockReturnValue({
+      data: [
+        rule(5, 'anti', 'Anti-joke'),
+        rule(9, 'audio', 'Audio'),
+        rule(7, 'image', 'Image'),
+        rule(3, 'knock', 'Knock-knock'),
+        rule(6, 'observ', 'Observational'),
+        rule(1, 'oneliner', 'One-liner'),
+        rule(2, 'setup', 'Setup → Punchline'),
+        rule(4, 'story', 'Story'),
+        rule(8, 'video', 'Video'),
+      ],
+      isLoading: false,
+      isError: false,
+    })
+
+    const Wrapper = makeWrapper()
+    render(<FormatPickerPage />, { wrapper: Wrapper })
+
+    const tiles = screen.getAllByRole('button').filter((b) => b.getAttribute('tabindex') === '0')
+    const names = tiles.map((t) => t.querySelector('div > div > div')?.textContent)
+    expect(names).toEqual([
+      'One-liner',
+      'Setup → Punchline',
+      'Knock-knock',
+      'Story',
+      'Observational',
+      'Anti-joke',
+      'Image',
+      'Video',
+      'Audio',
+    ])
+  })
+
+  it('puts One-liner first in the error fallback too', () => {
+    mockUseFormats.mockReturnValue({ data: undefined, isLoading: false, isError: true })
+    const Wrapper = makeWrapper()
+    render(<FormatPickerPage />, { wrapper: Wrapper })
+    const tiles = screen.getAllByRole('button').filter((b) => b.getAttribute('tabindex') === '0')
+    expect(tiles[0]).toHaveTextContent('One-liner')
   })
 })

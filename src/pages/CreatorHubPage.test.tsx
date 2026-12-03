@@ -6,7 +6,7 @@
  */
 import React from 'react'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
@@ -109,6 +109,34 @@ describe('CreatorHubPage', () => {
     expect(screen.getByRole('tab', { name: /pending/i })).toBeDefined()
     expect(screen.getByRole('tab', { name: /published/i })).toBeDefined()
     expect(screen.getByRole('tab', { name: /rejected/i })).toBeDefined()
+  })
+
+  it('counts a taken-down joke under Removed, not Published (UXC-004)', () => {
+    mockUseDrafts.mockReturnValue({
+      data: [
+        ...SEED_DRAFTS,
+        makeDraft({ id: 4, status: 'published', text: 'Taken down joke.', isRemoved: true, publishedJokeId: 11481 }),
+      ],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    })
+    const Wrapper = makeWrapper()
+    render(<CreatorHubPage />, { wrapper: Wrapper })
+
+    expect(screen.getByRole('tab', { name: /published/i })).toHaveTextContent('1')
+    const removedTab = screen.getByRole('tab', { name: /removed/i })
+    expect(removedTab).toHaveTextContent('1')
+    fireEvent.click(screen.getByRole('tab', { name: /published/i }))
+    expect(screen.queryByText('Taken down joke.')).toBeNull()
+    fireEvent.click(removedTab)
+    expect(screen.getByText('Taken down joke.')).toBeDefined()
+  })
+
+  it('shows no Removed tab when nothing was taken down', () => {
+    const Wrapper = makeWrapper()
+    render(<CreatorHubPage />, { wrapper: Wrapper })
+    expect(screen.queryByRole('tab', { name: /removed/i })).toBeNull()
   })
 
   it('renders inside Creator Studio as "Overview" with a "New joke" action', () => {

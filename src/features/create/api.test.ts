@@ -1,5 +1,6 @@
 import { fromDTO, toPatchBody } from './api'
 import type { ContentDraftDTO } from './types'
+import { displayStatus } from './types'
 
 const baseDTO: ContentDraftDTO = {
   id: 10,
@@ -137,5 +138,33 @@ describe('country metadata round-trip', () => {
     expect(draft.countries).toEqual(['ES', 'FR'])
     expect(toPatchBody({ language: draft.language, countries: draft.countries })).toEqual({ language: 'es', countries: ['ES', 'FR'] })
     expect(toPatchBody({ countries: [] })).toEqual({ countries: [] })
+  })
+})
+
+describe('takedown status (UXC-004)', () => {
+  test('maps the additive removal fields from the server', () => {
+    const draft = fromDTO({
+      ...baseDTO,
+      status: 'published',
+      published_joke_id: 11479,
+      is_removed: true,
+      removed_at: '2026-12-02T10:00:00Z',
+      removal_reason: 'harassment',
+      appeal_deadline: '2026-12-16T10:00:00Z',
+    })
+    expect(draft.publishedJokeId).toBe(11479)
+    expect(draft.isRemoved).toBe(true)
+    expect(draft.removedAt).toBe('2026-12-02T10:00:00Z')
+    expect(draft.removalReason).toBe('harassment')
+    expect(draft.appealDeadline).toBe('2026-12-16T10:00:00Z')
+    expect(displayStatus(draft)).toBe('removed')
+  })
+
+  test('an API without the fields reads as not removed', () => {
+    const draft = fromDTO({ ...baseDTO, status: 'published' })
+    expect(draft.isRemoved).toBe(false)
+    expect(draft.publishedJokeId).toBeNull()
+    expect(draft.appealDeadline).toBeNull()
+    expect(displayStatus(draft)).toBe('published')
   })
 })

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -46,5 +46,86 @@ describe('ConsentBanner space reservation', () => {
     expect(
       document.documentElement.style.getPropertyValue('--consent-h'),
     ).toBe('0px')
+  })
+})
+
+// MOB-007 / MOB-006: on phones the banner took 142-163px (a third of a small
+// screen) because its long copy pushed the buttons onto a second row, and the
+// buttons were 39px tall. Below 640px it is now one sentence beside 44px
+// buttons; it must keep publishing --consent-h for the shell and the tab bar.
+function setViewport(mobile: boolean) {
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    // useBreakpoint asks for `(max-width: 639.98px)` (mobile) and
+    // `(min-width: 1024px)` (desktop).
+    matches: query.includes('max-width') ? mobile : !mobile,
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }))
+}
+
+describe('ConsentBanner compact phone layout', () => {
+  afterEach(() => {
+    // @ts-expect-error -- remove the stub so other tests get the desktop default.
+    delete window.matchMedia
+  })
+
+  it('keeps the buttons on the copy row with 44px targets on phones', () => {
+    setViewport(true)
+    render(<ConsentBanner />)
+
+    const banner = screen.getByRole('region', { name: 'Cookie consent' })
+    expect(banner.style.flexWrap).not.toBe('wrap')
+    expect(banner.style.padding).toBe('10px 16px')
+    // MOB-007: compact, but never below the 14px copy floor (standard 3.1).
+    expect(banner.style.fontSize).toBe('14px')
+    for (const name of ['Reject', 'Accept']) {
+      expect(screen.getByRole('button', { name }).style.minHeight).toBe('44px')
+    }
+    // One sentence plus the policy link, not the two-sentence desktop copy.
+    expect(banner).toHaveTextContent(
+      'We use essential cookies; analytics only if you accept. Cookie Policy',
+    )
+    expect(screen.getByRole('link', { name: 'Cookie Policy' })).toHaveAttribute(
+      'href',
+      '/cookie-policy',
+    )
+    expect(document.documentElement.style.getPropertyValue('--consent-h')).toBe('67px')
+  })
+
+  it('keeps the full copy and 44px buttons on wider screens', () => {
+    setViewport(false)
+    render(<ConsentBanner />)
+
+    const banner = screen.getByRole('region', { name: 'Cookie consent' })
+    expect(banner).toHaveTextContent(/With your consent we also use analytics cookies/)
+    expect(banner.style.flexWrap).not.toBe('wrap')
+    for (const name of ['Reject', 'Accept']) {
+      expect(screen.getByRole('button', { name }).style.minHeight).toBe('44px')
+    }
+  })
+})
+
+describe('ConsentBanner keyboard focus after deciding (WP-26 r1b, rule 3.3)', () => {
+  it('Accept by keyboard hands focus to <main> instead of dropping it to <body>', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <main>
+          <a href="/explore">First content link</a>
+        </main>
+        <ConsentBanner />
+      </>,
+    )
+    screen.getByRole('button', { name: 'Accept' }).focus()
+    await user.keyboard('{Enter}')
+    expect(screen.queryByRole('region', { name: 'Cookie consent' })).toBeNull()
+    expect(document.activeElement?.tagName).toBe('MAIN')
+    await user.tab()
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'First content link' }))
   })
 })

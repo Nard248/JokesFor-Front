@@ -42,10 +42,13 @@ export function KnockEditor({ draft, dispatch, errors }: EditorProps) {
     dispatch({ type: 'setLines', lines: next })
   }
 
-  const counterAmber = count < MIN_LINES
+  // The counter counts written lines, like validation: the two seeded blank
+  // lines are not lines of the joke yet.
+  const written = lines.filter((l) => l.trim() !== '').length
+  const counterAmber = written < MIN_LINES
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div data-field="lines" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {/* Lines */}
       {lines.map((line, i) => (
         <DialogueLine
@@ -85,10 +88,10 @@ export function KnockEditor({ draft, dispatch, errors }: EditorProps) {
           style={{
             fontSize: 13,
             fontWeight: 500,
-            color: counterAmber ? '#D97706' : '#6B7280',
+            color: counterAmber ? 'var(--color-amber-dark)' : '#6B7280',
           }}
         >
-          {count} of 4–8 lines
+          {written} of 4–8 lines
         </span>
       </div>
 
@@ -100,7 +103,7 @@ export function KnockEditor({ draft, dispatch, errors }: EditorProps) {
             display: 'flex',
             alignItems: 'center',
             gap: 6,
-            color: '#DC2626',
+            color: 'var(--color-danger)',
             fontSize: 13,
           }}
         >

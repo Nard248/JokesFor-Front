@@ -65,16 +65,16 @@ describe('SetupPunchlineEditor', () => {
   it('renders setup error when errors.setup is set', () => {
     const draft = setupDraft()
     render(
-      <SetupPunchlineEditor draft={draft} dispatch={vi.fn()} errors={{ setup: 'Setup is required' }} />
+      <SetupPunchlineEditor draft={draft} dispatch={vi.fn()} errors={{ setup: 'Write the setup.' }} />
     )
-    expect(screen.getByText('Setup is required')).toBeInTheDocument()
+    expect(screen.getByText('Write the setup.')).toBeInTheDocument()
   })
 
   it('renders punchline error when errors.punchline is set', () => {
     const draft = setupDraft()
     render(
-      <SetupPunchlineEditor draft={draft} dispatch={vi.fn()} errors={{ punchline: 'Punchline is required' }} />
+      <SetupPunchlineEditor draft={draft} dispatch={vi.fn()} errors={{ punchline: 'Add the punchline.' }} />
     )
-    expect(screen.getByText('Punchline is required')).toBeInTheDocument()
+    expect(screen.getByText('Add the punchline.')).toBeInTheDocument()
   })
 })

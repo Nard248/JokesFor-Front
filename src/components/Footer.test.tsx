@@ -49,4 +49,12 @@ describe('Footer links', () => {
     const aboutLink = allLinks.find((l) => l.getAttribute('href') === '/about')
     expect(aboutLink).toBeUndefined()
   })
+
+  it('uses sentence case for legal links and spells the brand "JokesFor"', () => {
+    renderFooter()
+    expect(screen.getByRole('link', { name: 'Cookie policy' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: "Children's privacy" })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'JokesFor' })).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'Jokes For' })).toBeNull()
+  })
 })

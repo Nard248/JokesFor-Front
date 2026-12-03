@@ -77,6 +77,21 @@ describe('PublicIdentityEditor', () => {
     expect(name.value).toBe('Pun Queen')
   })
 
+  // QA-018 (r1a v2): '    ' was trimmed to '' and saved, showing 'Saved.'.
+  it('refuses a display name of only spaces without sending it, linked to the field', () => {
+    render(<PublicIdentityEditor />, { wrapper: makeWrapper() })
+    const name = screen.getByTestId('identity-display-name')
+    fireEvent.change(name, { target: { value: '    ' } })
+    fireEvent.click(screen.getByTestId('identity-save'))
+    expect(mockMutate).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent("Display name can't be blank.")
+    expect(name).toHaveAttribute('aria-invalid', 'true')
+    expect(name).toHaveAccessibleDescription("Display name can't be blank.")
+    // Typing again clears it.
+    fireEvent.change(name, { target: { value: 'Cee' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('renders the backend validation error (e.g. handle taken)', () => {
     updateState = {
       ...updateState,
@@ -85,6 +100,33 @@ describe('PublicIdentityEditor', () => {
     }
     render(<PublicIdentityEditor />, { wrapper: makeWrapper() })
     expect(screen.getByTestId('identity-error').textContent).toContain('already taken')
+  })
+
+  it('links a handle error to the Handle input (aria-invalid + aria-describedby)', () => {
+    updateState = {
+      ...updateState,
+      isError: true,
+      error: { response: { data: { handle: ['That handle is reserved. Please pick another one.'] } } },
+    }
+    render(<PublicIdentityEditor />, { wrapper: makeWrapper() })
+    const handleInput = screen.getByTestId('identity-handle')
+    const errorEl = screen.getByTestId('identity-error')
+    expect(handleInput.getAttribute('aria-invalid')).toBe('true')
+    expect(handleInput.getAttribute('aria-describedby')).toBe(errorEl.id)
+    expect(screen.getByTestId('identity-display-name').getAttribute('aria-invalid')).toBeNull()
+  })
+
+  it('links a display-name error to the Display name input', () => {
+    updateState = {
+      ...updateState,
+      isError: true,
+      error: { response: { data: { display_name: ["Display name can't be blank."] } } },
+    }
+    render(<PublicIdentityEditor />, { wrapper: makeWrapper() })
+    const nameInput = screen.getByTestId('identity-display-name')
+    expect(nameInput.getAttribute('aria-invalid')).toBe('true')
+    expect(nameInput.getAttribute('aria-describedby')).toBe(screen.getByTestId('identity-error').id)
+    expect(screen.getByTestId('identity-handle').getAttribute('aria-invalid')).toBeNull()
   })
 
   it('renders a success confirmation after saving', () => {

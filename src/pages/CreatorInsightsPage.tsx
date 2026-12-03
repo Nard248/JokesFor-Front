@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
 import { useCreatorInsights } from '@/features/creator-insights'
 import { CreatorStudioLayout } from '@/features/creator-studio'
+import { FEATURES } from '@/lib/features'
 import type {
   InsightsPeriod,
   CreatorInsights,
@@ -17,7 +18,7 @@ import type {
 const PERIODS: { id: InsightsPeriod; label: string }[] = [
   { id: 'month', label: 'Month' },
   { id: 'week', label: 'Week' },
-  { id: 'all', label: 'All Time' },
+  { id: 'all', label: 'All time' },
 ]
 
 // Friendly display for reaction slugs (mirrors FlowJokeCard's REACTIONS).
@@ -48,8 +49,24 @@ function titleCase(s: string): string {
     .join(' ')
 }
 
+/**
+ * The API reports the peak hour as a UTC hour (0-23). Show it as a time in the
+ * viewer's own time zone, e.g. 20 UTC -> "00:00" in Yerevan. Half-hour zones
+ * keep their minutes ("01:30"), which is why this formats a Date and does not
+ * just add an offset to the hour.
+ */
+function localPeakTime(utcHour: number, now: Date = new Date()): string {
+  const at = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), utcHour))
+  return at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+}
+
 function fmt(n: number): string {
   return n.toLocaleString()
+}
+
+/** "1 save", "6 saves" — the noun after a count agrees with it (VIS-017). */
+function countNoun(n: number, singular: string, plural = `${singular}s`): string {
+  return n === 1 ? singular : plural
 }
 
 function pct(n: number | null | undefined): string {
@@ -139,7 +156,7 @@ function KpiCard({ label, value, hero }: { label: string; value: string; hero?: 
           fontWeight: 700,
           letterSpacing: '0.06em',
           textTransform: 'uppercase',
-          color: hero ? 'rgba(255,255,255,0.75)' : '#71717A',
+          color: hero ? 'var(--primary-foreground)' : 'var(--color-text-secondary)',
           marginBottom: 6,
           fontFamily: 'var(--font-sans)',
         }}
@@ -181,7 +198,7 @@ function AttentionStat({ label, value, hint }: { label: string; value: string; h
           fontWeight: 700,
           letterSpacing: '0.06em',
           textTransform: 'uppercase',
-          color: '#71717A',
+          color: 'var(--color-text-secondary)',
           marginBottom: 6,
           fontFamily: 'var(--font-sans)',
         }}
@@ -200,11 +217,23 @@ function AttentionStat({ label, value, hint }: { label: string; value: string; h
       >
         {value}
       </div>
-      <div style={{ fontSize: 12, color: '#A1A1AA', marginTop: 6, fontFamily: 'var(--font-sans)' }}>
+      <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 6, fontFamily: 'var(--font-sans)' }}>
         {hint}
       </div>
     </div>
   )
+}
+
+/**
+ * The API words the peak-hour pattern in UTC ("near 20:00 UTC"). Re-title it in
+ * the reader's own time, like the "Peak hour (your time)" tile above, so one
+ * peak is never shown as two different hours (COPY-017).
+ */
+function suggestionTitle(s: CreatorSuggestion): string {
+  if (s.kind === 'peak_hour' && typeof s.data.hour === 'number') {
+    return `Most recorded views were near ${localPeakTime(s.data.hour)} (your time)`
+  }
+  return s.title
 }
 
 function SuggestionCard({ s }: { s: CreatorSuggestion }) {
@@ -233,10 +262,10 @@ function SuggestionCard({ s }: { s: CreatorSuggestion }) {
           marginBottom: 6,
         }}
       >
-        {s.title}
+        {suggestionTitle(s)}
       </div>
       <div style={{ fontSize: 13, color: '#52525B', lineHeight: 1.5 }}>{s.detail}</div>
-      {typeof s.data.sample_size === 'number' && <p style={{ color: '#71717A', fontSize: 12, marginBottom: 0 }}>{s.data.status === 'insufficient_data' ? 'Insufficient data' : 'Observed activity'} · Sample: {s.data.sample_size.toLocaleString()}</p>}
+      {typeof s.data.sample_size === 'number' && <p style={{ color: 'var(--color-text-secondary)', fontSize: 12, marginBottom: 0 }}>{s.data.status === 'insufficient_data' ? 'Insufficient data' : 'Observed activity'} · Sample: {s.data.sample_size.toLocaleString()}</p>}
     </div>
   )
 }
@@ -259,7 +288,7 @@ function TasteChip({ item }: { item: AudienceTasteItem }) {
       }}
     >
       {item.label}
-      <span style={{ fontSize: 11, color: '#71717A', fontWeight: 500 }}>{item.count}</span>
+      <span style={{ fontSize: 11, color: 'var(--color-text-secondary)', fontWeight: 500 }}>{item.count}</span>
     </span>
   )
 }
@@ -270,7 +299,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
       style={{
         fontSize: 12,
         fontWeight: 700,
-        color: '#71717A',
+        color: 'var(--color-text-secondary)',
         textTransform: 'uppercase',
         letterSpacing: '0.06em',
         marginBottom: 12,
@@ -304,7 +333,7 @@ function BarRow({ label, count, total }: { label: string; count: number; total: 
       <div style={{ flex: 1, height: 8, background: '#F4F4F5', borderRadius: 4, overflow: 'hidden' }}>
         <div style={{ height: '100%', width: `${widthPct}%`, background: '#AC8EFF', borderRadius: 4 }} />
       </div>
-      <div style={{ fontSize: 12, color: '#71717A', minWidth: 40, textAlign: 'right', fontFamily: 'var(--font-sans)' }}>
+      <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', minWidth: 40, textAlign: 'right', fontFamily: 'var(--font-sans)' }}>
         {fmt(count)}
       </div>
     </div>
@@ -381,17 +410,47 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
     audience.top_categories.length > 0 ||
     audience.top_formats.length > 0
 
+  // How the numbers are measured. On phones it follows the KPI grid so the
+  // numbers are the first thing a creator sees; the notes stay collapsed until
+  // asked for (VIS-004).
+  const notesSection = (
+    <section
+      style={{
+        background: '#fff',
+        border: '1px solid #E9E8E7',
+        borderRadius: 16,
+        padding: 20,
+        fontSize: 14,
+        lineHeight: 1.5,
+        color: 'var(--color-text-secondary)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+      }}
+    >
+      <p>Metrics describe recorded activity, not audience enjoyment.</p>
+      {data.sample_coverage && (
+        <p>
+          {data.sample_coverage.eligible_viewers.toLocaleString()} eligible readers ·{' '}
+          {data.sample_coverage.impression_viewers.toLocaleString()} readers who saw a joke ·{' '}
+          {data.sample_coverage.dwell_samples.toLocaleString()} reading-time reports
+        </p>
+      )}
+      {data.measurement_notes && (
+        <details data-testid="insights-measurement-notes">
+          <summary style={{ fontWeight: 700, cursor: 'pointer', minHeight: 24 }}>How these numbers are measured</summary>
+          <ul style={{ listStyleType: 'disc', paddingLeft: 20, margin: '8px 0 0', display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {Object.entries(data.measurement_notes).map(([key, note]) => <li key={key}>{note}</li>)}
+          </ul>
+        </details>
+      )}
+      {audience.suppressed && <p>Audience groups need at least {audience.minimum_sample_size ?? data.sample_coverage?.audience_minimum ?? 20} eligible readers. Smaller groups are hidden to protect reader privacy.</p>}
+    </section>
+  )
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
-      <section style={{ background: '#fff', border: '1px solid #E9E8E7', borderRadius: 16, padding: 20, fontSize: 13, color: '#52525B' }}>
-        <p style={{ marginTop: 0 }}>Metrics describe recorded activity, not audience enjoyment.</p>
-        {data.sample_coverage && <p>{data.sample_coverage.eligible_viewers.toLocaleString()} eligible readers · {data.sample_coverage.impression_viewers.toLocaleString()} readers with impressions · {data.sample_coverage.dwell_samples.toLocaleString()} dwell samples</p>}
-        {data.measurement_notes && <details open>
-          <summary style={{ fontWeight: 700, cursor: 'pointer' }}>How these numbers are measured</summary>
-          <ul style={{ paddingLeft: 20, lineHeight: 1.7 }}>{Object.entries(data.measurement_notes).map(([key, note]) => <li key={key}>{note}</li>)}</ul>
-        </details>}
-        {audience.suppressed && <p>Audience groups need at least {audience.minimum_sample_size ?? data.sample_coverage?.audience_minimum ?? 20} eligible readers. Smaller groups are hidden to protect reader privacy.</p>}
-      </section>
+      {!isMobile && notesSection}
       {/* KPI row — 2-up on phones, auto-fitting columns above. */}
       <section>
         <div
@@ -403,19 +462,23 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
             gap: 12,
           }}
         >
-          <KpiCard label="Open rate" value={pct(overview.payoff_rate)} hero />
+          <KpiCard label="Open rate" value={pct(overview.open_rate)} hero />
+          <KpiCard label="Punchline reveal rate" value={pct(overview.payoff_rate)} />
           <KpiCard label="Reach" value={fmt(overview.reach)} />
           <KpiCard label="Views" value={fmt(overview.views)} />
           <KpiCard label="Reactions" value={fmt(overview.reactions)} />
-          <KpiCard label="Favorites" value={fmt(overview.favorites)} />
+          {/* D-05: readers no longer favorite (Save is the one verb), so the tile only
+              returns with reader collections; saves are counted under Saves. */}
+          {FEATURES.readerCollections && <KpiCard label="Favorites" value={fmt(overview.favorites)} />}
           <KpiCard label="Saves" value={fmt(overview.saves)} />
-          <KpiCard label="Share initiations" value={fmt(overview.shares)} />
+          <KpiCard label="Shares" value={fmt(overview.shares)} />
           <KpiCard label="Followers" value={fmt(overview.followers)} />
           {overview.peak_read_hour !== null && (
-            <KpiCard label="Peak Hour" value={`${overview.peak_read_hour}:00`} />
+            <KpiCard label="Peak hour (your time)" value={localPeakTime(overview.peak_read_hour)} />
           )}
         </div>
       </section>
+      {isMobile && notesSection}
 
       {/* Attention / Read-through — Phase-2 read-time telemetry. Each stat
           degrades gracefully to "—" when the backend has no data yet. */}
@@ -432,7 +495,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
         >
           Attention
         </h2>
-        <p style={{ fontSize: 13, color: '#71717A', margin: '0 0 12px', fontFamily: 'var(--font-sans)' }}>
+        <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 12px', fontFamily: 'var(--font-sans)' }}>
           Visible reading samples and scroll depth from eligible readers. These are activity signals, not proof that a joke was read or enjoyed.
         </p>
         <div
@@ -443,14 +506,14 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
           }}
         >
           <AttentionStat
-            label="Avg visible sample"
+            label="Avg reading time"
             value={secs(overview.avg_read_seconds)}
-            hint="Visible time per recorded dwell sample"
+            hint="How long a joke stayed on screen, on average"
           />
           <AttentionStat
-            label="Dwell rate"
+            label="Reading time recorded"
             value={pct(overview.read_rate)}
-            hint="Measured impressions with a matching dwell sample"
+            hint="Share of views where reading time was measured"
           />
           <AttentionStat
             label="Completion (story)"
@@ -474,14 +537,14 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
             style={{
               fontSize: 12,
               fontWeight: 700,
-              color: '#71717A',
+              color: 'var(--color-text-secondary)',
               textTransform: 'uppercase',
               letterSpacing: '0.06em',
               marginBottom: 12,
               fontFamily: 'var(--font-sans)',
             }}
           >
-            28-Day Reach
+            28-day reach
           </div>
           <Sparkline data={overview.daily_reach_28d} />
         </section>
@@ -501,14 +564,14 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
             style={{
               fontSize: 12,
               fontWeight: 700,
-              color: '#71717A',
+              color: 'var(--color-text-secondary)',
               textTransform: 'uppercase',
               letterSpacing: '0.06em',
               marginBottom: 12,
               fontFamily: 'var(--font-sans)',
             }}
           >
-            28-Day Follower Growth
+            28-day follower growth
           </div>
           <Sparkline data={overview.follower_growth_28d} />
         </section>
@@ -527,7 +590,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
               letterSpacing: '-0.01em',
             }}
           >
-            Reactions &amp; share initiations
+            Reactions &amp; shares
           </h2>
           <div
             style={{
@@ -540,7 +603,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
               <BreakdownPanel title="Reactions" rows={reactionRows} />
             )}
             {shareRows.length > 0 && (
-              <BreakdownPanel title="Share initiations by platform" rows={shareRows} />
+              <BreakdownPanel title="Shares by platform" rows={shareRows} />
             )}
           </div>
         </section>
@@ -559,7 +622,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
               letterSpacing: '-0.01em',
             }}
           >
-            Top Jokes
+            Top jokes
           </h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {top_jokes.map((joke, idx) => (
@@ -580,7 +643,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
                     fontFamily: 'var(--font-display)',
                     fontWeight: 900,
                     fontSize: 20,
-                    color: '#AC8EFF',
+                    color: 'var(--primary)',
                     minWidth: 28,
                     lineHeight: 1.2,
                   }}
@@ -607,13 +670,15 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
                   </div>
                   <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
                     {[
-                      { label: 'Views', val: fmt(joke.views) },
-                      { label: 'Reactions', val: fmt(joke.reactions) },
-                      { label: 'Saves', val: fmt(joke.saves) },
-                      { label: 'Share initiations', val: fmt(joke.shares) },
-                      { label: 'Open rate', val: pct(joke.payoff_rate) },
-                      { label: 'Avg visible sample', val: secs(joke.avg_read_seconds) },
-                      { label: 'Dwell rate', val: pct(joke.read_rate) },
+                      // Sentence case after the number, and the noun agrees with
+                      // the count ("1 save", not "1 Saves") (VIS-017, COPY-011).
+                      { label: countNoun(joke.views, 'view'), val: fmt(joke.views) },
+                      { label: countNoun(joke.reactions, 'reaction'), val: fmt(joke.reactions) },
+                      { label: countNoun(joke.saves, 'save'), val: fmt(joke.saves) },
+                      { label: countNoun(joke.shares, 'share'), val: fmt(joke.shares) },
+                      { label: 'punchline reveal rate', val: pct(joke.payoff_rate) },
+                      { label: 'avg reading time', val: secs(joke.avg_read_seconds) },
+                      { label: 'reading time recorded', val: pct(joke.read_rate) },
                       // Wave-2 watch-time telemetry (media jokes only). The backend
                       // always emits these keys (null for text/image jokes), but
                       // current prod omits them entirely — so absence and null are
@@ -626,7 +691,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
                         ? [{ label: 'measured completion', val: pct(joke.watch_completion_rate) }]
                         : []),
                     ].map(({ label, val }) => (
-                      <span key={label} style={{ fontSize: 12, color: '#71717A', fontFamily: 'var(--font-sans)' }}>
+                      <span key={label} style={{ fontSize: 12, color: 'var(--color-text-secondary)', fontFamily: 'var(--font-sans)' }}>
                         <span style={{ fontWeight: 700, color: '#52525B' }}>{val}</span> {label}
                       </span>
                     ))}
@@ -651,12 +716,12 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
             letterSpacing: '-0.01em',
           }}
         >
-          Audience Taste
+          Audience taste
         </h2>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {audience.top_themes.length > 0 && (
             <div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#71717A', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8, fontFamily: 'var(--font-sans)' }}>Themes</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8, fontFamily: 'var(--font-sans)' }}>Themes</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {audience.top_themes.map((t) => <TasteChip key={t.label} item={t} />)}
               </div>
@@ -664,7 +729,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
           )}
           {audience.top_categories.length > 0 && (
             <div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#71717A', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8, fontFamily: 'var(--font-sans)' }}>Categories</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8, fontFamily: 'var(--font-sans)' }}>Categories</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {audience.top_categories.map((t) => <TasteChip key={t.label} item={t} />)}
               </div>
@@ -672,7 +737,7 @@ function InsightsDashboard({ data }: { data: CreatorInsights }) {
           )}
           {audience.top_formats.length > 0 && (
             <div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#71717A', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8, fontFamily: 'var(--font-sans)' }}>Formats</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8, fontFamily: 'var(--font-sans)' }}>Formats</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {audience.top_formats.map((t) => <TasteChip key={t.label} item={t} />)}
               </div>
@@ -775,9 +840,9 @@ export function CreatorInsightsPage() {
                 padding: isMobile ? '6px 18px' : '6px 16px',
                 minHeight: isMobile ? 44 : undefined,
                 borderRadius: 9999,
-                border: period === id ? '1px solid #AC8EFF' : '1px solid #E9E8E7',
-                background: period === id ? '#F7F0FF' : 'transparent',
-                color: period === id ? '#6A1CF6' : '#52525B',
+                border: period === id ? '1px solid var(--primary)' : '1px solid #E9E8E7',
+                background: period === id ? 'var(--primary)' : 'transparent',
+                color: period === id ? 'var(--primary-foreground)' : 'var(--color-text-secondary)',
                 fontFamily: 'var(--font-sans)',
                 fontWeight: period === id ? 700 : 500,
                 fontSize: 13,

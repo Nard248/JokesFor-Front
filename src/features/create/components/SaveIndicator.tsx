@@ -5,6 +5,24 @@ interface SaveIndicatorProps {
   saveState: SaveState
   lastSavedAt: number | null
   onRetry: () => void
+  /**
+   * Why the last save failed (useAutosave's lastError): 'offline', 'network'
+   * or a short server message. Shown after "Save failed" so the creator knows
+   * what to do.
+   */
+  errorReason?: string | null
+}
+
+// Text colours that meet 4.5:1 on white at 14px (UXC-009). Both are already
+// used elsewhere in the app for success / error copy.
+const SAVED_COLOR = '#15803D'
+const ERROR_COLOR = '#A02B16'
+
+function reasonText(reason: string | null | undefined): string | null {
+  if (!reason) return null
+  if (reason === 'offline') return "you're offline"
+  if (reason === 'network') return "can't reach the server"
+  return reason
 }
 
 /** Returns a short human-readable relative time string, e.g. "just now", "5s ago", "2m ago". */
@@ -16,7 +34,7 @@ function relativeTime(ts: number): string {
 }
 
 /** Displays autosave status inline. Renders inside an aria-live="polite" region. */
-export function SaveIndicator({ saveState, lastSavedAt, onRetry }: SaveIndicatorProps) {
+export function SaveIndicator({ saveState, lastSavedAt, onRetry, errorReason }: SaveIndicatorProps) {
   // Tick every 10s so the relative time label stays fresh
   const [, setTick] = useState(0)
   useEffect(() => {
@@ -34,14 +52,17 @@ export function SaveIndicator({ saveState, lastSavedAt, onRetry }: SaveIndicator
   } else if (saveState === 'saved' || (saveState === 'idle' && lastSavedAt !== null)) {
     const relative = lastSavedAt ? relativeTime(lastSavedAt) : null
     content = (
-      <span style={{ color: '#4CAF50' }}>
+      <span style={{ color: SAVED_COLOR }}>
         Saved{relative ? ` ${relative}` : ''}
       </span>
     )
   } else if (saveState === 'error') {
+    const reason = reasonText(errorReason)
     content = (
       <>
-        <span style={{ color: '#E53E3E' }}>Save failed</span>
+        <span style={{ color: ERROR_COLOR }}>
+          Save failed{reason ? ` — ${reason}` : ''}
+        </span>
         {' · '}
         <button
           type="button"
@@ -49,14 +70,15 @@ export function SaveIndicator({ saveState, lastSavedAt, onRetry }: SaveIndicator
           style={{
             background: 'none',
             border: 'none',
-            padding: 0,
+            padding: '0 4px',
+            minHeight: 24,
             cursor: 'pointer',
             color: '#6A1CF6',
             textDecoration: 'underline',
             font: 'inherit',
           }}
         >
-          retry
+          Retry
         </button>
       </>
     )
@@ -66,7 +88,7 @@ export function SaveIndicator({ saveState, lastSavedAt, onRetry }: SaveIndicator
     <span
       aria-live="polite"
       style={{
-        fontSize: '0.75rem',
+        fontSize: 14,
         display: 'inline-flex',
         alignItems: 'center',
         gap: '4px',

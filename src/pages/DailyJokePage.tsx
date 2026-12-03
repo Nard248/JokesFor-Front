@@ -4,8 +4,6 @@ import { History, ArrowRight, Bookmark, BookmarkCheck, Share2, Sparkles, Music }
 import { FlowAppShell } from '@/components/FlowAppShell'
 import { useTodaysJoke, useDailyJokeHistory } from '@/features/daily-joke'
 import { useAuth } from '@/features/auth'
-import { useContentSelection } from '@/features/discovery/context'
-import { selectionParams } from '@/features/discovery/selection'
 import { useSaveJoke } from '@/features/saved-jokes'
 import { recordShare, useDwell } from '@/features/telemetry'
 import { trackReveal } from '@/lib/telemetry'
@@ -27,13 +25,12 @@ export function DailyJokePage() {
   const { data: today, isLoading: loadingToday, error: todayError, refetch: retryToday } = useTodaysJoke()
   const { data: history, isLoading: loadingHistory, isError: historyError } = useDailyJokeHistory()
   const { isAuthenticated } = useAuth()
-  const hasSelection = Object.keys(selectionParams(useContentSelection())).length > 0
 
   return (
     <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
       <Seo
-        title="Daily Joke · JokesFor"
-        description="A fresh hand-picked joke every day — new material, new laugh, every single morning."
+        title="Daily joke · JokesFor"
+        description="A fresh joke every day — new material, new laugh, every single morning."
         canonicalPath="/daily"
       />
       <FlowAppShell active="today">
@@ -42,7 +39,7 @@ export function DailyJokePage() {
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
             <div>
               <span className="eyebrow-mono">{today?.issue_label ? `Daily · ${today.issue_label}` : 'Daily'}</span>
-              <h2
+              <h1
                 style={{
                   marginTop: 8,
                   fontFamily: 'var(--font-display)',
@@ -54,12 +51,17 @@ export function DailyJokePage() {
                 }}
               >
                 Today's <em className="wink">joke.</em>
-              </h2>
+              </h1>
               <p style={{ marginTop: 6, fontSize: 18, color: '#52525B' }}>
-                One per morning. Fresh. Picked for you.
+                {/* Only a signed-in reader's daily joke is personalized (the API
+                    serves anonymous visitors a date-derived editorial pick), so
+                    "Picked for you" is shown to signed-in readers only (COPY-003). */}
+                {isAuthenticated ? 'One per morning. Fresh. Picked for you.' : 'One per morning. Fresh.'}
               </p>
             </div>
-            <Link
+            {/* Signed out, this page IS Today (the nav's Today points here) and
+                /flow-canvas is a sign-in wall, so the link is for members only. */}
+            {isAuthenticated && <Link
               to="/flow-canvas"
               style={{
                 color: '#6A1CF6',
@@ -70,18 +72,34 @@ export function DailyJokePage() {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 4,
+                minHeight: 44,
               }}
             >
               Back to Today <ArrowRight size={14} />
-            </Link>
+            </Link>}
           </div>
 
           {/* Hero JOTD */}
           <div style={{ marginTop: 32 }}>
             {loadingToday ? <JotdSkeleton /> : !today?.joke ? <div role="status" style={{ padding: 24, border: '1px solid #E9E8E7', borderRadius: 18 }}>
-              <p>{(todayError as { response?: { status?: number } })?.response?.status === 404 ? 'No daily joke matches this language, country and culture yet.' : 'The daily joke could not be loaded.'}</p>
-              <p style={{ color: '#52525B', marginTop: 8 }}>Adjust the joke languages above or explore the available collection.</p>
-              <button type="button" onClick={() => void retryToday()} style={{ minHeight: 44, marginRight: 16 }}>Try again</button><Link to="/explore">Explore jokes</Link>
+              {/* No error (an empty 204) or a 404 means there is simply no
+                  joke today; only a real failure says it could not load and
+                  offers Try again. Both controls are 44px tall (rule 3.2) and
+                  Try again looks like a button (rule 3.1). */}
+              <p>{!todayError || (todayError as { response?: { status?: number } })?.response?.status === 404 ? 'No daily joke yet.' : 'The daily joke could not be loaded.'}</p>
+              <p style={{ color: '#52525B', marginTop: 8 }}>Explore the collection.</p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginTop: 12 }}>
+                {todayError && (todayError as { response?: { status?: number } })?.response?.status !== 404 && (
+                  <button
+                    type="button"
+                    onClick={() => void retryToday()}
+                    style={{ minHeight: 44, padding: '0 18px', borderRadius: 9999, border: '1.5px solid #6A1CF6', background: '#fff', color: '#6A1CF6', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
+                  >
+                    Try again
+                  </button>
+                )}
+                <Link to="/explore" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, color: 'var(--primary)', textDecoration: 'underline', fontWeight: 600 }}>Explore jokes</Link>
+              </div>
             </div> : <JotdHero key={today.joke.id} language={today.joke.language?.code} provenance={jokeProvenance(today.joke)} jokeId={today?.joke?.id} text={today?.joke?.text} setup={today?.joke?.setup} punchline={today?.joke?.punchline} media={today?.joke?.media} date={today?.date} />}
           </div>
 
@@ -100,7 +118,7 @@ export function DailyJokePage() {
             >
               <div>
                 <span className="eyebrow-mono">History · The week in punchlines</span>
-                <h3
+                <h2
                   style={{
                     fontFamily: 'var(--font-serif)',
                     fontStyle: 'italic',
@@ -111,7 +129,7 @@ export function DailyJokePage() {
                   }}
                 >
                   Every joke we've sent.
-                </h3>
+                </h2>
               </div>
               <span className="tag-flow">
                 <History size={10} style={{ marginRight: 4 }} />
@@ -121,8 +139,8 @@ export function DailyJokePage() {
             {loadingHistory ? (
               <HistorySkeleton />
             ) : !isAuthenticated ? (
-              <p style={{ marginTop: 24, fontSize: 14, color: '#6B7280' }}>
-                <Link to="/login" style={{ color: '#6A1CF6' }}>Sign in</Link> to see every daily joke you've been sent.
+              <p style={{ marginTop: 24, fontSize: 14, color: 'var(--color-text-secondary)' }}>
+                <Link to="/login" style={{ color: 'var(--primary)', textDecoration: 'underline' }}>Sign in</Link> to see every daily joke you've been sent.
               </p>
             ) : history && history.length > 0 ? (
               <div
@@ -138,12 +156,10 @@ export function DailyJokePage() {
                 ))}
               </div>
             ) : (
-              <p style={{ marginTop: 24, fontSize: 14, color: '#6B7280' }}>
+              <p style={{ marginTop: 24, fontSize: 14, color: 'var(--color-text-secondary)' }}>
                 {historyError
                   ? 'History could not be loaded. Try again later.'
-                  : hasSelection
-                    ? 'No history for this selection yet. Adjust the joke languages above to see more.'
-                    : 'No history yet. Come back tomorrow for the next one.'}
+                  : 'No history yet. Come back tomorrow for the next one.'}
               </p>
             )}
           </section>
@@ -332,7 +348,7 @@ function JotdHero({ jokeId, language, provenance, setup, punchline, text, media,
               fontSize: 'clamp(2rem, 5vw, 4rem)',
               letterSpacing: '-0.025em',
               color: '#1A1A1A',
-              lineHeight: 1.02,
+              lineHeight: 1.15,
             }}
           >
             {punchline}
@@ -358,7 +374,7 @@ function JotdHero({ jokeId, language, provenance, setup, punchline, text, media,
             fontSize: 'clamp(1.75rem, 4vw, 3rem)',
             letterSpacing: '-0.02em',
             color: '#1A1A1A',
-            lineHeight: 1.1,
+            lineHeight: 1.15,
             position: 'relative',
           }}
         >

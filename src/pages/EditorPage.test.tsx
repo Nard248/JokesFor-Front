@@ -55,7 +55,8 @@ interface MockAutosaveState {
   hasPendingChanges: boolean
   draftId: number | null
   retry: () => void
-  flush: () => Promise<void>
+  flush: () => Promise<boolean>
+  lastError?: string | null
 }
 
 // Mutable holder so tests can replace the return value
@@ -80,7 +81,7 @@ function buildMockAutosave(formatSlug: FormatSlug, initial?: EditorDraft): MockA
     hasPendingChanges: false,
     draftId: null,
     retry: vi.fn(),
-    flush: vi.fn().mockResolvedValue(undefined),
+    flush: vi.fn().mockResolvedValue(true),
   }
   return state
 }
@@ -112,9 +113,10 @@ import { contentAdapter } from '@/features/create/adapter'
  * makeDataRouterWrapper — wraps EditorPage in a createMemoryRouter so that
  * useBlocker (which requires a data router) works correctly in tests.
  */
-function makeDataRouterWrapper(initialPath: string) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-
+function makeDataRouterWrapper(
+  initialPath: string,
+  qc: QueryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const router = createMemoryRouter(
     [
       { path: '/create/new/:formatSlug', element: <EditorPage /> },
@@ -161,17 +163,28 @@ describe('EditorPage — new mode (oneliner)', () => {
     })
   })
 
-  it('Submit button is disabled initially (no text → validation fails)', async () => {
+  it('Submit on a blank draft says what is missing and opens no confirm (UXC-008 validate on submit)', async () => {
     render(makeDataRouterWrapper('/create/new/oneliner'))
 
     await waitFor(() => {
       expect(screen.getByTestId('editor-pane')).toBeDefined()
     })
+    // Wait for the format rules: from here on the blank one-liner IS invalid.
+    expect((await screen.findAllByText('One-liner')).length).toBeGreaterThan(0)
+    const textarea = document.querySelector('[data-slot="textarea"]') as HTMLTextAreaElement
 
     const submitBtn = screen.getByRole('button', { name: /submit for review/i })
-    expect(submitBtn).toBeDefined()
-    // disabled attribute is present when canSubmit is false
-    expect((submitBtn as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(submitBtn)
+
+    // Both missing pieces are named: the text and (D-08) who the joke is for.
+    const alerts = await screen.findAllByRole('alert')
+    expect(alerts.map((a) => a.textContent)).toEqual(
+      expect.arrayContaining(['Write your joke first.', 'Choose who this joke is for.']),
+    )
+    expect(textarea).toHaveAttribute('aria-invalid', 'true')
+    await waitFor(() => expect(document.activeElement).toBe(textarea))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(mockSubmitMutate).not.toHaveBeenCalled()
   })
 })
 
@@ -182,10 +195,6 @@ describe('EditorPage — typing enables Submit', () => {
     await waitFor(() => {
       expect(screen.getByTestId('editor-pane')).toBeDefined()
     })
-
-    // Submit is initially disabled
-    const submitBtn = screen.getByRole('button', { name: /submit for review/i })
-    expect((submitBtn as HTMLButtonElement).disabled).toBe(true)
 
     // OneLinerEditor uses a <textarea data-slot="textarea">
     const textarea = document.querySelector('[data-slot="textarea"]') as HTMLTextAreaElement
@@ -239,6 +248,8 @@ describe('EditorPage — submit path', () => {
     const validText = 'Why did the chicken cross the road? To get to the other side!'
     const validDraft = emptyEditorDraft('oneliner' as FormatSlug)
     validDraft.text = validText
+    // D-08: who the joke is for must be chosen before submitting.
+    validDraft.ageRating = 'family-friendly'
 
     mockAutosaveReturn = {
       draft: validDraft,
@@ -248,7 +259,7 @@ describe('EditorPage — submit path', () => {
       hasPendingChanges: false,
       draftId: 99,
       retry: vi.fn(),
-      flush: vi.fn().mockResolvedValue(undefined),
+      flush: vi.fn().mockResolvedValue(true),
     }
 
     render(makeDataRouterWrapper('/create/new/oneliner'))
@@ -287,6 +298,31 @@ describe('EditorPage — submit path', () => {
     await waitFor(() => {
       expect(mockSubmitMutate).toHaveBeenCalledWith(99, expect.any(Object))
     })
+  })
+})
+
+describe('EditorPage — age rating is an explicit choice (D-08, UXC-010)', () => {
+  it('a complete joke with no rating chosen does not open the confirm and says "Choose who this joke is for."', async () => {
+    const draft = emptyEditorDraft('oneliner' as FormatSlug)
+    draft.text = 'Why did the chicken cross the road? To get to the other side!'
+    mockAutosaveReturn = {
+      draft,
+      dispatch: vi.fn(),
+      saveState: 'idle',
+      lastSavedAt: Date.now(),
+      hasPendingChanges: false,
+      draftId: 99,
+      retry: vi.fn(),
+      flush: vi.fn().mockResolvedValue(true),
+    }
+    render(makeDataRouterWrapper('/create/new/oneliner'))
+    await waitFor(() => expect(screen.getByTestId('editor-pane')).toBeDefined())
+    const submitBtn = screen.getByRole('button', { name: /submit for review/i })
+    await waitFor(() => expect((submitBtn as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(submitBtn)
+    await waitFor(() => expect(screen.getByText('Choose who this joke is for.')).toBeDefined())
+    expect(screen.queryAllByRole('button', { name: /submit/i }).find((b) => b.textContent?.trim() === 'Submit')).toBeUndefined()
+    expect(mockSubmitMutate).not.toHaveBeenCalled()
   })
 })
 
@@ -367,5 +403,178 @@ describe('EditorPage — language and country metadata', () => {
     expect(mockAutosaveReturn?.draft.language).toBe('es')
     fireEvent.click(screen.getByRole('button', { name: 'España' }))
     expect(mockAutosaveReturn?.draft.countries).toEqual(['ES'])
+  })
+})
+
+describe('EditorPage — English-only catalogue (D-02, MOB-011)', () => {
+  it('hides the one-option language select when only English is offered', async () => {
+    vi.spyOn(contentAdapter, 'languages').mockResolvedValue([{ code: 'en', name: 'English', native_name: 'English' }] as never)
+    render(makeDataRouterWrapper('/create/new/oneliner'))
+    await waitFor(() => expect(screen.getByTestId('editor-pane')).toBeDefined())
+    await new Promise((r) => setTimeout(r, 150))
+    expect(screen.queryByLabelText('Joke language')).toBeNull()
+  })
+})
+
+describe('EditorPage — retired tags (D-09, COPY-009)', () => {
+  it('offers Puns only as a category and Kid-safe not as a category', async () => {
+    vi.spyOn(contentAdapter, 'contextTags').mockResolvedValue([
+      { id: 1, slug: 'work', name: 'Work' },
+      { id: 2, slug: 'puns', name: 'Puns' },
+    ])
+    vi.spyOn(contentAdapter, 'tones').mockResolvedValue([
+      { id: 1, slug: 'puns', name: 'Puns' },
+      { id: 2, slug: 'kid-safe', name: 'Kid-safe' },
+    ])
+    render(makeDataRouterWrapper('/create/new/oneliner'))
+    await screen.findAllByRole('button', { name: /^Work/, hidden: true })
+    expect(screen.getAllByRole('button', { name: /^Puns/, hidden: true })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: /^Kid-safe/, hidden: true })).toBeNull()
+  })
+})
+
+describe('EditorPage — reopening a draft in the same session (UXC-002)', () => {
+  it('waits for the refetch and seeds the editor with the server text, not a stale cache entry', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const serverDraft = await contentAdapter.getDraft(1)
+    // A stale detail entry, e.g. the empty create response from earlier in the session.
+    qc.setQueryData(['create', 'drafts', 1], { ...serverDraft, setup: '', punchline: '', text: '' })
+
+    let resolveFetch: (d: typeof serverDraft) => void = () => {}
+    vi.spyOn(contentAdapter, 'getDraft').mockReturnValue(
+      new Promise((resolve) => {
+        resolveFetch = resolve
+      }),
+    )
+    render(makeDataRouterWrapper('/create/1', qc))
+
+    // While the refetch is in flight the editor is NOT mounted from the stale entry.
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByTestId('editor-pane')).toBeNull()
+    expect(mockAutosaveReturn).toBeNull()
+
+    resolveFetch({ ...serverDraft, setup: 'Server setup', punchline: 'Server punchline' })
+    await waitFor(() => {
+      expect(screen.getByTestId('editor-pane')).toBeDefined()
+    })
+    expect(mockAutosaveReturn?.draft.setup).toBe('Server setup')
+    expect(mockAutosaveReturn?.draft.punchline).toBe('Server punchline')
+  })
+})
+
+describe('EditorPage — validation timing (UXC-008)', () => {
+  it('shows no validation message on a fresh editor until a field is left', async () => {
+    render(makeDataRouterWrapper('/create/new/oneliner'))
+    const textarea = (await waitFor(() => {
+      const el = document.querySelector('[data-slot="textarea"]')
+      expect(el).not.toBeNull()
+      return el
+    })) as HTMLTextAreaElement
+
+    // Wait for the format rules: from here on the blank one-liner IS invalid.
+    expect((await screen.findAllByText('One-liner')).length).toBeGreaterThan(0)
+    const pane = screen.getByTestId('editor-pane')
+    // ...but nothing is shouted before any input.
+    expect(pane.querySelector('[role="alert"]')).toBeNull()
+    expect(textarea.getAttribute('aria-describedby')).toBeNull()
+
+    fireEvent.focus(textarea)
+    fireEvent.blur(textarea)
+
+    await waitFor(() => {
+      expect(pane.querySelector('[role="alert"]')).not.toBeNull()
+    })
+  })
+})
+
+describe('EditorPage — validate on blur flags only the field that was left (UXC-008 r1b)', () => {
+  it('leaving the setup does not flag the punchline the creator has not reached yet', async () => {
+    render(makeDataRouterWrapper('/create/new/setup'))
+    expect((await screen.findAllByText('Setup → Punchline')).length).toBeGreaterThan(0)
+    const setup = await waitFor(() => {
+      const el = document.querySelector<HTMLTextAreaElement>('[data-field="setup"]')
+      expect(el).not.toBeNull()
+      return el!
+    })
+    const punchline = document.querySelector<HTMLTextAreaElement>('[data-field="punchline"]')!
+    const pane = screen.getByTestId('editor-pane')
+
+    fireEvent.focus(setup)
+    fireEvent.blur(setup)
+
+    await waitFor(() => expect(setup.getAttribute('aria-invalid')).toBe('true'))
+    expect(punchline.getAttribute('aria-invalid')).toBeNull()
+    expect(pane).not.toHaveTextContent('Add the punchline.')
+    expect(screen.queryByText('Choose who this joke is for.')).toBeNull()
+
+    fireEvent.focus(punchline)
+    fireEvent.blur(punchline)
+    await waitFor(() => expect(punchline.getAttribute('aria-invalid')).toBe('true'))
+  })
+})
+
+describe('EditorPage — delete names the draft and confirms it (UXC-012)', () => {
+  function seedDraft(text: string) {
+    const d = emptyEditorDraft('oneliner' as FormatSlug)
+    d.text = text
+    mockAutosaveReturn = {
+      draft: d,
+      dispatch: vi.fn(),
+      saveState: 'saved',
+      lastSavedAt: Date.now(),
+      hasPendingChanges: false,
+      draftId: 77,
+      retry: vi.fn(),
+      flush: vi.fn().mockResolvedValue(true),
+    }
+  }
+
+  it('names the draft by its text and toasts "Draft deleted" after deleting', async () => {
+    seedDraft('Why do bees hum? Because they forgot the words.')
+    const del = vi.spyOn(contentAdapter, 'deleteDraft').mockResolvedValue(undefined as never)
+    render(makeDataRouterWrapper('/create/new/oneliner'))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete draft' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Why do bees hum? Because they forgot the words.')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(del).toHaveBeenCalledWith(77))
+    expect(await screen.findByText('Draft deleted')).toBeInTheDocument()
+    expect(await screen.findByTestId('hub-page')).toBeInTheDocument()
+  })
+
+  it('names an empty draft "Untitled <format>"', async () => {
+    seedDraft('')
+    render(makeDataRouterWrapper('/create/new/oneliner'))
+    // Wait for the format catalog so the label uses the format's name.
+    expect((await screen.findAllByText('One-liner')).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Untitled one-liner')
+  })
+})
+
+describe('EditorPage — a draft that cannot be opened (A11Y-014 r1b)', () => {
+  it('a 404 names the page, has an h1, says why, and is not retried', async () => {
+    const getDraft = vi
+      .spyOn(contentAdapter, 'getDraft')
+      .mockRejectedValue(Object.assign(new Error('Not Found'), { response: { status: 404 } }))
+    // The app's default retry policy (one retry) — the 404 must still be fetched once.
+    const qc = new QueryClient()
+    render(makeDataRouterWrapper('/create/489', qc))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Draft not found' })).toBeInTheDocument()
+    expect(screen.getByText('It may have been deleted, or it belongs to another account.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    await waitFor(() => expect(document.title).toBe('Draft not found · JokesFor'))
+    expect(getDraft).toHaveBeenCalledTimes(1)
+    getDraft.mockRestore()
+  })
+
+  it('a network failure offers Try again', async () => {
+    const getDraft = vi.spyOn(contentAdapter, 'getDraft').mockRejectedValue(new Error('Network Error'))
+    render(makeDataRouterWrapper('/create/489'))
+    expect(await screen.findByRole('heading', { level: 1, name: "Couldn't load this draft" })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    getDraft.mockRestore()
   })
 })

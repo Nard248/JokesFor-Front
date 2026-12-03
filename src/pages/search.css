@@ -8,8 +8,8 @@
 .joke-search-input-wrap { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 0 16px; background: #fff; border: 2px solid #d8d3e0; border-radius: 14px; color: #6a1cf6; }
 .joke-search-input-wrap:focus-within { border-color: #6a1cf6; box-shadow: 0 0 0 3px #f2e9ff; }
 .joke-search-input-wrap > svg { flex-shrink: 0; }
-.joke-search-input-wrap input { flex: 1; width: 100%; min-width: 0; height: 60px; border: 0; outline: none; color: #1a1a1a; background: transparent; font: inherit; font-size: 17px; }
-.joke-search-input-wrap input::placeholder { color: #71717a; }
+.joke-search-input-wrap input { flex: 1; width: 100%; min-width: 0; height: 60px; border: 0; outline: none; box-shadow: none; color: #1a1a1a; background: transparent; font: inherit; font-size: 17px; text-overflow: ellipsis; }
+.joke-search-input-wrap input::placeholder { color: #71717a; text-overflow: ellipsis; }
 .joke-search-input-wrap input::-webkit-search-cancel-button { display: none; }
 .joke-search-clear { width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: #52525b; cursor: pointer; }
 .joke-search-clear:hover { background: #f2e9ff; color: #6a1cf6; }
@@ -49,6 +49,6 @@
   .joke-search-input-wrap input { font-size: 16px; height: 54px; }
   .joke-search-submit.btn-flow-primary { min-height: 48px; }
   .joke-search-filter-grid { grid-template-columns: 1fr; gap: 20px; }
-  .joke-search-result-heading { flex-wrap: wrap; }
+  .joke-search-result-heading { flex-wrap: wrap; scroll-margin-top: 80px; }
   .joke-search-state { padding: 40px 20px; }
 }

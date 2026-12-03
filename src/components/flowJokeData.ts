@@ -135,6 +135,23 @@ export interface NestedJoke extends ProvenanceFields {
   punchline: string | null
   format?: { slug: string }
   media?: JokeMediaItem[]
+  /** Knock-knock / dialogue turns; without them the card body is empty. */
+  lines?: string[] | null
+  themes?: unknown[]
+  categories?: unknown[]
+  context_tags?: unknown[]
+  tones?: unknown[]
+  is_locked?: boolean
+}
+
+/** Lines, tag labels and the lock flag a nested joke carries, same as jokeToFlowData. */
+function nestedBodyFields(joke: NestedJoke): Pick<FlowJokeData, 'lines' | 'themeLabel' | 'catLabel' | 'isLocked'> {
+  return {
+    lines: joke.lines ?? undefined,
+    themeLabel: taxonLabel(joke.themes?.[0]) ?? taxonLabel(joke.context_tags?.[0]),
+    catLabel: taxonLabel(joke.categories?.[0]) ?? taxonLabel(joke.tones?.[0]),
+    isLocked: joke.is_locked === true,
+  }
 }
 
 /** SavedJoke (Library, collection detail) → FlowJokeData, keyed by the joke id (not the saved row's). */
@@ -149,6 +166,7 @@ export function savedJokeToFlowData(saved: { id: number; joke: NestedJoke }): Fl
     punch: saved.joke?.punchline ?? undefined,
     text: saved.joke?.text ?? undefined,
     media: saved.joke?.media ?? undefined,
+    ...nestedBodyFields(saved.joke),
     ...localeFields(saved.joke),
   }
 }
@@ -165,6 +183,7 @@ export function favoriteToFlowData(fav: { joke: NestedJoke }): FlowJokeData | nu
     punch: fav.joke?.punchline ?? undefined,
     text: fav.joke?.text ?? undefined,
     media: fav.joke?.media ?? undefined,
+    ...nestedBodyFields(fav.joke),
     ...localeFields(fav.joke),
   }
 }

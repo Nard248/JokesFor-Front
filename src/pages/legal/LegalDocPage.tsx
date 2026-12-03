@@ -15,7 +15,7 @@ export function LegalDocPage({ doc, path }: Props) {
         margin: '0 auto',
         padding: 'clamp(24px, 5vw, 56px) 24px',
         fontFamily: 'inherit',
-        color: '#1A1A1A',
+        color: 'var(--color-flow-ink)',
         lineHeight: 1.6,
       }}
     >
@@ -24,28 +24,15 @@ export function LegalDocPage({ doc, path }: Props) {
         description={`Read JokesFor's ${doc.title} — last updated ${doc.lastUpdated}.`}
         canonicalPath={path}
       />
-      {/* Prominent DRAFT notice */}
-      <div
-        role="note"
-        aria-label="Draft notice"
-        style={{
-          background: '#FFF3CD',
-          border: '1px solid #FFC107',
-          borderRadius: 8,
-          padding: '12px 16px',
-          marginBottom: 32,
-          fontWeight: 600,
-          fontSize: 14,
-          color: '#856404',
-        }}
-      >
-        {doc.draftNotice}
-      </div>
-
       <h1 style={{ fontSize: 'clamp(24px, 4vw, 36px)', fontWeight: 800, marginBottom: 8 }}>
         {doc.title}
       </h1>
-      <p style={{ color: '#6B7280', fontSize: 14, marginBottom: 40 }}>
+      {/* Plain version line (D-17): published v1.0, no warning styling. The
+          secondary-text token keeps contrast >= 4.5:1 (A11Y-011). */}
+      <p style={{ color: 'var(--color-text-secondary)', fontSize: 14, marginBottom: 4 }}>
+        Version {doc.version} · Effective {doc.effective}
+      </p>
+      <p style={{ color: 'var(--color-text-secondary)', fontSize: 14, marginBottom: 40 }}>
         Last updated: {doc.lastUpdated}
       </p>
 

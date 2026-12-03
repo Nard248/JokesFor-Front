@@ -1,8 +1,11 @@
 import { DiscoveryPicker } from '@/features/discovery/DiscoveryPicker'
-import { useState } from 'react'
-import { Link, useLocation } from 'react-router'
-import { Bell, Plus, Home, Compass, Search, Bookmark, User, LogIn, type LucideIcon } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { Bell, Plus, Home, Compass, Search, Bookmark, User, LogIn, ChevronDown, type LucideIcon } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/features/auth'
+import { profileKeys } from '@/features/profile'
+import { accountIdentityAdapter } from '@/lib/api-adapter'
 import { useStreak } from '@/features/streak'
 import { useUnseenSubmissionChange } from '@/features/create/store'
 import { useUnreadCount } from '@/features/notifications'
@@ -25,7 +28,7 @@ import { NotificationsPanel } from './NotificationsPanel'
  *     cluster. <main> gets bottom padding so content clears the bar.
  *
  * The shell's <main> is the app's fluid content container: centered, capped at
- * CONTENT_MAX_WIDTH, with a small responsive gutter. Global horizontal-scroll
+ * CONTENT_MAX_WIDTH, with a 16–24 px responsive gutter. Global horizontal-scroll
  * protection lives in index.css (`html { overflow-x: hidden }`).
  *
  * Falls back gracefully for anonymous users: default avatar, no streak shown.
@@ -34,6 +37,9 @@ export type FlowNavKey =
   | 'today' | 'explore' | 'communities' | 'search' | 'trending' | 'daily' | 'favorites' | 'library' | 'studio'
 
 interface FlowAppShellProps {
+  /** The page's section. The highlighted nav item is derived from the URL
+   *  (see activeFromPath); this is only a fallback for routes the table does
+   *  not know, and it decides the language-picker scope. */
   active?: FlowNavKey
   children: React.ReactNode
   /** Hide the streak chip (e.g. for pages where it's irrelevant) */
@@ -52,8 +58,9 @@ const NAV_ITEMS: ReadonlyArray<readonly [FlowNavKey, string, string]> = [
   ['search', 'Search', '/search'],
   ['trending', 'Trending', '/trending'],
   ['daily', 'Daily', '/daily'],
-  ['favorites', 'Favorites', '/favorites'],
-  ['library', 'Library', '/library'],
+  // "Saved" (D-05): the one destination for the one verb, Save. The route
+  // stays /library. No Favorites item: /favorites redirects here.
+  ['library', 'Saved', '/library'],
 ]
 /** Creator Studio — shown to signed-in accounts (anyone can start creating). */
 const STUDIO_ITEM: readonly [FlowNavKey, string, string] = ['studio', 'Studio', '/create']
@@ -77,26 +84,193 @@ const BOTTOM_TABS_BASE: ReadonlyArray<BottomTab> = [
   { key: 'today', label: 'Today', to: '/flow-canvas', Icon: Home },
   { key: 'explore', label: 'Explore', to: '/explore', Icon: Compass },
   { key: 'search', label: 'Search', to: '/search', Icon: Search },
-  { key: 'library', label: 'Library', to: '/library', Icon: Bookmark },
+  { key: 'library', label: 'Saved', to: '/library', Icon: Bookmark },
 ]
 const PROFILE_TAB: BottomTab = { key: 'profile', label: 'Profile', to: '/profile', Icon: User }
 const SIGNIN_TAB: BottomTab = { key: 'signin', label: 'Sign in', to: '/login', Icon: LogIn }
+/** Where "Today" goes for an anonymous reader (/flow-canvas needs an account). */
+const ANON_TODAY_HREF = '/daily'
+
+/** The section a route belongs to. `null` = a known route that belongs to no
+ *  nav item (pack, creator profile, a joke opened from a non-nav surface);
+ *  `undefined` = a route this table does not know, so the page's `active`
+ *  prop decides. */
+type ActiveKey = FlowNavKey | 'profile'
+const PATH_SECTIONS: ReadonlyArray<readonly [string, ActiveKey | null]> = [
+  ['/flow-canvas', 'today'],
+  ['/explore', 'explore'],
+  ['/communities', 'communities'],
+  ['/search', 'search'],
+  ['/trending', 'trending'],
+  ['/daily', 'daily'],
+  ['/library', 'library'],
+  ['/collections', 'library'],
+  ['/favorites', 'library'],
+  ['/create', 'studio'],
+  ['/profile', 'profile'],
+  ['/settings', 'profile'],
+  ['/packs', null],
+  ['/creators', null],
+]
+/** `/jokes/:id?source=…` → the surface the joke was opened from. */
+const JOKE_SOURCE_SECTIONS: Readonly<Record<string, ActiveKey>> = {
+  explore: 'explore',
+  search: 'search',
+  trending: 'trending',
+  daily: 'daily',
+  saved: 'library',
+}
+
+/** One winner for the current route, derived from the URL alone (pages used to
+ *  pass `active`, which lit Library on Settings and Today on every joke). */
+function activeFromPath(pathname: string, search: string): ActiveKey | null | undefined {
+  if (pathname === '/jokes' || pathname.startsWith('/jokes/')) {
+    const source = new URLSearchParams(search).get('source') ?? ''
+    return JOKE_SOURCE_SECTIONS[source] ?? null
+  }
+  for (const [prefix, key] of PATH_SECTIONS) {
+    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return key
+  }
+  return undefined
+}
+
+/** Phone tab bar has no Trending/Daily tab: they light their parent tab. */
+const MOBILE_TAB_PARENT: Partial<Record<ActiveKey, TabKey>> = { trending: 'explore', daily: 'today' }
 
 /** Desktop cap for the fluid content container. */
 const CONTENT_MAX_WIDTH = 1200
+/** Horizontal gutter of <main>: never under 16 px (phone header padding). */
+const MAIN_GUTTER = 'clamp(16px, 2vw, 24px)'
 /** Height reserved under mobile content so nothing hides behind the tab bar. */
 const MOBILE_BOTTOM_CLEARANCE = 'calc(64px + env(safe-area-inset-bottom))'
 
-type OpenMenu = 'profile' | 'notifications' | null
+type OpenMenu = 'profile' | 'notifications' | 'more' | null
+
+/** Below this width the full top nav (8 items for a signed-in account) wrapped
+ *  to two rows (119 px header at 1024–1280), so the secondary destinations fold
+ *  into a "More" menu. */
+const NAV_FOLD_BELOW = 1366
+const FOLDED_NAV_KEYS: ReadonlySet<FlowNavKey> = new Set<FlowNavKey>(['communities', 'trending', 'daily'])
+/** Narrow tablets (640–799) cannot fit the logo wordmark, five links and the
+ *  action cluster in one row: the wordmark becomes screen-reader-only and
+ *  Studio (also reachable from the "+" button) folds into More as well. */
+const NARROW_NAV_BELOW = 800
+const NARROW_FOLDED_NAV_KEYS: ReadonlySet<FlowNavKey> = new Set<FlowNavKey>([...FOLDED_NAV_KEYS, 'studio'])
+
+type NavItem = readonly [FlowNavKey, string, string]
+
+function navLinkStyle(isCurrent: boolean, compact: boolean): React.CSSProperties {
+  return {
+    color: isCurrent ? '#1A1A1A' : '#52525B',
+    fontFamily: 'var(--font-display)',
+    fontWeight: 600,
+    fontSize: compact ? 13 : 14,
+    textDecoration: 'none',
+    padding: compact ? '6px 10px' : '8px 14px',
+    borderRadius: 9999,
+    background: isCurrent ? '#fff' : 'transparent',
+    border: isCurrent ? '1px solid #E9E8E7' : '1px solid transparent',
+    whiteSpace: 'nowrap',
+  }
+}
+
+/** "More" disclosure for the folded nav items: a button + a list of links.
+ *  Closes on outside click, Escape (focus returns to the button) or a pick. */
+function MoreNavMenu({ items, current, open, compact, onToggle, onClose }: {
+  items: ReadonlyArray<NavItem>
+  current: ActiveKey | null
+  open: boolean
+  compact: boolean
+  onToggle: () => void
+  onClose: () => void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const panelId = useId()
+  const currentItem = items.find(([key]) => key === current)
+  const holdsCurrent = currentItem !== undefined
+
+  useEffect(() => {
+    if (!open) return
+    function handleClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose()
+    }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        onClose()
+        buttonRef.current?.focus()
+      }
+    }
+    document.addEventListener('mousedown', handleClick)
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('mousedown', handleClick)
+      document.removeEventListener('keydown', handleKey)
+    }
+  }, [open, onClose])
+
+  return (
+    <div ref={ref} style={{ position: 'relative', flexShrink: 0 }}>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={onToggle}
+        style={{ ...navLinkStyle(holdsCurrent, compact), display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}
+      >
+        More
+        {/* The highlight alone told screen readers nothing (3.4 location). */}
+        {currentItem && <span className="sr-only">{`, current page: ${currentItem[1]}`}</span>}
+        <ChevronDown size={14} aria-hidden="true" />
+      </button>
+      {open && (
+        <ul
+          id={panelId}
+          className="dropdown-enter"
+          style={{
+            position: 'absolute', top: 'calc(100% + 8px)', left: 0, zIndex: 50, minWidth: 180,
+            margin: 0, padding: 6, listStyle: 'none', background: '#fff', border: '1px solid #E9E8E7',
+            borderRadius: 14, boxShadow: '0 16px 40px rgba(15, 14, 18, 0.14)',
+          }}
+        >
+          {items.map(([key, label, to]) => (
+            <li key={key}>
+              <Link
+                to={to}
+                aria-current={current === key ? 'page' : undefined}
+                onClick={onClose}
+                style={{ ...navLinkStyle(current === key, false), display: 'flex', alignItems: 'center', minHeight: 44, borderRadius: 10 }}
+              >
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
 
 export function FlowAppShell({ active, children, hideStreak, showContentSelection }: FlowAppShellProps) {
   const showPicker = showContentSelection ?? (active !== undefined && SCOPED_SURFACES.has(active))
   const { user, isAuthenticated } = useAuth()
-  const { isMobile, isTablet, isDesktop } = useBreakpoint()
+  const { isMobile, isTablet, isDesktop, width } = useBreakpoint()
   // Real streak data — only fetched if authenticated (hook handles unauth gracefully).
   const { data: streak } = useStreak()
   const streakDays = streak?.current_count ?? 0
-  const initial = (user?.first_name?.[0] ?? user?.username?.[0] ?? 'A').toUpperCase()
+  // Avatar initial from the chosen name only. New accounts have an empty
+  // first_name and username = email, so the old username fallback put the
+  // email's first letter in the avatar; with no name we show an icon instead.
+  // Same cache key as usePublicIdentity, so a rename updates the avatar.
+  const { data: identity } = useQuery({
+    queryKey: profileKeys.identity(),
+    queryFn: () => accountIdentityAdapter.get(),
+    staleTime: 1000 * 60 * 5,
+    enabled: isAuthenticated,
+  })
+  const chosenName = (identity?.display_name || user?.first_name || '').trim()
+  const initial = chosenName ? Array.from(chosenName)[0].toUpperCase() : null
   // Always call unconditionally (hooks rules); hook is safe when no drafts exist.
   const hasUnseenChange = useUnseenSubmissionChange()
   const { data: unreadCount = 0 } = useUnreadCount()
@@ -106,22 +280,62 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
   // (same parent, same tag) and only diff its children — meaning the .page-enter
   // animation wouldn't re-fire. Keying by pathname forces a fresh mount per
   // route, which restarts the CSS animation. Costs ~one extra mount/unmount.
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  const inAccountArea = /^\/(profile|settings)(\/|$)/.test(pathname)
+  // White gap + ink ring: visible on the purple avatar and the page behind it.
+  const restingAvatarShadow = inAccountArea ? '0 0 0 2px #fff, 0 0 0 4px #1A1A1A' : 'none'
+  const fromPath = activeFromPath(pathname, search)
+  const current: ActiveKey | null = fromPath === undefined ? (active ?? null) : fromPath
 
   // Mutually-exclusive dropdown state. Click bell or avatar → open one,
   // close the other. Outside-click + Escape closes (handled by each panel).
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null)
+  const bellRef = useRef<HTMLButtonElement>(null)
   const toggle = (which: Exclude<OpenMenu, null>) =>
     setOpenMenu((prev) => (prev === which ? null : which))
+  const closeMenu = () => setOpenMenu(null)
+
+  // Deep link `?notifications=open` (from /notifications: e-mailed notices,
+  // the support page) opens the notifications panel once, then drops the
+  // param so a refresh or Back does not reopen it. The panel is opened while
+  // rendering (state adjusted from a prop change), the URL in an effect.
+  const navigate = useNavigate()
+  const deepLinkNotifications = isAuthenticated && new URLSearchParams(search).get('notifications') === 'open'
+  const [deepLinkHandled, setDeepLinkHandled] = useState(false)
+  if (deepLinkNotifications !== deepLinkHandled) {
+    setDeepLinkHandled(deepLinkNotifications)
+    if (deepLinkNotifications) setOpenMenu('notifications')
+  }
+  useEffect(() => {
+    if (!deepLinkNotifications) return
+    const params = new URLSearchParams(search)
+    params.delete('notifications')
+    const rest = params.toString()
+    navigate({ pathname, search: rest ? `?${rest}` : '' }, { replace: true })
+  }, [deepLinkNotifications, pathname, search, navigate])
 
   const showStreak = !hideStreak && isAuthenticated && streakDays > 0 && isDesktop
 
+  // Today (/flow-canvas) is a signed-in page; an anonymous reader tapping it
+  // was bounced to /login. Anonymous Today is the public daily joke instead,
+  // so the separate Daily item would be a duplicate and is dropped.
   const bottomTabs: ReadonlyArray<BottomTab> = [
-    ...BOTTOM_TABS_BASE,
+    ...BOTTOM_TABS_BASE.map((tab) => (tab.key === 'today' && !isAuthenticated ? { ...tab, to: ANON_TODAY_HREF } : tab)),
     isAuthenticated ? PROFILE_TAB : SIGNIN_TAB,
   ]
-  const tabIsActive = (tab: BottomTab): boolean =>
-    active === tab.key || pathname === tab.to || pathname.startsWith(`${tab.to}/`)
+  const navItems: ReadonlyArray<NavItem> = isAuthenticated
+    ? [...NAV_ITEMS, STUDIO_ITEM]
+    : NAV_ITEMS.filter(([key]) => key !== 'daily').map(([key, label, to]) =>
+        key === 'today' ? ([key, label, ANON_TODAY_HREF] as const) : ([key, label, to] as const),
+      )
+  const currentNav: ActiveKey | null = !isAuthenticated && current === 'daily' ? 'today' : current
+  const foldNav = !isMobile && width < NAV_FOLD_BELOW
+  const narrowNav = !isMobile && width < NARROW_NAV_BELOW
+  const folded = narrowNav ? NARROW_FOLDED_NAV_KEYS : FOLDED_NAV_KEYS
+  const inlineNavItems = foldNav ? navItems.filter(([key]) => !folded.has(key)) : navItems
+  const moreNavItems = foldNav ? navItems.filter(([key]) => folded.has(key)) : []
+  const currentTab: TabKey | null = current === null ? null : (MOBILE_TAB_PARENT[current] ?? current)
+  const tabIsActive = (tab: BottomTab): boolean => tab.key === currentTab
 
   return (
     <>
@@ -146,7 +360,10 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
             style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: '#1A1A1A' }}
           >
             <img src="/Logos/appicon_purple.svg" alt="" style={{ width: 32, height: 32, borderRadius: 8 }} />
-            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 18, letterSpacing: '-0.01em' }}>
+            <span
+              className={narrowNav ? 'sr-only' : undefined}
+              style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 18, letterSpacing: '-0.01em' }}
+            >
               JokesFor
             </span>
           </Link>
@@ -154,33 +371,32 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
           {!isMobile && (
             <nav
               aria-label="Main"
-              style={{ display: 'flex', alignItems: 'center', gap: isTablet ? 2 : 4, flexWrap: 'wrap' }}
+              style={{ display: 'flex', alignItems: 'center', gap: isTablet ? 2 : 4, flexWrap: 'nowrap', minWidth: 0 }}
             >
-              {(isAuthenticated ? [...NAV_ITEMS, STUDIO_ITEM] : NAV_ITEMS).map(([key, label, to]) => (
+              {inlineNavItems.map(([key, label, to]) => (
                 <Link
                   key={key}
                   to={to}
-                  aria-current={active === key ? 'page' : undefined}
-                  style={{
-                    color: active === key ? '#1A1A1A' : '#52525B',
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 600,
-                    fontSize: isTablet ? 13 : 14,
-                    textDecoration: 'none',
-                    padding: isTablet ? '6px 10px' : '8px 14px',
-                    borderRadius: 9999,
-                    background: active === key ? '#fff' : 'transparent',
-                    border: active === key ? '1px solid #E9E8E7' : '1px solid transparent',
-                    whiteSpace: 'nowrap',
-                  }}
+                  aria-current={currentNav === key ? 'page' : undefined}
+                  style={navLinkStyle(currentNav === key, isTablet)}
                 >
                   {label}
                 </Link>
               ))}
+              {moreNavItems.length > 0 && (
+                <MoreNavMenu
+                  items={moreNavItems}
+                  current={currentNav}
+                  open={openMenu === 'more'}
+                  compact={isTablet}
+                  onToggle={() => toggle('more')}
+                  onClose={closeMenu}
+                />
+              )}
             </nav>
           )}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 14, flexShrink: 0 }}>
           {showStreak && (
             <span className="streak-chip streak-chip-enter">
               <span className="dot">🔥</span>
@@ -194,16 +410,17 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
                 <Link
                   to="/create"
                   className="btn-flow-ghost"
-                  aria-label="Submit a joke"
+                  aria-label={hasUnseenChange ? 'Submit a joke (new submission status update)' : 'Submit a joke'}
                   title="Submit a joke"
                   style={{ height: 44, width: 44, padding: 0, borderRadius: 12, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', color: '#1A1A1A' }}
                 >
                   <Plus size={16} />
                 </Link>
+                {/* Decorative: the status update is announced in the + link's name. */}
                 {isAuthenticated && hasUnseenChange && (
                   <span
                     data-testid="creator-dot"
-                    aria-label="New submission status update"
+                    aria-hidden="true"
                     style={{
                       position: 'absolute',
                       top: 4,
@@ -222,6 +439,7 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
               {/* Notifications */}
               <div style={{ position: 'relative' }}>
                 <button
+                  ref={bellRef}
                   type="button"
                   className="btn-flow-ghost"
                   aria-label="Notifications"
@@ -247,15 +465,18 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
                   </span>
                 )}
                 {openMenu === 'notifications' && (
-                  <NotificationsPanel onClose={() => setOpenMenu(null)} />
+                  <NotificationsPanel onClose={() => setOpenMenu(null)} returnFocusTo={bellRef} />
                 )}
               </div>
 
-              {/* Profile / account */}
+              {/* Profile / account. On account pages (/profile, /settings…) the
+                  header has no nav item to mark, so the avatar carries the
+                  "you are here" cue on tablet/desktop (3.4 active nav state). */}
               <div style={{ position: 'relative' }}>
                 <button
                   type="button"
-                  aria-label="Account menu"
+                  data-current={inAccountArea || undefined}
+                  aria-label={inAccountArea ? 'Account menu (you are in your account)' : 'Account menu'}
                   aria-haspopup="menu"
                   aria-expanded={openMenu === 'profile'}
                   onClick={() => toggle('profile')}
@@ -273,14 +494,14 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
                     fontFamily: 'var(--font-display)',
                     fontWeight: 800,
                     transition: 'box-shadow 0.12s ease, transform 0.12s ease',
-                    boxShadow: openMenu === 'profile' ? '0 0 0 4px #F2E9FF' : 'none',
+                    boxShadow: openMenu === 'profile' ? '0 0 0 4px #F2E9FF' : restingAvatarShadow,
                   }}
                   onMouseEnter={(e) => (e.currentTarget.style.boxShadow = '0 0 0 4px #F2E9FF')}
                   onMouseLeave={(e) => {
-                    if (openMenu !== 'profile') e.currentTarget.style.boxShadow = 'none'
+                    if (openMenu !== 'profile') e.currentTarget.style.boxShadow = restingAvatarShadow
                   }}
                 >
-                  {initial}
+                  {initial ?? <User size={18} aria-hidden="true" />}
                 </button>
                 {openMenu === 'profile' && <ProfileMenu onClose={() => setOpenMenu(null)} />}
               </div>
@@ -292,7 +513,7 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
               <Link
                 to="/login"
                 className="btn-flow-primary"
-                style={{ textDecoration: 'none', display: 'inline-flex' }}
+                style={{ textDecoration: 'none', display: 'inline-flex', whiteSpace: 'nowrap' }}
               >
                 Sign in
               </Link>
@@ -311,10 +532,11 @@ export function FlowAppShell({ active, children, hideStreak, showContentSelectio
           marginLeft: 'auto',
           marginRight: 'auto',
           boxSizing: 'border-box',
-          // Small responsive gutter (≈0 on phones — pages still supply their own
-          // horizontal padding until the Phase-2 sweep consolidates it here).
-          paddingLeft: 'clamp(0px, 2vw, 24px)',
-          paddingRight: 'clamp(0px, 2vw, 24px)',
+          // Responsive gutter: 16 px on phones (in line with the 16 px header
+          // padding; the old 0 px floor left content 7–8 px from the edge),
+          // growing to 24 px on wide screens.
+          paddingLeft: MAIN_GUTTER,
+          paddingRight: MAIN_GUTTER,
           // Clear the fixed mobile tab bar.
           paddingBottom: isMobile ? MOBILE_BOTTOM_CLEARANCE : undefined,
         }}

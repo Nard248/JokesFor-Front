@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type CSSProperties, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { Bell, Check, Sparkles, UserPlus, ShieldAlert, Users } from 'lucide-react'
 import { useNotifications, useMarkAllRead } from '@/features/notifications'
@@ -23,6 +23,8 @@ type PanelItem = {
   sub: string
   tone: 'purple' | 'lime' | 'amber'
   appeal?: AppealAction
+  /** The joke the notice is about, quoted so the author can tell which one it was. */
+  quote?: string
   /** In-app destination shown as a text link under the item (e.g. a community). */
   link?: { to: string; label: string }
 }
@@ -33,6 +35,18 @@ function prettify(value: string): string {
     .split(/[-_]/)
     .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
     .join(' ')
+}
+
+/** Text links inside a notice ("View submission", "Review & appeal"): small
+ *  type, but a 44px-tall touch target (3.2). */
+const PANEL_ACTION_STYLE: CSSProperties = {
+  fontSize: 12,
+  fontWeight: 700,
+  color: '#6A1CF6',
+  textDecoration: 'none',
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: 44,
 }
 
 function formatDeadline(iso: string): string | null {
@@ -62,18 +76,26 @@ function mapNotification(n: NotificationDTO): PanelItem {
         title: 'A joke was removed',
         sub,
         tone: 'amber',
+        // Name the joke (UXC-011). Without a reason the preview already is the sub.
+        quote: reason ? n.joke?.preview || undefined : undefined,
         appeal: n.joke ? { kind: 'joke', jokeId: n.joke.id } : undefined,
       }
     }
     case 'joke_rejected': {
       const reason = typeof data.rejection_reason === 'string' ? data.rejection_reason : ''
       const submissionId = typeof data.submission_id === 'number' ? data.submission_id : undefined
+      const preview = typeof data.preview === 'string' ? data.preview.trim() : ''
       return {
         icon: <ShieldAlert size={15} />,
         title: 'Your submission was rejected',
         sub: reason || 'It did not meet our guidelines.',
         tone: 'amber',
+        // Name the entry (SWARM-019): newer notices carry its first words.
+        quote: preview || undefined,
         appeal: submissionId !== undefined ? { kind: 'submission', submissionId } : { kind: 'review' },
+        // Open the rejected submission itself (reason + appeal live there) so
+        // authors with several entries can tell which one it was (UXC-011).
+        link: submissionId !== undefined ? { to: `/create/${submissionId}/view`, label: 'View submission' } : undefined,
       }
     }
     case 'appeal_resolved': {
@@ -103,7 +125,15 @@ function mapNotification(n: NotificationDTO): PanelItem {
  * FlowAppShell. Wired to the real in-app inbox (`/notifications/`): new
  * followers, joke publishes, moderation takedowns, and newly formed communities.
  */
-export function NotificationsPanel({ onClose }: { onClose: () => void }) {
+export function NotificationsPanel({
+  onClose,
+  returnFocusTo,
+}: {
+  onClose: () => void
+  /** Where focus goes on close when nothing focused opened the panel (the
+   * `?notifications=open` deep link, or a WebKit click that never focuses the bell). */
+  returnFocusTo?: RefObject<HTMLElement | null>
+}) {
   const ref = useRef<HTMLDivElement>(null)
   const { isMobile } = useBreakpoint()
   const { data: notifications = [] } = useNotifications()
@@ -111,10 +141,23 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose()
+      const target = e.target as Element | null
+      if (!ref.current || ref.current.contains(target)) return
+      // The Appeal dialog is portalled to <body>, i.e. outside `ref`: a tap in
+      // it (or on its scrim) must not close the panel — that unmounted the
+      // AppealButton and its Modal, so no appeal could ever be sent (UXC-003).
+      if (target?.closest?.('[role="dialog"]')) return
+      // A scrim tap closes only that dialog. The scrim's own handler has
+      // already removed the dialog by the time this listener runs, so the
+      // aria-modal check below misses it; the marker survives detachment.
+      if (target?.closest?.('[data-modal-scrim]')) return
+      if (document.querySelector('[aria-modal="true"]')) return
+      onClose()
     }
     function handleKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
+      // A dialog opened from the panel (Appeal) handles its own Escape and
+      // marks it handled: only that dialog closes, not the panel (A11Y-012).
+      if (e.key === 'Escape' && !e.defaultPrevented) onClose()
     }
     const t = setTimeout(() => {
       document.addEventListener('mousedown', handleClick)
@@ -126,6 +169,45 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
       document.removeEventListener('keydown', handleKey)
     }
   }, [onClose])
+
+  // Return focus to whatever opened the panel (the bell) when it closes, if
+  // focus would otherwise drop to <body> (A11Y-012). Separate from the
+  // listener effect above, which re-runs whenever `onClose` changes identity.
+  // On open, focus moves into the panel so keyboard and screen-reader users land
+  // in the dialog they opened (3.3 focus management).
+  const openerRef = useRef<HTMLElement | null>(null)
+  // Set when the panel closes because focus is leaving it (Tab onto the page):
+  // during blur `activeElement` is still <body>, so the close-time refocus
+  // below must not pull focus back to the bell and swallow the Tab.
+  const focusLeftRef = useRef(false)
+  useEffect(() => {
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const opener = active && active !== document.body ? active : null
+    openerRef.current = opener
+    ref.current?.focus({ preventScroll: true })
+    const fallback = returnFocusTo?.current ?? null
+    return () => {
+      if (focusLeftRef.current) return
+      const now = document.activeElement
+      const target = opener?.isConnected ? opener : fallback?.isConnected ? fallback : null
+      if (target && (!now || now === document.body || !now.isConnected)) target.focus()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once per open
+  }, [])
+
+  // Keyboard parity with the outside-click dismissal: Tabbing out of this
+  // non-modal panel onto the page closes it, so a later Escape can never close
+  // an off-focus panel and leave the user wondering where it went (3.3). Focus
+  // moving to the bell, or into a dialog opened from the panel (Appeal), keeps
+  // it open; a null target (window blur, tap on plain text) is not a dismissal.
+  function handleBlur(e: React.FocusEvent<HTMLDivElement>) {
+    const next = e.relatedTarget
+    if (!(next instanceof Element) || ref.current?.contains(next)) return
+    if (next.closest('[role="dialog"]')) return
+    if ([openerRef.current, returnFocusTo?.current].some((el) => el?.contains(next))) return
+    focusLeftRef.current = true
+    onClose()
+  }
 
   const items: PanelItem[] = notifications.map(mapNotification)
 
@@ -152,6 +234,8 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
       ref={ref}
       role="dialog"
       aria-label="Notifications"
+      tabIndex={-1}
+      onBlur={handleBlur}
       className="dropdown-enter"
       style={{
         ...positioned,
@@ -205,6 +289,9 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
             display: 'inline-flex',
             alignItems: 'center',
             gap: 4,
+            // 44px touch target (3.2); the text stays small.
+            minHeight: 44,
+            padding: '0 4px',
             opacity: items.length === 0 ? 0.5 : 1,
           }}
           aria-label="Mark all read"
@@ -247,22 +334,40 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
                 <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 13, color: '#1A1A1A' }}>
                   {it.title}
                 </div>
+                {it.quote && (
+                  <div
+                    data-testid="notification-quote"
+                    title={it.quote}
+                    style={{
+                      fontSize: 12,
+                      fontStyle: 'italic',
+                      color: 'var(--color-text-secondary)',
+                      marginTop: 2,
+                      lineHeight: 1.4,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    &ldquo;{it.quote}&rdquo;
+                  </div>
+                )}
                 {it.sub && (
                   <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2, lineHeight: 1.4 }}>{it.sub}</div>
                 )}
                 {it.link && (
-                  <div style={{ marginTop: 6 }}>
+                  <div>
                     <Link
                       to={it.link.to}
                       onClick={onClose}
-                      style={{ fontSize: 12, fontWeight: 700, color: '#6A1CF6', textDecoration: 'none' }}
+                      style={PANEL_ACTION_STYLE}
                     >
                       {it.link.label}
                     </Link>
                   </div>
                 )}
                 {it.appeal && (
-                  <div style={{ marginTop: 6 }}>
+                  <div>
                     {it.appeal.kind === 'joke' && (
                       <AppealButton jokeId={it.appeal.jokeId} label="Appeal" compact />
                     )}
@@ -270,10 +375,7 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
                       <AppealButton submissionId={it.appeal.submissionId} label="Appeal" compact />
                     )}
                     {it.appeal.kind === 'review' && (
-                      <Link
-                        to="/create"
-                        style={{ fontSize: 12, fontWeight: 700, color: '#6A1CF6', textDecoration: 'none' }}
-                      >
+                      <Link to="/create" style={PANEL_ACTION_STYLE}>
                         Review &amp; appeal
                       </Link>
                     )}

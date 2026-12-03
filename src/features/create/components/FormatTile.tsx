@@ -72,15 +72,16 @@ export function FormatTile({ format, example, onClick }: FormatTileProps) {
           <div style={{ fontWeight: 700, fontSize: 15, color: '#1A1A1A', fontFamily: 'var(--font-display)' }}>
             {format.name}
           </div>
-          <div style={{ fontSize: 13, color: '#52525B', marginTop: 1 }}>
+          <div style={{ fontSize: 14, color: '#52525B', marginTop: 1 }}>
             {format.description}
           </div>
         </div>
       </div>
       <div
         style={{
-          fontSize: 13,
-          color: '#6B7280',
+          fontSize: 14,
+          // Secondary text token: #6B7280 was 4.34:1 on the hover tint #F7F0FF.
+          color: 'var(--color-text-secondary)',
           fontStyle: 'italic',
           lineHeight: 1.4,
           borderLeft: '3px solid #E9E8E7',

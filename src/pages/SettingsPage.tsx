@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useConsent } from '@/features/consent/useConsent'
 import type { AxiosError } from 'axios'
 import { Link, useNavigate } from 'react-router'
-import { User, Bell, Shield, Palette, AlertTriangle, LogOut, CreditCard, UserX, Download, KeyRound } from 'lucide-react'
+import { User, Bell, Shield, AlertTriangle, LogOut, CreditCard, UserX, Download, KeyRound } from 'lucide-react'
 import { FlowAppShell } from '@/components/FlowAppShell'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
 import { PublicIdentityEditor } from '@/components/PublicIdentityEditor'
@@ -11,6 +11,8 @@ import { Modal } from '@/components/ui/modal'
 import { useToast } from '@/components/ui/toast'
 import { useAuth, useLogout, usePasswordChange, useDeleteAccount, useDataExport } from '@/features/auth'
 import { usePreferences, useUpdatePreferences } from '@/features/preferences'
+import { usePublicIdentity } from '@/features/profile'
+import { Seo } from '@/lib/seo'
 
 /** Flatten a DRF field-error body ({ field: ["msg"] } or { detail: "msg" }) to one message. */
 function firstApiError(err: unknown, fallback: string): string {
@@ -30,17 +32,22 @@ function firstApiError(err: unknown, fallback: string): string {
  * SettingsPage — redesigned for iteration 4.
  *
  * Sections (each in its own card):
- *   1. Account (read-only display from useAuth)
+ *   1. Account (read-only identity, change password, sign out)
  *   2. Notifications (toggle switches)
  *   3. Privacy (toggle switches)
- *   4. Appearance (theme picker)
- *   5. Danger zone (logout, delete account)
+ *   4. Danger zone (delete account). Sign out lives in Account: it is not
+ *      destructive and only ends this browser's session.
+ *
+ * There is no Appearance section: no dark theme exists yet, so a Light/Dark/
+ * System picker would be a dead control (VIS-010). Bring it back together
+ * with a real theme.
  */
 export function SettingsPage() {
   const navigate = useNavigate()
   const { toast } = useToast()
   const { isMobile } = useBreakpoint()
   const { user } = useAuth()
+  const { data: identity } = usePublicIdentity()
   const { data: prefs } = usePreferences()
   const updatePrefs = useUpdatePreferences()
   const browserConsent = useConsent()
@@ -48,8 +55,6 @@ export function SettingsPage() {
   const passwordChange = usePasswordChange()
   const deleteAccount = useDeleteAccount()
   const dataExport = useDataExport()
-
-  const [theme, setTheme] = useState(prefs?.theme ?? 'light')
 
   // Change-password modal
   const [pwOpen, setPwOpen] = useState(false)
@@ -137,11 +142,6 @@ export function SettingsPage() {
     }, { onError: () => toast({ message: 'Could not save your privacy setting. Please try again.', variant: 'error' }) })
   }
 
-  const updateTheme = (next: 'light' | 'dark' | 'system') => {
-    setTheme(next)
-    updatePrefs.mutate({ theme: next })
-  }
-
   const handleLogout = () => {
     logout.mutate()
     navigate('/', { replace: true })
@@ -154,6 +154,7 @@ export function SettingsPage() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
+      <Seo title="Settings · JokesFor" description="Your JokesFor account, notifications, privacy and data." canonicalPath="/settings" />
       <FlowAppShell active="library">
         {/* Horizontal padding comes from the shell's fluid container; only vertical
             padding here (RESPONSIVE.md rule 2). Cap stays narrower than the shell. */}
@@ -161,7 +162,7 @@ export function SettingsPage() {
           {/* Hero */}
           <div>
             <span className="eyebrow-mono">Settings</span>
-            <h2
+            <h1
               style={{
                 marginTop: 8,
                 fontFamily: 'var(--font-display)',
@@ -173,7 +174,7 @@ export function SettingsPage() {
               }}
             >
               Make it <em className="wink">yours.</em>
-            </h2>
+            </h1>
             <p style={{ marginTop: 6, fontSize: 18, color: '#52525B' }}>
               Account, notifications, privacy. Set once, change anytime.
             </p>
@@ -183,8 +184,14 @@ export function SettingsPage() {
           <SettingsSection icon={<User size={18} />} title="Account" subtitle="Identity and login.">
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
               <Field label="Email" value={user?.email ?? '—'} />
-              <Field label="Username" value={user?.username ?? '—'} />
-              <Field label="Display name" value={`${user?.first_name ?? ''} ${user?.last_name ?? ''}`.trim() || '—'} />
+              {/* The auth username is the sign-in email for most accounts, so it
+                  is never shown here: Username is the public @handle and the
+                  name comes from the public identity first (COPY-002). */}
+              <Field label="Username" value={identity?.handle ? `@${identity.handle}` : '—'} />
+              <Field
+                label="Display name"
+                value={identity?.display_name?.trim() || `${user?.first_name ?? ''} ${user?.last_name ?? ''}`.trim() || '—'}
+              />
             </div>
             <div style={{ marginTop: 18, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <Link to="/profile" className="btn-flow-primary" style={{ height: btnH, fontSize: 13, textDecoration: 'none' }}>
@@ -202,6 +209,37 @@ export function SettingsPage() {
                 Change password
               </button>
             </div>
+            {/* Signs out this browser only. A real "Sign out of all devices"
+                row needs the backend logout-all endpoint (D-12) and is added
+                separately; never relabel this one as "everywhere". */}
+            <div
+              data-testid="sign-out-row"
+              style={{
+                marginTop: 18,
+                padding: 18,
+                background: '#FBFAF7',
+                border: '1px solid #E9E8E7',
+                borderRadius: 14,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 14,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ flex: 1, minWidth: 200 }}>
+                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>Sign out</div>
+                <div style={{ fontSize: 14, color: '#6B7280', marginTop: 2 }}>Signs you out on this browser.</div>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={logout.isPending}
+                className="btn-flow-ghost"
+                style={{ height: btnH, fontSize: 13 }}
+              >
+                <LogOut size={14} /> {logout.isPending ? 'Signing out…' : 'Sign out'}
+              </button>
+            </div>
           </SettingsSection>
 
           {/* Public identity */}
@@ -210,11 +248,11 @@ export function SettingsPage() {
           </SettingsSection>
 
           {/* Billing */}
-          <SettingsSection icon={<CreditCard size={18} />} title="Billing &amp; Plans" subtitle="Manage creator tools and existing subscriptions.">
+          <SettingsSection icon={<CreditCard size={18} />} title="Billing &amp; plans" subtitle="Manage creator tools and existing subscriptions.">
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 180 }}>
                 <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>Subscription</div>
-                <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>
+                <div style={{ fontSize: 14, color: '#6B7280', marginTop: 2 }}>
                   Reading and basic creator tools are free. Manage an existing subscription here.
                 </div>
               </div>
@@ -230,12 +268,9 @@ export function SettingsPage() {
 
           {/* Notifications */}
           <SettingsSection icon={<Bell size={18} />} title="Notifications" subtitle="What and when we ping you.">
-            <Toggle
-              label="Daily joke"
-              description="One push per day at your chosen ritual time."
-              checked={prefs?.notifications?.dailyJoke ?? true}
-              onChange={(v) => updateNotifications('dailyJoke', v)}
-            />
+            {/* No "Daily joke" push toggle: the web app sends no push
+                notifications, so the row promised something that never
+                arrives (UXR-015, COPY-008). Add it back with real delivery. */}
             <Toggle
               label="Trending alerts"
               description="When something blows up in the community."
@@ -301,7 +336,7 @@ export function SettingsPage() {
             >
               <div style={{ flex: 1, minWidth: 200 }}>
                 <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>Export my data</div>
-                <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>
+                <div style={{ fontSize: 14, color: '#6B7280', marginTop: 2 }}>
                   A ZIP of your account, saves, collections, and activity as JSON.
                 </div>
               </div>
@@ -322,65 +357,10 @@ export function SettingsPage() {
             <BlockedUsersList />
           </SettingsSection>
 
-          {/* Appearance */}
-          <SettingsSection icon={<Palette size={18} />} title="Appearance" subtitle="Light, dark, or whatever your system says.">
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
-              {(['light', 'dark', 'system'] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => updateTheme(option)}
-                  aria-pressed={theme === option}
-                  style={{
-                    padding: '16px 12px',
-                    borderRadius: 14,
-                    border: `1px solid ${theme === option ? '#6A1CF6' : '#E9E8E7'}`,
-                    background: theme === option ? '#F2E9FF' : '#fff',
-                    color: '#1A1A1A',
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 700,
-                    fontSize: 15,
-                    cursor: 'pointer',
-                    textTransform: 'capitalize',
-                  }}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-          </SettingsSection>
-
           {/* Danger zone */}
           <SettingsSection icon={<AlertTriangle size={18} />} title="Danger zone" subtitle="Irreversible actions." accent="danger">
             <div
               style={{
-                padding: 18,
-                background: '#FBFAF7',
-                border: '1px solid #E9E8E7',
-                borderRadius: 14,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 14,
-                flexWrap: 'wrap',
-              }}
-            >
-              <div style={{ flex: 1, minWidth: 200 }}>
-                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>Sign out everywhere</div>
-                <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>Ends your session on this device.</div>
-              </div>
-              <button
-                type="button"
-                onClick={handleLogout}
-                disabled={logout.isPending}
-                className="btn-flow-ghost"
-                style={{ height: btnH, fontSize: 13 }}
-              >
-                <LogOut size={14} /> {logout.isPending ? 'Signing out…' : 'Sign out'}
-              </button>
-            </div>
-            <div
-              style={{
-                marginTop: 12,
                 padding: 18,
                 background: 'rgba(214, 67, 43, 0.08)',
                 border: '1px solid rgba(214, 67, 43, 0.2)',
@@ -395,7 +375,7 @@ export function SettingsPage() {
                 <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14, color: '#A02B16' }}>
                   Delete account
                 </div>
-                <div style={{ fontSize: 12, color: '#A02B16', opacity: 0.85, marginTop: 2 }}>
+                <div style={{ fontSize: 14, color: '#A02B16', marginTop: 2 }}>
                   Permanently removes your account, saves, drafts, and history.
                 </div>
               </div>
@@ -582,7 +562,7 @@ const baseModalInputStyle: React.CSSProperties = {
   color: '#1A1A1A',
   fontSize: 14,
   fontFamily: 'var(--font-sans)',
-  outline: 'none',
+  // No `outline: 'none'`: the global focus ring must stay visible (A11Y-004).
 }
 
 function ModalField({ label, children }: { label: string; children: React.ReactNode }) {
@@ -590,11 +570,12 @@ function ModalField({ label, children }: { label: string; children: React.ReactN
     <label style={{ display: 'block' }}>
       <span
         style={{
+          // A field label, not an eyebrow: 14px sentence case (VIS-009; the
+          // 10px mono capitals were below even a caption size).
           display: 'block',
-          fontFamily: 'var(--font-mono)',
-          fontSize: 10,
-          letterSpacing: '0.14em',
-          textTransform: 'uppercase',
+          fontSize: 14,
+          fontWeight: 600,
+          lineHeight: 1.4,
           color: '#52525B',
           marginBottom: 6,
         }}
@@ -651,7 +632,7 @@ function SettingsSection({
           {icon}
         </div>
         <div>
-          <h3
+          <h2
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 800,
@@ -662,8 +643,8 @@ function SettingsSection({
             }}
           >
             {title}
-          </h3>
-          <p style={{ marginTop: 2, fontSize: 13, color: '#6B7280' }}>{subtitle}</p>
+          </h2>
+          <p style={{ marginTop: 2, fontSize: 14, color: '#6B7280' }}>{subtitle}</p>
         </div>
       </div>
       <div>{children}</div>
@@ -676,10 +657,11 @@ function SettingsSection({
 // ──────────────────────────────────────────────────────────────────────────
 
 function Field({ label, value }: { label: string; value: string }) {
+  // Long emails wrap instead of widening the page on phones.
   return (
-    <div>
+    <div style={{ minWidth: 0 }}>
       <div className="eyebrow-mono">{label}</div>
-      <div style={{ marginTop: 6, fontSize: 15, color: '#1A1A1A', fontFamily: 'var(--font-sans)' }}>{value}</div>
+      <div style={{ marginTop: 6, fontSize: 15, color: '#1A1A1A', fontFamily: 'var(--font-sans)', overflowWrap: 'anywhere' }}>{value}</div>
     </div>
   )
 }
@@ -702,7 +684,7 @@ function Toggle({ label, description, checked, onChange, disabled = false }: { l
     >
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>{label}</div>
-        <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>{description}</div>
+        <div style={{ fontSize: 14, color: '#6B7280', marginTop: 2 }}>{description}</div>
       </div>
       <button
         type="button"

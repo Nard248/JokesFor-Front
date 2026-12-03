@@ -3,7 +3,8 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { FlowJokeData } from './FlowJokeCard'
 
-vi.mock('@/features/auth', () => ({ useAuth: () => ({ isAuthenticated: false, user: null }) }))
+const isAuthenticatedMock = vi.fn<() => boolean>(() => false)
+vi.mock('@/features/auth', () => ({ useAuth: () => ({ isAuthenticated: isAuthenticatedMock(), user: null }) }))
 vi.mock('@/lib/telemetry', () => ({ trackReveal: vi.fn() }))
 
 // ── Peripheral hooks (no-op; avoid QueryClient/network) ───────────────────────
@@ -12,7 +13,12 @@ vi.mock('@/features/reactions', () => ({
   useReactToJoke: () => ({ mutate: vi.fn() }),
 }))
 const saveMutate = vi.fn()
-vi.mock('@/features/saved-jokes', () => ({ useSaveJoke: () => ({ mutate: saveMutate }) }))
+vi.mock('@/features/saved-jokes', () => ({
+  useSaveJoke: () => ({ mutate: saveMutate }),
+  useUnsaveJoke: () => ({ mutate: vi.fn() }),
+  useSavedJokeIndex: () => ({ data: undefined }),
+  useSavedJokeFor: () => ({ data: undefined }),
+}))
 vi.mock('@/features/telemetry', () => ({
   useImpression: () => ({ current: null }),
   useDwell: () => ({ current: null }),
@@ -46,7 +52,10 @@ const spanish = {
   editorial_status: 'ai_screened',
 } as unknown as Joke
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  isAuthenticatedMock.mockReturnValue(false)
+})
 
 describe('FlowJokeCard — provenance badges', () => {
   it('renders language, origin and AI-generated badges for a mapped joke', () => {
@@ -64,7 +73,7 @@ describe('FlowJokeCard — provenance badges', () => {
     const article = container.querySelector('article')!
     expect(article).toHaveAttribute('lang', 'es')
     expect(screen.getByText('¿Qué le dijo una pared a otra?').closest('[lang]')).toBe(article)
-    expect(screen.getByText('Tap to reveal punchline →')).toHaveAttribute('lang', 'en')
+    expect(screen.getByRole('button', { name: 'Reveal punchline' })).toHaveAttribute('lang', 'en')
     expect(screen.getByTestId('joke-provenance')).toHaveAttribute('lang', 'en')
     expect(screen.getByRole('button', { name: 'LOL' }).closest('[lang]')).toHaveAttribute('lang', 'en')
   })
@@ -82,6 +91,10 @@ describe('FlowJokeCard — provenance badges', () => {
 })
 
 describe('FlowJokeCard — save needs a real joke id', () => {
+  // Saving is a signed-in action; signed out, Save opens the sign-up prompt
+  // instead (FlowJokeCard.actions.test.tsx).
+  beforeEach(() => isAuthenticatedMock.mockReturnValue(true))
+
   it('saves with the numeric joke id', () => {
     renderCard({ id: 42, fmt: 'oneliner', text: 'Real.' })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))

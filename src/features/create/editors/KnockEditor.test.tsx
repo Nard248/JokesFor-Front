@@ -99,19 +99,30 @@ describe('KnockEditor', () => {
     const draft = makeDraft(makeLines(3))
     render(<KnockEditor draft={draft} dispatch={vi.fn()} />)
     const counter = screen.getByText('3 of 4–8 lines')
-    expect(counter).toHaveStyle({ color: '#D97706' })
+    expect((counter as HTMLElement).style.color).toBe('var(--color-amber-dark)')
   })
 
   it('counter is not amber at 4 lines', () => {
     const draft = makeDraft(makeLines(4))
     render(<KnockEditor draft={draft} dispatch={vi.fn()} />)
     const counter = screen.getByText('4 of 4–8 lines')
-    expect(counter).not.toHaveStyle({ color: '#D97706' })
+    expect((counter as HTMLElement).style.color).not.toBe('var(--color-amber-dark)')
   })
 
   it('shows errors.lines inline when present', () => {
     const draft = makeDraft(makeLines(4))
     render(<KnockEditor draft={draft} dispatch={vi.fn()} errors={{ lines: 'Must have 4–8 lines' }} />)
     expect(screen.getByText('Must have 4–8 lines')).toBeInTheDocument()
+  })
+
+  // UXC-015: a new knock-knock draft opens on 4 labelled lines, opener prefilled.
+  it('a new draft renders 4 labelled lines with the opener prefilled', () => {
+    render(<KnockEditor draft={emptyEditorDraft('knock')} dispatch={vi.fn()} />)
+    expect(screen.getByRole('textbox', { name: 'Line 1 (Speaker A)' })).toHaveValue('Knock, knock.')
+    expect(screen.getByRole('textbox', { name: 'Line 2 (Speaker B)' })).toHaveValue("Who's there?")
+    expect(screen.getByRole('textbox', { name: 'Line 3 (Speaker A)' })).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: 'Line 4 (Speaker B)' })).toHaveValue('')
+    // The counter counts written lines: the two seeded blanks are not lines yet.
+    expect(screen.getByText('2 of 4–8 lines')).toBeInTheDocument()
   })
 })

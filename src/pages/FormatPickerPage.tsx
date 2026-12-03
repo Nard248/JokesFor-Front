@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { Seo } from '@/lib/seo'
 import { useNavigate, useSearchParams, Link } from 'react-router'
 import { ArrowLeft } from 'lucide-react'
 import { FlowAppShell } from '@/components/FlowAppShell'
@@ -35,6 +36,33 @@ const FALLBACK_FORMATS: FormatRule[] = FORMAT_SLUGS.filter(
   constraints: {},
 }))
 
+/**
+ * Picker order (UXC-018). The catalog arrives alphabetical, which put the
+ * simplest and most common format, One-liner, sixth (~1,600px down on a phone).
+ * Text formats go first, from quickest to write, then media. A slug the client
+ * does not know yet keeps its catalog position after the known ones.
+ */
+const FORMAT_PRIORITY: readonly string[] = [
+  'oneliner',
+  'setup',
+  'knock',
+  'story',
+  'observ',
+  'anti',
+  'image',
+  'video',
+  'audio',
+]
+
+function orderFormats(formats: readonly FormatRule[]): FormatRule[] {
+  const rank = (slug: string) => {
+    const i = FORMAT_PRIORITY.indexOf(slug)
+    return i === -1 ? FORMAT_PRIORITY.length : i
+  }
+  // Array.prototype.sort is stable, so unknown slugs keep their catalog order.
+  return [...formats].sort((a, b) => rank(a.slug) - rank(b.slug))
+}
+
 export function FormatPickerPage() {
   const navigate = useNavigate()
   const { isMobile } = useBreakpoint()
@@ -52,12 +80,13 @@ export function FormatPickerPage() {
     track('format_picker_viewed')
   }, [])
 
-  const formats = (isError || (!isLoading && !data?.length))
-    ? FALLBACK_FORMATS
-    : (data ?? [])
+  const formats = orderFormats(
+    (isError || (!isLoading && !data?.length)) ? FALLBACK_FORMATS : (data ?? []),
+  )
 
   return (
     <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
+      <Seo title="Pick a format · JokesFor" canonicalPath="/create/new" />
       <FlowAppShell>
         <div style={{ padding: '40px 0', maxWidth: 900, margin: '0 auto' }}>
           {/* Back link */}
@@ -72,6 +101,8 @@ export function FormatPickerPage() {
               fontWeight: 600,
               fontSize: 14,
               textDecoration: 'none',
+              // 44px like the editor's Back link (was 21px tall, rule 3.2).
+              minHeight: 44,
               marginBottom: 28,
             }}
           >

@@ -3,13 +3,23 @@ import { contentAdapter } from './adapter'
 import { createKeys } from './queries'
 import type { ContentDraft, FormatSlug, MediaKind } from './types'
 
+// The editor handles offline itself (autosave shows "Save failed — you're
+// offline" and retries on 'online'; submit/delete toast the failure). With
+// TanStack's default networkMode 'online' these mutations would instead PAUSE
+// silently while offline, leaving "…" or "Submitting…" on screen with no
+// explanation (QA-003). 'always' lets the request fail so the UI can say so.
+const FAIL_WHEN_OFFLINE = 'always' as const
+
 export function useCreateDraft() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (format: FormatSlug) => contentAdapter.createDraft(format),
-    onSuccess: (draft) => {
-      // Pre-populate the detail cache so navigating to the editor is instant
-      queryClient.setQueryData<ContentDraft>(createKeys.drafts.detail(draft.id), draft)
+    networkMode: FAIL_WHEN_OFFLINE,
+    onSuccess: () => {
+      // Do NOT seed the detail cache with the (empty) create response: the
+      // editor keeps typing into local state, so that entry would go stale and
+      // a same-session reopen would show a blank draft (UXC-002). Autosave
+      // writes each PATCH response into the detail cache instead.
       // Refresh the list so the new draft appears
       queryClient.invalidateQueries({ queryKey: createKeys.drafts.list })
     },
@@ -41,8 +51,10 @@ export function usePatchDraft(id: number) {
       }
     },
     onSettled: () => {
-      // Always re-sync from the server after settle
+      // Always re-sync from the server after settle; the Studio list shows the
+      // excerpt and last-edited time, so it is refreshed too.
       queryClient.invalidateQueries({ queryKey: createKeys.drafts.detail(id) })
+      queryClient.invalidateQueries({ queryKey: createKeys.drafts.list, exact: true })
     },
   })
 }
@@ -51,6 +63,7 @@ export function useSubmitDraft() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => contentAdapter.submitDraft(id),
+    networkMode: FAIL_WHEN_OFFLINE,
     onSuccess: (_data, id) => {
       queryClient.invalidateQueries({ queryKey: createKeys.drafts.list })
       queryClient.invalidateQueries({ queryKey: createKeys.drafts.detail(id) })
@@ -63,8 +76,16 @@ export function useDeleteDraft() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => contentAdapter.deleteDraft(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: createKeys.drafts.list })
+    networkMode: FAIL_WHEN_OFFLINE,
+    onSuccess: (_data, id) => {
+      // Leave the deleted draft's detail entry alone (only stop a fetch in
+      // flight). The editor that issued the delete is still mounted on it:
+      // invalidating refetched GET /my-drafts/<id>/, and removing it made that
+      // mounted observer rebuild the entry on its next render and fetch it
+      // again; both logged a 404. Once the editor unmounts the entry is
+      // inactive and garbage-collected; reopening the id refetches on mount.
+      void queryClient.cancelQueries({ queryKey: createKeys.drafts.detail(id), exact: true })
+      queryClient.invalidateQueries({ queryKey: createKeys.drafts.list, exact: true })
     },
   })
 }

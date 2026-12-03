@@ -37,6 +37,9 @@ vi.mock('@/features/create', async (importOriginal) => {
   return {
     ...original,
     useDraft: (_id: number) => mockUseDraft(_id),
+    // Static catalogue so the age-rating chip resolves without a request.
+    useAgeRatings: () => ({ data: [{ id: 1, slug: 'family', name: 'Family-friendly' }] }),
+    useContextTags: () => ({ data: [{ id: 1, slug: 'tech', name: 'Tech' }] }),
   }
 })
 
@@ -75,6 +78,21 @@ const PUBLISHED_DRAFT = baseDraft({
   likes: 42,
   stats: { saves: 15, reactions: 38, reports: 0 },
 })
+const DAY = 24 * 60 * 60 * 1000
+const removedDraft = (removedDaysAgo: number) => {
+  const removedAt = new Date(Date.now() - removedDaysAgo * DAY)
+  return baseDraft({
+    id: 42,
+    status: 'published',
+    likes: 3,
+    stats: { saves: 1, reactions: 3, reports: 2 },
+    publishedJokeId: 11479,
+    isRemoved: true,
+    removedAt: removedAt.toISOString(),
+    removalReason: 'harassment',
+    appealDeadline: new Date(removedAt.getTime() + 14 * DAY).toISOString(),
+  })
+}
 const REJECTED_DRAFT = baseDraft({
   id: 42,
   status: 'rejected',
@@ -152,6 +170,20 @@ describe('SubmissionDetailPage', () => {
       render(<SubmissionDetailPage />, { wrapper: Wrapper })
 
       expect(screen.getByTestId('joke-renderer')).toBeDefined()
+    })
+
+    it('wraps a long unbroken one-liner instead of widening the page (QA-019)', () => {
+      mockUseDraft.mockReturnValue({
+        data: baseDraft({ id: 44, status: 'pending', text: 'a'.repeat(5900) }),
+        isLoading: false,
+        isError: false,
+      })
+      const Wrapper = makeWrapper()
+      render(<SubmissionDetailPage />, { wrapper: Wrapper })
+
+      const preview = screen.getByTestId('submission-preview')
+      expect(preview.style.overflowWrap).toBe('anywhere')
+      expect(preview).toContainElement(screen.getByTestId('joke-renderer'))
     })
 
     it('threads the submission media into the JokeRenderer payload (via toJokePayload)', () => {
@@ -249,12 +281,109 @@ describe('SubmissionDetailPage', () => {
       expect(editLink.getAttribute('href')).toBe('/create/42')
     })
 
+    // MOB-006 (r1a v2): these links were 21px tall, under the 24px minimum.
+    it('the Edit and resubmit and Back links have a 44px hit area', () => {
+      const Wrapper = makeWrapper()
+      render(<SubmissionDetailPage />, { wrapper: Wrapper })
+
+      const edit = screen.getByRole('link', { name: /edit and resubmit/i })
+      const back = screen.getByRole('link', { name: /back to your jokes/i })
+      for (const link of [edit, back]) {
+        expect(link.style.minHeight).toBe('44px')
+        expect(link.style.display).toBe('inline-flex')
+      }
+    })
+
     it('shows an "Appeal this decision" CTA', () => {
       const Wrapper = makeWrapper()
       render(<SubmissionDetailPage />, { wrapper: Wrapper })
 
       expect(screen.getByTestId('appeal-button')).toBeDefined()
       expect(screen.getByText('Appeal this decision')).toBeDefined()
+    })
+  })
+
+  describe('page heading and pending copy (A11Y-014, UXC-017)', () => {
+    it('has a single h1', () => {
+      const Wrapper = makeWrapper()
+      render(<SubmissionDetailPage />, { wrapper: Wrapper })
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Your submission')
+    })
+
+    it('says "since" once and makes one promise', () => {
+      const Wrapper = makeWrapper()
+      render(<SubmissionDetailPage />, { wrapper: Wrapper })
+      expect(screen.getAllByText(/with our reviewers since/i)).toHaveLength(1)
+      expect(screen.getByText("We'll notify you once it's reviewed.")).toBeInTheDocument()
+    })
+
+    it('shows theme names, not slugs (VIS-017)', () => {
+      const Wrapper = makeWrapper()
+      render(<SubmissionDetailPage />, { wrapper: Wrapper })
+      expect(screen.getByText('Tech')).toBeInTheDocument()
+      expect(screen.queryByText('tech')).not.toBeInTheDocument()
+    })
+
+    it('names the rating as the editor does: family-friendly reads "Everyone" (UXC-017)', () => {
+      mockUseDraft.mockReturnValue({
+        data: baseDraft({ ageRating: 'family-friendly' }),
+        isLoading: false,
+        isError: false,
+      })
+      const Wrapper = makeWrapper()
+      render(<SubmissionDetailPage />, { wrapper: Wrapper })
+      expect(screen.getByText('Everyone')).toBeInTheDocument()
+      expect(screen.queryByText('Family-friendly')).not.toBeInTheDocument()
+    })
+
+    it('shows the age-rating name, not its slug', () => {
+      const Wrapper = makeWrapper()
+      render(<SubmissionDetailPage />, { wrapper: Wrapper })
+      expect(screen.getByText('Family-friendly')).toBeInTheDocument()
+      expect(screen.queryByText('family')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('removed (taken down) joke (UXC-004)', () => {
+    it('shows the Removed banner with reason, deadline and an Appeal button for the joke', () => {
+      const draft = removedDraft(1)
+      mockUseDraft.mockReturnValue({ data: draft, isLoading: false, isError: false })
+      const Wrapper = makeWrapper()
+      render(<SubmissionDetailPage />, { wrapper: Wrapper })
+
+      expect(screen.getByText('Removed')).toBeInTheDocument()
+      expect(screen.queryByText('Published')).not.toBeInTheDocument()
+      const notice = screen.getByTestId('removed-notice')
+      expect(notice).toHaveTextContent('Reason: Harassment')
+      const deadline = new Date(draft.appealDeadline!).toLocaleDateString('en-US', {
+        year: 'numeric', month: 'long', day: 'numeric',
+      })
+      expect(notice).toHaveTextContent(`you can appeal until ${deadline}`)
+      expect(screen.getByTestId('appeal-button')).toHaveTextContent('Appeal this removal')
+      // Live-joke affordances are hidden for a removed joke.
+      expect(screen.queryByRole('button', { name: /new joke/i })).not.toBeInTheDocument()
+    })
+
+    it('hides the Appeal button once the 14-day window has closed', () => {
+      mockUseDraft.mockReturnValue({ data: removedDraft(20), isLoading: false, isError: false })
+      const Wrapper = makeWrapper()
+      render(<SubmissionDetailPage />, { wrapper: Wrapper })
+
+      expect(screen.getByTestId('removed-notice')).toHaveTextContent(/appeal window closed on/i)
+      expect(screen.queryByTestId('appeal-button')).not.toBeInTheDocument()
+    })
+
+    it('a live published joke shows no removal notice', () => {
+      mockUseDraft.mockReturnValue({
+        data: baseDraft({ status: 'published', publishedJokeId: 7, isRemoved: false }),
+        isLoading: false,
+        isError: false,
+      })
+      const Wrapper = makeWrapper()
+      render(<SubmissionDetailPage />, { wrapper: Wrapper })
+      expect(screen.queryByTestId('removed-notice')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /new joke/i })).toBeInTheDocument()
     })
   })
 })

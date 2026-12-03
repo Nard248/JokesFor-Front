@@ -1,25 +1,29 @@
-import { useState, useMemo } from 'react'
-import { Link, useSearchParams } from 'react-router'
-import { Search as SearchIcon, Dice5, Users } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Search as SearchIcon, Check, Dice5, Users } from 'lucide-react'
 import { FlowJokeCard } from '@/components/FlowJokeCard'
 import { jokeToFlowData } from '@/components/flowJokeData'
-import { type FlowJokeFormat, FLOW_FORMAT_TO_BACKEND_SLUG } from '@/components/jokeFormats'
+import { type FlowJokeFormat, FLOW_FORMAT_TO_BACKEND_SLUG, FORMAT_LABEL } from '@/components/jokeFormats'
 import { FlowAppShell } from '@/components/FlowAppShell'
 import type { JokeSearchParams } from '@/features/jokes'
 import { useBrowseSelection } from '@/features/discovery/context'
-import { EMPTY_SELECTION, selectionParams, selectionUrl } from '@/features/discovery/selection'
+import { EMPTY_SELECTION, SELECTION_KEYS, selectionParams } from '@/features/discovery/selection'
 import { useDiscoveryStore } from '@/features/discovery/store'
 import { usePagedJokes } from '@/features/discovery/usePagedJokes'
+import { useFormats } from '@/features/create/queries'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Seo } from '@/lib/seo'
+import { jokesApi } from '@/lib/api'
 
 /**
  * Explore — three-axis chip-rail filter + format-aware masonry results.
  * Per Docs/JokesFor/parts/flow-screens.jsx (07 · EXPLORE).
  *
  * Three filter axes:
- *   - FORMAT  ("how it lands"): one-liner, setup, knock, story, anti, observ
+ *   - FORMAT  ("how it lands"): every format from /formats/ (text and media)
  *   - THEME   ("what it's about"): work, family, food, tech, school, …
- *   - CATEGORY ("how it feels"): wholesome, office, dad, kid, nerd, surreal, dark, edgy
+ *   - CATEGORY ("how it feels"): wholesome, office, dad, puns, nerd, surreal, dark, edgy
  *
  * Results render as a 3-column masonry of FlowJokeCard. Stack any chips.
  */
@@ -28,9 +32,32 @@ export function ExplorePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { isMobile, isTablet } = useBreakpoint()
   const masonryCols = isMobile ? 1 : isTablet ? 2 : 3
-  const [fmts, setFmts] = useState<Set<FlowJokeFormat>>(new Set())
-  const [themes, setThemes] = useState<Set<string>>(new Set())
-  const [cats, setCats] = useState<Set<string>>(new Set())
+  const formats = useFormatOptions()
+  // The URL owns the filters (as SearchPage does), so refresh, Back from a
+  // joke and shared links keep them. Values are backend slugs, comma-joined.
+  // Only values the chips offer count: an unknown, stale or hidden slug from a
+  // hand-edited or old link (?joke_format=bogus, ?tones=kid-safe — D-09) is
+  // neither sent to the API nor counted nor shown as a raw pill.
+  const known = useMemo<Record<FilterKey, ReadonlySet<string>>>(() => ({
+    joke_format: new Set([...FALLBACK_FORMATS, ...formats].map((f) => f.id)),
+    context_tags: THEME_IDS,
+    tones: CATEGORY_IDS,
+  }), [formats])
+  const fmts = useMemo(() => splitSlugs(searchParams.get('joke_format')).filter((slug) => known.joke_format.has(slug)), [searchParams, known])
+  const themes = useMemo(() => splitSlugs(searchParams.get('context_tags')).filter((slug) => known.context_tags.has(slug)), [searchParams, known])
+  const cats = useMemo(() => splitSlugs(searchParams.get('tones')).filter((slug) => known.tones.has(slug)), [searchParams, known])
+  const toggleFilter = (key: FilterKey, value: string) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      const values = new Set(splitSlugs(prev.get(key)).filter((slug) => known[key].has(slug)))
+      if (values.has(value)) values.delete(value)
+      else values.add(value)
+      if (values.size > 0) next.set(key, [...values].join(','))
+      else next.delete(key)
+      next.delete('page')
+      return next
+    }, { replace: true, preventScrollReset: true })
+  }
 
   // Build the real /jokes/ query from the three chip axes. `page` keeps the
   // query enabled even with no filters (so the default listing shows real
@@ -40,37 +67,94 @@ export function ExplorePage() {
   //   Category chips→ tones (comma slugs)
   const params = useMemo<JokeSearchParams>(() => {
     const p: JokeSearchParams = { ...selectionParams(selection), page_size: 30, ordering: '-created_at' }
-    if (fmts.size > 0) {
-      p.joke_format = Array.from(fmts).map((f) => FLOW_FORMAT_TO_BACKEND_SLUG[f]).join(',')
-    }
-    if (themes.size > 0) p.context_tags = Array.from(themes).join(',')
-    if (cats.size > 0) p.tones = Array.from(cats).join(',')
+    if (fmts.length > 0) p.joke_format = fmts.join(',')
+    if (themes.length > 0) p.context_tags = themes.join(',')
+    if (cats.length > 0) p.tones = cats.join(',')
     return p
   }, [fmts, themes, cats, selection])
 
-  const { data, isLoading, isError, isFetching, jokes, loadMore } = usePagedJokes(params)
+  const { data, isLoading, isError, isFetching, jokes, loadMore, loadMoreFailed, refetch } = usePagedJokes(params)
   const totalCount = data?.count ?? 0
+  // No count until the first page answers: a "0 jokes" while loading reads as
+  // an empty catalogue (VIS-007).
+  const countLabel = data ? `${totalCount.toLocaleString()} joke${totalCount === 1 ? '' : 's'}` : null
 
   const hasMore = jokes.length < totalCount
 
-  const activeCount = fmts.size + themes.size + cats.size + Object.values(selection).filter(Boolean).length
+  const chipFilterCount = fmts.length + themes.length + cats.length
+  // The phone drawer starts closed even when the URL filters (a shared link, a
+  // reload, Back from a joke): its 29 chips would push the first joke below
+  // the fold again. The summary counts the filters and the active-filter pills
+  // show which ones apply (UXR-019).
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const activeCount = fmts.length + themes.length + cats.length + Object.values(selection).filter(Boolean).length
   const clearAll = () => {
-    setFmts(new Set())
-    setThemes(new Set())
-    setCats(new Set())
     useDiscoveryStore.getState().setSelection(EMPTY_SELECTION)
-    setSearchParams(selectionUrl(searchParams.toString(), EMPTY_SELECTION))
+    // The saved selection is now empty too, so the URL needs no empty
+    // ?language=&country=&culture_tags= to override it: drop every filter key.
+    const next = new URLSearchParams(searchParams)
+    for (const key of [...FILTER_KEYS, ...SELECTION_KEYS, 'page']) next.delete(key)
+    setSearchParams(next, { replace: true, preventScrollReset: true })
   }
+
+  const filterRows = (
+    <>
+      <FilterRow label="Format" sub="How it lands" eyebrowColor="#1A1A1A" isMobile={isMobile}>
+        {formats.map((f) => (
+          <ChipFilter
+            key={f.id}
+            active={fmts.includes(f.id)}
+            onClick={() => toggleFilter('joke_format', f.id)}
+            isMobile={isMobile}
+          >
+            {f.label}
+          </ChipFilter>
+        ))}
+      </FilterRow>
+      <FilterRow label="Theme" sub="What it's about" eyebrowColor="#6A1CF6" topBorder isMobile={isMobile}>
+        {THEMES.map((t) => (
+          <ChipFilter
+            key={t.id}
+            active={themes.includes(t.id)}
+            onClick={() => toggleFilter('context_tags', t.id)}
+            isMobile={isMobile}
+          >
+            {t.label}
+          </ChipFilter>
+        ))}
+      </FilterRow>
+      <FilterRow label="Category" sub="How it feels" eyebrowColor="#3A4A00" topBorder isMobile={isMobile}>
+        {CATEGORIES.map((c) => (
+          <ChipFilter
+            key={c.id}
+            active={cats.includes(c.id)}
+            onClick={() => toggleFilter('tones', c.id)}
+            isMobile={isMobile}
+          >
+            {c.label}
+          </ChipFilter>
+        ))}
+      </FilterRow>
+    </>
+  )
 
   return (
     <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
+      <Seo
+        title="Explore jokes · JokesFor"
+        description="Browse jokes by format, theme and category. Stack filters to find the right joke for any moment."
+        canonicalPath="/explore"
+      />
       <FlowAppShell active="explore">
         <div style={{ padding: '40px 0' }}>
           {/* Hero */}
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: isMobile ? 20 : 32, alignItems: 'end' }}>
             <div>
-              <span className="eyebrow-mono">Explore · {totalCount} jokes loaded</span>
-              <h2
+              <div className="eyebrow-mono" style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 16 }}>
+                Explore{countLabel ? ` · ${countLabel}` : ''}
+                {!countLabel && isLoading && <Skeleton data-testid="explore-count-skeleton" className="h-3 w-20" />}
+              </div>
+              <h1
                 style={{
                   marginTop: 8,
                   fontFamily: 'var(--font-display)',
@@ -82,7 +166,7 @@ export function ExplorePage() {
                 }}
               >
                 Find a joke <em className="wink">for any moment.</em>
-              </h2>
+              </h1>
               <p style={{ marginTop: 14, fontSize: 18, color: '#52525B', maxWidth: 520 }}>
                 Filter by format (how it lands), theme (what it's about), and category (how it feels). Stack as many as you like.
               </p>
@@ -118,9 +202,8 @@ export function ExplorePage() {
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>Or describe the moment…</div>
-                <div style={{ fontSize: 12, color: '#6B7280' }}>Try "first day at work" or "wedding toast"</div>
+                <div style={{ fontSize: 14, color: '#52525B' }}>Try "first day at work" or "wedding toast"</div>
               </div>
-              <span className="tag-flow">⌘K</span>
             </Link>
           </div>
 
@@ -136,110 +219,85 @@ export function ExplorePage() {
               <span className="block text-sm font-bold text-[#1A1A1A]" style={{ fontFamily: 'var(--font-display)' }}>
                 Communities
               </span>
-              <span className="block text-xs text-[#6B7280]">
+              <span className="block text-sm text-[#52525B]">
                 See the groups that form around each theme, and the ones you already belong to.
               </span>
             </span>
             <span className="text-sm font-bold text-[#6A1CF6]">Open →</span>
           </Link>
 
-          {/* ── Three-axis chip rails ── */}
-          <div
-            style={{
-              marginTop: isMobile ? 24 : 36,
-              padding: isMobile ? '16px 16px' : '24px 28px',
-              background: '#fff',
-              border: '1px solid #E9E8E7',
-              borderRadius: 20,
-              boxShadow: '0 4px 20px rgba(15,14,18,0.04)',
-            }}
-          >
-            <FilterRow label="Format" sub="How it lands" eyebrowColor="#1A1A1A" isMobile={isMobile}>
-              {FORMATS.map((f) => (
-                <ChipFilter
-                  key={f.id}
-                  active={fmts.has(f.id)}
-                  onClick={() => toggleSet(setFmts, f.id)}
-                  color="#1A1A1A"
-                  isMobile={isMobile}
-                >
-                  {f.label}
-                </ChipFilter>
-              ))}
-            </FilterRow>
-            <FilterRow label="Theme" sub="What it's about" eyebrowColor="#6A1CF6" topBorder isMobile={isMobile}>
-              {THEMES.map((t) => (
-                <ChipFilter
-                  key={t.id}
-                  active={themes.has(t.id)}
-                  onClick={() => toggleSet(setThemes, t.id)}
-                  color="#6A1CF6"
-                  isMobile={isMobile}
-                >
-                  {t.label}
-                </ChipFilter>
-              ))}
-            </FilterRow>
-            <FilterRow label="Category" sub="How it feels" eyebrowColor="#3A4A00" topBorder isMobile={isMobile}>
-              {CATEGORIES.map((c) => (
-                <ChipFilter
-                  key={c.id}
-                  active={cats.has(c.id)}
-                  onClick={() => toggleSet(setCats, c.id)}
-                  color="#CAFD00"
-                  isMobile={isMobile}
-                >
-                  {c.label}
-                </ChipFilter>
-              ))}
-            </FilterRow>
-          </div>
+          {/* ── Three-axis chip rails. On a phone they fold behind "Filters (n)"
+               so the first joke is on the first screen (UXR-019). ── */}
+          {isMobile ? (
+            <details
+              open={filtersOpen}
+              onToggle={(event) => setFiltersOpen(event.currentTarget.open)}
+              style={{ ...filterPanelStyle, marginTop: 20, padding: '4px 16px' }}
+            >
+              <summary
+                style={{
+                  cursor: 'pointer',
+                  padding: '10px 0',
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 700,
+                  fontSize: 16,
+                  lineHeight: '24px',
+                  color: '#1A1A1A',
+                }}
+              >
+                Filters{chipFilterCount > 0 ? ` (${chipFilterCount})` : ''}
+              </summary>
+              {filterRows}
+            </details>
+          ) : (
+            <div style={{ ...filterPanelStyle, marginTop: 36, padding: '24px 28px' }}>{filterRows}</div>
+          )}
 
           {/* Active filters bar */}
           <div style={{ marginTop: 18, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
             <span className="eyebrow-mono">
-              {totalCount} joke{totalCount === 1 ? '' : 's'}
-              {activeCount > 0 ? ` · ${activeCount} filter${activeCount > 1 ? 's' : ''} on` : ' · no filters'}
+              {countLabel ? `${countLabel} · ` : ''}
+              {activeCount > 0 ? `${activeCount} filter${activeCount > 1 ? 's' : ''} on` : 'no filters'}
             </span>
             {activeCount > 0 && (
               <>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {Array.from(fmts).map((id) => {
-                    const f = FORMATS.find((x) => x.id === id)
+                  {fmts.map((id) => {
+                    const f = formats.find((x) => x.id === id)
                     return (
                       <Chip
                         key={'f' + id}
                         background="#1A1A1A"
                         color="#fff"
-                        onClick={() => toggleSet(setFmts, id)}
+                        onClick={() => toggleFilter('joke_format', id)}
                       >
-                        {f?.label} ✕
+                        {f?.label ?? id} ✕
                       </Chip>
                     )
                   })}
-                  {Array.from(themes).map((id) => {
+                  {themes.map((id) => {
                     const t = THEMES.find((x) => x.id === id)
                     return (
                       <Chip
                         key={'t' + id}
                         background="#6A1CF6"
                         color="#fff"
-                        onClick={() => toggleSet(setThemes, id)}
+                        onClick={() => toggleFilter('context_tags', id)}
                       >
-                        {t?.label} ✕
+                        {t?.label ?? id} ✕
                       </Chip>
                     )
                   })}
-                  {Array.from(cats).map((id) => {
+                  {cats.map((id) => {
                     const c = CATEGORIES.find((x) => x.id === id)
                     return (
                       <Chip
                         key={'c' + id}
                         background="#CAFD00"
                         color="#3A4A00"
-                        onClick={() => toggleSet(setCats, id)}
+                        onClick={() => toggleFilter('tones', id)}
                       >
-                        {c?.label} ✕
+                        {c?.label ?? id} ✕
                       </Chip>
                     )
                   })}
@@ -248,8 +306,9 @@ export function ExplorePage() {
                   type="button"
                   onClick={clearAll}
                   style={{
-                    height: 30,
-                    fontSize: 12,
+                    // VIS-009: 14px copy floor; 44px touch height on phones.
+                    height: isMobile ? 44 : 32,
+                    fontSize: 14,
                     padding: '0 12px',
                     marginLeft: 'auto',
                     border: '1px solid #E9E8E7',
@@ -269,7 +328,7 @@ export function ExplorePage() {
           {isLoading ? (
             <ResultsSkeleton cols={masonryCols} />
           ) : isError ? (
-            <ErrorState />
+            <ErrorState retrying={isFetching} onRetry={() => { void refetch() }} />
           ) : jokes.length > 0 ? (
             <>
             <div style={{ marginTop: 24, columnCount: masonryCols, columnGap: 18 }}>
@@ -286,8 +345,15 @@ export function ExplorePage() {
                 )
               })}
             </div>
-            {hasMore && (
-              <div style={{ marginTop: 28, display: 'flex', justifyContent: 'center' }}>
+            {/* Always mounted so the failure is announced when it appears. */}
+            <p
+              role="status"
+              style={{ marginTop: loadMoreFailed ? 28 : 0, fontSize: 16, color: '#52525B', textAlign: 'center' }}
+            >
+              {loadMoreFailed ? "Couldn't load more jokes. Check your connection and try again." : ''}
+            </p>
+            {(hasMore || loadMoreFailed) && (
+              <div style={{ marginTop: loadMoreFailed ? 12 : 28, display: 'flex', justifyContent: 'center' }}>
                 <button
                   type="button"
                   className="btn-flow-ghost"
@@ -295,7 +361,9 @@ export function ExplorePage() {
                   disabled={isFetching}
                   onClick={loadMore}
                 >
-                  {isFetching ? 'Loading…' : `Load more · ${jokes.length} of ${totalCount}`}
+                  {loadMoreFailed
+                    ? (isFetching ? 'Trying again…' : 'Try again')
+                    : isFetching ? 'Loading…' : `Load more · ${jokes.length.toLocaleString()} of ${totalCount.toLocaleString()}`}
                 </button>
               </div>
             )}
@@ -307,6 +375,13 @@ export function ExplorePage() {
       </FlowAppShell>
     </div>
   )
+}
+
+const filterPanelStyle: React.CSSProperties = {
+  background: '#fff',
+  border: '1px solid #E9E8E7',
+  borderRadius: 20,
+  boxShadow: '0 4px 20px rgba(15,14,18,0.04)',
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -339,7 +414,7 @@ function FilterRow({ label, sub, eyebrowColor, topBorder, isMobile, children }: 
         <span className="eyebrow-mono" style={{ color: eyebrowColor }}>
           {label}
         </span>
-        <div style={{ fontSize: 11, color: '#52525B', fontFamily: 'var(--font-mono)', letterSpacing: '0.06em', marginTop: 2 }}>
+        <div style={{ fontSize: 14, color: '#52525B', marginTop: 2 }}>
           {sub}
         </div>
       </div>
@@ -351,13 +426,16 @@ function FilterRow({ label, sub, eyebrowColor, topBorder, isMobile, children }: 
 interface ChipFilterProps {
   active: boolean
   onClick: () => void
-  color: string
   isMobile?: boolean
   children: React.ReactNode
 }
 
-function ChipFilter({ active, onClick, color, isMobile, children }: ChipFilterProps) {
-  const fg = active ? (color === '#CAFD00' ? '#3A4A00' : '#fff') : '#1A1A1A'
+/**
+ * Multi-select filter chip. Selected state follows decisions.md D-16: tint
+ * background, #6A1CF6 border (5.75:1 on the tint, WCAG 1.4.11), deep-purple
+ * text and a check icon, so the state never relies on colour alone.
+ */
+function ChipFilter({ active, onClick, isMobile, children }: ChipFilterProps) {
   return (
     <button
       type="button"
@@ -365,18 +443,22 @@ function ChipFilter({ active, onClick, color, isMobile, children }: ChipFilterPr
       aria-pressed={active}
       style={{
         cursor: 'pointer',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 6,
         height: isMobile ? 44 : 34,
         padding: isMobile ? '0 16px' : '0 14px',
-        fontSize: 13,
+        fontSize: 14,
         whiteSpace: 'nowrap',
-        background: active ? color : '#fff',
-        color: fg,
-        border: `1px solid ${active ? color : '#E9E8E7'}`,
+        background: active ? '#F2E9FF' : '#fff',
+        color: active ? '#4D13B6' : '#1A1A1A',
+        border: `1px solid ${active ? '#6A1CF6' : '#E9E8E7'}`,
         borderRadius: 9999,
         fontFamily: 'inherit',
         fontWeight: 600,
       }}
     >
+      {active && <Check size={14} strokeWidth={3} aria-hidden="true" />}
       {children}
     </button>
   )
@@ -395,8 +477,9 @@ function Chip({ background, color, onClick, children }: ChipProps) {
       type="button"
       onClick={onClick}
       style={{
-        height: 28,
-        fontSize: 12,
+        // VIS-009: active-filter pills at the 14px copy floor.
+        minHeight: 32,
+        fontSize: 14,
         padding: '0 12px',
         background,
         color,
@@ -431,9 +514,10 @@ function ResultsSkeleton({ cols = 3 }: { cols?: number }) {
   )
 }
 
-function ErrorState() {
+function ErrorState({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
   return (
     <div
+      role="alert"
       style={{
         marginTop: 24,
         padding: '48px 32px',
@@ -446,12 +530,37 @@ function ErrorState() {
       <div style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 28, color: '#1A1A1A', letterSpacing: '-0.02em' }}>
         Couldn't load jokes.
       </div>
-      <p style={{ marginTop: 8, fontSize: 16, color: '#52525B' }}>Check your connection and try again in a moment.</p>
+      <p style={{ marginTop: 8, fontSize: 16, color: '#52525B' }}>Check your connection, then try again.</p>
+      <button
+        type="button"
+        className="btn-flow-primary"
+        style={{ marginTop: 18, height: 44 }}
+        disabled={retrying}
+        onClick={onRetry}
+      >
+        {retrying ? 'Trying again…' : 'Try again'}
+      </button>
     </div>
   )
 }
 
 function EmptyState({ onClear }: { onClear: () => void }) {
+  const navigate = useNavigate()
+  const [surprising, setSurprising] = useState(false)
+  // "Surprise me" had no handler (a dead control, 3.5). It now opens a random
+  // joke the server is allowed to serve this reader; if that fails, it clears
+  // the filters so the reader still gets jokes.
+  const surprise = () => {
+    if (surprising) return
+    setSurprising(true)
+    jokesApi
+      .getRandom()
+      .then((r) => navigate(`/jokes/${r.data.id}`))
+      .catch(() => {
+        setSurprising(false)
+        onClear()
+      })
+  }
   return (
     <div
       style={{
@@ -481,8 +590,8 @@ function EmptyState({ onClear }: { onClear: () => void }) {
         <button type="button" onClick={onClear} className="btn-flow-primary" style={{ height: 42 }}>
           Clear filters
         </button>
-        <button type="button" className="btn-flow-ghost" style={{ height: 42 }}>
-          <Dice5 size={14} /> Surprise me
+        <button type="button" className="btn-flow-ghost" style={{ height: 44 }} onClick={surprise} disabled={surprising} aria-busy={surprising || undefined}>
+          <Dice5 size={14} aria-hidden="true" /> Surprise me
         </button>
       </div>
     </div>
@@ -494,13 +603,12 @@ function EmptyState({ onClear }: { onClear: () => void }) {
 // Helpers
 // ──────────────────────────────────────────────────────────────────────────
 
-function toggleSet<T>(setter: (updater: (prev: Set<T>) => Set<T>) => void, value: T) {
-  setter((prev) => {
-    const next = new Set(prev)
-    if (next.has(value)) next.delete(value)
-    else next.add(value)
-    return next
-  })
+const FILTER_KEYS = ['joke_format', 'context_tags', 'tones'] as const
+type FilterKey = typeof FILTER_KEYS[number]
+
+/** A comma list from the URL → unique, trimmed slugs in the order chosen. */
+function splitSlugs(value: string | null): string[] {
+  return [...new Set((value ?? '').split(',').map((slug) => slug.trim()).filter(Boolean))]
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -508,14 +616,31 @@ function toggleSet<T>(setter: (updater: (prev: Set<T>) => Set<T>) => void, value
 // when the adapter gets backend wiring.
 // ──────────────────────────────────────────────────────────────────────────
 
-const FORMATS: { id: FlowJokeFormat; label: string }[] = [
-  { id: 'oneliner', label: 'One-liner' },
-  { id: 'setup', label: 'Setup → Punchline' },
-  { id: 'knock', label: 'Knock-knock' },
-  { id: 'story', label: 'Story' },
-  { id: 'anti', label: 'Anti-joke' },
-  { id: 'observ', label: 'Observational' },
-]
+// Display order for the format chips: text formats first, then media. `id` is
+// the backend joke_format slug written to the URL and sent to the API.
+const FORMAT_ORDER: FlowJokeFormat[] = ['oneliner', 'setup', 'knock', 'story', 'anti', 'observ', 'image', 'audio', 'video']
+const FALLBACK_FORMATS: FormatOption[] = FORMAT_ORDER.map((f) => ({ id: FLOW_FORMAT_TO_BACKEND_SLUG[f], label: FORMAT_LABEL[f] }))
+
+interface FormatOption { id: string; label: string }
+
+/**
+ * Every format the server publishes (all 9, media included), in FORMAT_ORDER
+ * with any new server format last. Until /formats/ answers, or if it fails,
+ * the local list of the same 9 keeps the chips usable.
+ */
+function useFormatOptions(): FormatOption[] {
+  const { data } = useFormats()
+  return useMemo(() => {
+    if (!data?.length) return FALLBACK_FORMATS
+    const rank = (slug: string) => {
+      const index = FORMAT_ORDER.indexOf(slug as FlowJokeFormat)
+      return index === -1 ? FORMAT_ORDER.length : index
+    }
+    return [...data]
+      .sort((a, b) => rank(a.slug) - rank(b.slug))
+      .map((format) => ({ id: FLOW_FORMAT_TO_BACKEND_SLUG[format.slug] ?? format.slug, label: format.name }))
+  }, [data])
+}
 
 const THEMES = [
   { id: 'work', label: 'Work' },
@@ -533,16 +658,19 @@ const THEMES = [
 ]
 
 // `id` is the exact backend tone slug sent as `tones`. Verified against
-// /jokes/?tones=… — `office`/`kid` returned 0 rows, the real slugs are
-// `office-proper` (10) and `kid-safe` (22).
+// /jokes/?tones=… — `office` returned 0 rows, the real slug is
+// `office-proper`. `kid-safe` is not offered: audience suitability is an age
+// rating, not a category (decisions.md D-09, display-only).
 const CATEGORIES = [
   { id: 'wholesome', label: 'Wholesome' },
   { id: 'office-proper', label: 'Office-proper' },
   { id: 'dad', label: 'Dad' },
   { id: 'puns', label: 'Puns' },
-  { id: 'kid-safe', label: 'Kid-safe' },
   { id: 'nerd', label: 'Nerd' },
   { id: 'surreal', label: 'Surreal' },
   { id: 'dark', label: 'Dark' },
   { id: 'edgy', label: 'Edgy' },
 ]
+
+const THEME_IDS: ReadonlySet<string> = new Set(THEMES.map((t) => t.id))
+const CATEGORY_IDS: ReadonlySet<string> = new Set(CATEGORIES.map((c) => c.id))

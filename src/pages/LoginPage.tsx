@@ -1,20 +1,26 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router'
-import { ArrowRight, Loader2, Flame } from 'lucide-react'
+import { ArrowRight, Loader2, Bookmark } from 'lucide-react'
 import type { AxiosError } from 'axios'
 import { useLogin } from '@/features/auth'
 import { getGoogleAuthUrl, clearSignupDob } from '@/features/auth/google-oauth'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
+import { Seo } from '@/lib/seo'
+import { safeReturnTo } from '@/lib/safeReturnTo'
 
 /**
  * LoginPage — split-canvas redesign per
  * Docs/JokesFor/parts/flow-screens.jsx::LoginScreen.
  *
  * Left: gradient brand panel with "today's joke" preview card embedded.
- * Right: sign-in form with streak-keeper nudge below.
+ * Right: sign-in form with a short "what an account keeps" note below.
  *
- * On success: navigate to returnTo (if set) OR /flow-canvas (the new
- * post-auth default).
+ * Copy is neutral: QR visitors and returning-from-a-gate visitors land here
+ * without an account history, so no "welcome back" or streak framing.
+ *
+ * On success: navigate to returnTo when it is a safe local path (see
+ * safeReturnTo, decision D-06) OR /flow-canvas (the post-auth home). A
+ * returning user is not sent to the /flow onboarding screen.
  */
 
 interface ApiError {
@@ -24,17 +30,84 @@ interface ApiError {
   detail?: string
 }
 
+/**
+ * dj-rest-auth answers both a wrong password and an unverified account with
+ * this one generic string (on purpose: no account-existence oracle). Show it
+ * in plain language with the recovery action instead of verbatim.
+ */
+const BAD_CREDENTIALS = /unable to log in with provided credentials/i
+const BAD_CREDENTIALS_ERROR = 'bad-credentials'
+
+/**
+ * A 429 from login: the per-account (per-email) login throttle or the per-IP
+ * limit (decision D-15). Shown in plain language with the recovery action.
+ */
+const THROTTLED_ERROR = 'throttled'
+
+/**
+ * The per-account throttle window is an hour, so "a few minutes" sent people
+ * back into a lock that every retry extends. Read the real wait from
+ * Retry-After (or DRF's "Expected available in N seconds").
+ */
+function retryAfterSeconds(headers: unknown, data: unknown): number | null {
+  const header = (headers as Record<string, unknown> | undefined)?.['retry-after']
+  const fromHeader = Number(header)
+  if (Number.isFinite(fromHeader) && fromHeader > 0) return fromHeader
+  const detail = (data as { detail?: unknown } | undefined)?.detail
+  const match = typeof detail === 'string' ? /(\d+)\s*seconds?/.exec(detail) : null
+  return match ? Number(match[1]) : null
+}
+
+function waitPhrase(seconds: number | null): string {
+  if (seconds === null) return 'later'
+  const minutes = Math.ceil(seconds / 60)
+  if (minutes <= 1) return 'in a minute'
+  if (minutes < 50) return `in about ${minutes} minutes`
+  return 'in about an hour'
+}
+
+/** allauth's "E-mail is not verified." — shown with the way to finish sign-up. */
+const UNVERIFIED = /not verified/i
+const UNVERIFIED_ERROR = 'unverified'
+
+/** Where a signed-in user lands when there is no safe returnTo. */
+const POST_LOGIN_HOME = '/flow-canvas'
+
+interface FieldErrors {
+  email?: string
+  password?: string
+}
+
 export function LoginPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { isMobile } = useBreakpoint()
-  const returnTo = searchParams.get('returnTo') || '/flow-canvas'
+  const safeReturn = safeReturnTo(searchParams.get('returnTo'))
+  const returnTo = safeReturn ?? POST_LOGIN_HOME
+  const registerHref = safeReturn ? `/register?returnTo=${encodeURIComponent(safeReturn)}` : '/register'
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
+  // Seconds until the throttle lifts (Retry-After), when the server says.
+  const [retryAfter, setRetryAfter] = useState<number | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+
+  const emailId = useId()
+  const passwordId = useId()
+  const formErrorId = useId()
+  const emailRef = useRef<HTMLInputElement>(null)
+  const passwordRef = useRef<HTMLInputElement>(null)
 
   const loginMutation = useLogin()
+
+  const showFieldErrors = (next: FieldErrors) => {
+    setFieldErrors(next)
+    // Move focus to the first invalid field so keyboard and screen-reader
+    // users land on what needs fixing instead of on <body>.
+    if (next.email) emailRef.current?.focus()
+    else if (next.password) passwordRef.current?.focus()
+  }
 
   const handleGoogleSignIn = () => {
     setError(null)
@@ -52,6 +125,15 @@ export function LoginPage() {
     e.preventDefault()
     setError(null)
 
+    const missing: FieldErrors = {}
+    if (!email.trim()) missing.email = 'Enter your email address.'
+    if (!password) missing.password = 'Enter your password.'
+    if (missing.email || missing.password) {
+      showFieldErrors(missing)
+      return
+    }
+    setFieldErrors({})
+
     loginMutation.mutate(
       { email, password },
       {
@@ -59,11 +141,24 @@ export function LoginPage() {
         onError: (err) => {
           const axiosError = err as AxiosError<ApiError>
           const data = axiosError.response?.data
-          if (data?.non_field_errors) setError(data.non_field_errors[0])
-          else if (data?.email) setError(`Email: ${data.email[0]}`)
-          else if (data?.password) setError(`Password: ${data.password[0]}`)
+          if (axiosError.response?.status === 429) {
+            setRetryAfter(retryAfterSeconds(axiosError.response.headers, data))
+            setError(THROTTLED_ERROR)
+          } else if (data?.non_field_errors) {
+            const message = data.non_field_errors[0]
+            if (BAD_CREDENTIALS.test(message)) {
+              setError(BAD_CREDENTIALS_ERROR)
+              passwordRef.current?.focus()
+            } else if (UNVERIFIED.test(message)) {
+              setError(UNVERIFIED_ERROR)
+            } else {
+              setError(message)
+            }
+          } else if (data?.email || data?.password)
+            showFieldErrors({ email: data.email?.[0], password: data.password?.[0] })
           else if (data?.detail) setError(data.detail)
-          else setError('Unable to login. Please check your credentials.')
+          else if (!axiosError.response) setError("We couldn't reach JokesFor. Check your connection and try again.")
+          else setError('Something went wrong while signing in. Try again in a moment.')
         },
       },
     )
@@ -80,6 +175,11 @@ export function LoginPage() {
         background: '#FBFAF7',
       }}
     >
+      <Seo
+        title="Sign in · JokesFor"
+        description="Sign in to JokesFor to save jokes, follow creators and write your own."
+        canonicalPath="/login"
+      />
       {/* ── Left: brand canvas — hidden on mobile so the form is full-width ── */}
       {!isMobile && <BrandPanel />}
 
@@ -94,10 +194,9 @@ export function LoginPage() {
           justifyContent: isMobile ? 'flex-start' : 'center',
         }}
       >
-        <span className="eyebrow-mono">Welcome back</span>
-        <h2
+        <h1
           style={{
-            marginTop: 8,
+            margin: 0,
             fontFamily: 'var(--font-display)',
             fontWeight: 900,
             fontSize: 'clamp(2rem, 4vw, 3rem)',
@@ -106,14 +205,15 @@ export function LoginPage() {
             lineHeight: 1.05,
           }}
         >
-          Sign in.
-        </h2>
+          Sign in to JokesFor
+        </h1>
         <p style={{ marginTop: 8, fontSize: 18, color: '#52525B' }}>
-          Pick up your streak right where you left off.
+          Save jokes, follow creators and write your own.
         </p>
 
         {error && (
           <div
+            id={formErrorId}
             role="alert"
             style={{
               marginTop: 24,
@@ -125,7 +225,39 @@ export function LoginPage() {
               fontSize: 14,
             }}
           >
-            {error}
+            {error === BAD_CREDENTIALS_ERROR ? (
+              <>
+                That email and password don't match. Try again or{' '}
+                <Link to="/forgot-password" style={{ color: '#A02B16', fontWeight: 700, textDecoration: 'underline' }}>
+                  reset your password
+                </Link>
+                .
+              </>
+            ) : error === THROTTLED_ERROR ? (
+              <>
+                {/* A reset does not lift the lock (it is per account, by the
+                    hour), so the reset link is offered for a forgotten
+                    password, not as a way round the wait. */}
+                Too many sign-in attempts for this account. Try again {waitPhrase(retryAfter)}. Forgot your password?{' '}
+                <Link to="/forgot-password" style={{ color: '#A02B16', fontWeight: 700, textDecoration: 'underline' }}>
+                  Reset it
+                </Link>
+                {' '}now and sign in with the new one when the wait is over.
+              </>
+            ) : error === UNVERIFIED_ERROR ? (
+              <>
+                Your email isn't verified yet. Enter the code we emailed you, or ask for a new one:{' '}
+                <Link
+                  to={`/verify-email?email=${encodeURIComponent(email.trim())}`}
+                  style={{ color: '#A02B16', fontWeight: 700, textDecoration: 'underline' }}
+                >
+                  verify your email
+                </Link>
+                .
+              </>
+            ) : (
+              error
+            )}
           </div>
         )}
 
@@ -169,15 +301,31 @@ export function LoginPage() {
             <div style={{ flex: 1, height: 1, background: '#E9E8E7' }} />
           </div>
 
-          <FormField label="Email">
-            <FlowInput value={email} onChange={setEmail} placeholder="you@studio.com" type="email" autoComplete="email" autoFocus />
+          <FormField label="Email" htmlFor={emailId} error={fieldErrors.email}>
+            <FlowInput
+              id={emailId}
+              inputRef={emailRef}
+              value={email}
+              onChange={(v) => {
+                setEmail(v)
+                if (fieldErrors.email) setFieldErrors((f) => ({ ...f, email: undefined }))
+              }}
+              placeholder="you@studio.com"
+              type="email"
+              autoComplete="email"
+              autoFocus
+              error={fieldErrors.email}
+              describedBy={error ? formErrorId : undefined}
+            />
           </FormField>
 
           <FormField
             label="Password"
+            htmlFor={passwordId}
+            error={fieldErrors.password}
             extra={
               <Link
-                to="#"
+                to="/forgot-password"
                 style={{
                   fontFamily: 'var(--font-mono)',
                   fontSize: 11,
@@ -187,11 +335,24 @@ export function LoginPage() {
                   textDecoration: 'none',
                 }}
               >
-                Forgot
+                Forgot password?
               </Link>
             }
           >
-            <FlowInput value={password} onChange={setPassword} placeholder="•••••••••" type="password" autoComplete="current-password" />
+            <FlowInput
+              id={passwordId}
+              inputRef={passwordRef}
+              value={password}
+              onChange={(v) => {
+                setPassword(v)
+                if (fieldErrors.password) setFieldErrors((f) => ({ ...f, password: undefined }))
+              }}
+              placeholder="•••••••••"
+              type="password"
+              autoComplete="current-password"
+              error={fieldErrors.password}
+              describedBy={error ? formErrorId : undefined}
+            />
           </FormField>
 
           <button
@@ -213,13 +374,13 @@ export function LoginPage() {
 
           <p style={{ textAlign: 'center', fontSize: 14, color: '#52525B', margin: '4px 0 0' }}>
             New here?{' '}
-            <Link to="/register" style={{ color: '#6A1CF6', fontWeight: 700, textDecoration: 'none' }}>
+            <Link to={registerHref} style={{ color: '#6A1CF6', fontWeight: 700, textDecoration: 'none' }}>
               Create an account →
             </Link>
           </p>
         </form>
 
-        {/* Streak nudge */}
+        {/* What an account keeps */}
         <div
           style={{
             marginTop: 48,
@@ -245,14 +406,14 @@ export function LoginPage() {
               flexShrink: 0,
             }}
           >
-            <Flame size={18} />
+            <Bookmark size={18} aria-hidden="true" />
           </div>
           <div style={{ flex: 1 }}>
             <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 14 }}>
-              Keep your streak alive.
+              Your jokes, on every device.
             </div>
             <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>
-              Sign in to pick up where you left off.
+              Saved jokes, follows and drafts stay with your account.
             </div>
           </div>
         </div>
@@ -309,13 +470,15 @@ function BrandPanel() {
         >
           Today's joke · Volume I
         </span>
-        <h1
+        {/* Display tagline, not a heading: the form's "Sign in to JokesFor" is
+            the page h1 (the brand pane is hidden on phones). */}
+        <p
           style={{
             color: '#fff',
             fontFamily: 'var(--font-display)',
             fontWeight: 900,
             fontSize: 'clamp(3rem, 6vw, 4.5rem)',
-            marginTop: 18,
+            margin: '18px 0 0',
             lineHeight: 0.98,
             letterSpacing: '-0.02em',
           }}
@@ -324,7 +487,7 @@ function BrandPanel() {
           <em className="wink" style={{ color: '#CAFD00' }}>
             For any moment.
           </em>
-        </h1>
+        </p>
 
         {/* Embedded JOTD preview */}
         <div
@@ -405,11 +568,9 @@ function BrandPanel() {
           flexWrap: 'wrap',
         }}
       >
-        <span>Six formats</span>
-        <span>·</span>
-        <span>A joke every morning</span>
-        <span>·</span>
-        <span>Updated 9:00 AM</span>
+        <span>Nine formats</span>
+        <span aria-hidden="true">·</span>
+        <span>A new joke every day</span>
       </div>
     </div>
   )
@@ -421,10 +582,16 @@ function BrandPanel() {
 
 function FormField({
   label,
+  htmlFor,
+  error,
   extra,
   children,
 }: {
   label: string
+  /** id of the input this label names (from useId) — gives the field an accessible name. */
+  htmlFor: string
+  /** Field-level error, rendered under the input with id `${htmlFor}-error`. */
+  error?: string
   extra?: React.ReactNode
   children: React.ReactNode
 }) {
@@ -432,6 +599,7 @@ function FormField({
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
         <label
+          htmlFor={htmlFor}
           style={{
             fontFamily: 'var(--font-display)',
             fontWeight: 700,
@@ -446,11 +614,22 @@ function FormField({
         {extra}
       </div>
       {children}
+      {error && (
+        <p id={`${htmlFor}-error`} role="alert" style={{ margin: '6px 0 0', fontSize: 13, color: '#A02B16' }}>
+          {error}
+        </p>
+      )}
     </div>
   )
 }
 
 interface FlowInputProps {
+  id: string
+  inputRef?: React.Ref<HTMLInputElement>
+  /** When set, the input is marked invalid and described by its `${id}-error` message. */
+  error?: string
+  /** Extra element id that describes the input (e.g. the form-level error). */
+  describedBy?: string
   value: string
   onChange: (v: string) => void
   placeholder?: string
@@ -459,9 +638,25 @@ interface FlowInputProps {
   autoFocus?: boolean
 }
 
-function FlowInput({ value, onChange, placeholder, type = 'text', autoComplete, autoFocus }: FlowInputProps) {
+function FlowInput({
+  id,
+  inputRef,
+  error,
+  describedBy,
+  value,
+  onChange,
+  placeholder,
+  type = 'text',
+  autoComplete,
+  autoFocus,
+}: FlowInputProps) {
+  const describedByIds = [error ? `${id}-error` : null, describedBy].filter(Boolean).join(' ')
   return (
     <input
+      id={id}
+      ref={inputRef}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={describedByIds || undefined}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
@@ -495,6 +690,7 @@ function LoginStyles() {
         outline: none; transition: box-shadow 0.12s ease, border-color 0.12s ease;
       }
       .flow-input:focus { border-color: #6A1CF6; box-shadow: 0 0 0 4px #F2E9FF; }
+      .flow-input[aria-invalid="true"] { border-color: #A02B16; }
       .btn-flow-primary {
         height: 48px; padding: 0 24px; border: 0; border-radius: 9999px;
         font-family: var(--font-sans); font-weight: 700; font-size: 15px;

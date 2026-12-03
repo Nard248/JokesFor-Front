@@ -48,6 +48,15 @@ interface JokeRendererProps {
 /** Redacted filler shown under the blur when the payoff has been stripped. */
 const LOCKED_FILL = '████ ███████ ██ ████ ████████ ███'
 
+/**
+ * VIS-015: line-heights for joke text. Multi-line reading text (setups,
+ * observational bits) sits in the 1.4–1.6 body range; the big display lines
+ * (punchlines, one-liners) stay tight but never below 1.15 so wrapped lines
+ * do not collide. Story text already reads at 1.55.
+ */
+const READING_LINE_HEIGHT = 1.45
+const DISPLAY_LINE_HEIGHT = 1.15
+
 /** Fixed height (px) for the audio placeholder/player card — no aspect-ratio, there are no visual dims. */
 const AUDIO_CARD_HEIGHT = 88
 
@@ -80,6 +89,62 @@ function DurationChip({ label }: { label: string }) {
     >
       {label}
     </div>
+  )
+}
+
+/**
+ * The keyboard-operable reveal / advance control (A11Y-001). The surrounding
+ * body stays tappable anywhere for pointer users; this real `<button>` is the
+ * focusable equivalent, so Tab + Enter/Space reveals the payoff or steps a
+ * knock-knock chain. `preventDefault()` stops an enclosing `<Link>` from
+ * navigating on the same click; the body handler skips clicks that start on
+ * this button (`data-reveal-cue`) so a button press fires the reveal exactly
+ * once.
+ */
+function RevealCue({
+  label, onActivate, style,
+}: {
+  label: string
+  onActivate: () => void
+  style?: React.CSSProperties
+}) {
+  return (
+    <button
+      type="button"
+      data-reveal-cue=""
+      lang="en"
+      className="eyebrow-mono tap44"
+      onClick={(e) => {
+        e.preventDefault()
+        const cue = e.currentTarget
+        const body = cue.parentElement
+        onActivate()
+        // The cue unmounts once the punchline (or the last knock line) shows.
+        // Keep keyboard and screen-reader users in place: move focus to the
+        // joke body they just revealed instead of letting it fall to <body>.
+        requestAnimationFrame(() => {
+          if (!body || cue.isConnected || !body.isConnected) return
+          if (!body.hasAttribute('tabindex')) body.setAttribute('tabindex', '-1')
+          body.focus({ preventScroll: true })
+        })
+      }}
+      style={{
+        marginTop: 14,
+        minHeight: 24,
+        padding: 0,
+        display: 'inline-flex',
+        alignItems: 'center',
+        background: 'none',
+        border: 'none',
+        color: '#6A1CF6',
+        cursor: 'pointer',
+        textAlign: 'left',
+        ...style,
+      }}
+    >
+      {label}
+      <span aria-hidden="true">&nbsp;→</span>
+    </button>
   )
 }
 
@@ -137,6 +202,18 @@ export function JokeRenderer({
     onReveal?.()
   }
 
+  // Pointer tap anywhere on the body. A click that came from the RevealCue
+  // button is handled there, so skip it. Do not key this on defaultPrevented:
+  // an enclosing card (FlowJokeCard) prevents the default of reveal taps in its
+  // capture phase so they never follow its detail link, and the body must still
+  // reveal on that tap.
+  const onBodyClick = (enabled: boolean, action: () => void) => (e: React.MouseEvent) => {
+    if (!enabled) return
+    if (e.target instanceof Element && e.target.closest('[data-reveal-cue]')) return
+    e.preventDefault()
+    action()
+  }
+
   // Advance the knock-knock chain; fire the reveal callback when the last
   // line (the payoff) becomes visible.
   const advanceKnock = () => {
@@ -152,15 +229,17 @@ export function JokeRenderer({
     const punchSize = big ? 44 : 22
     const canReveal = interactive && !revealed
     return (
-      <div className={className} onClick={() => canReveal && revealSetup()} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
-        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: 1.3, marginTop: 14 }}>
+      <div className={className} onClick={onBodyClick(canReveal, revealSetup)} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
+        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: READING_LINE_HEIGHT, marginTop: 14 }}>
           {payload.setup}
         </div>
-        <div className={`punch-blur ${revealed ? 'is-revealed' : ''}`}
-          style={{ marginTop: 12, fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: punchSize, letterSpacing: '-0.02em', color: skin.fg, lineHeight: 1.05 }}>
+        {/* Hidden from assistive tech until revealed: otherwise a card link's
+            accessible name already reads the punchline next to "Reveal punchline". */}
+        <div className={`punch-blur ${revealed ? 'is-revealed' : ''}`} aria-hidden={revealed ? undefined : true}
+          style={{ marginTop: 12, fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: punchSize, letterSpacing: '-0.02em', color: skin.fg, lineHeight: DISPLAY_LINE_HEIGHT }}>
           {payload.punchline}
         </div>
-        {canReveal && <div lang="en" className="eyebrow-mono" style={{ marginTop: 14, color: '#6A1CF6' }}>Tap to reveal punchline →</div>}
+        {canReveal && <RevealCue label="Reveal punchline" onActivate={revealSetup} />}
       </div>
     )
   }
@@ -168,7 +247,7 @@ export function JokeRenderer({
   if (fmt === 'oneliner') {
     const sz = big ? 38 : 22
     return (
-      <div className={className} style={{ marginTop: 14, fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: sz, letterSpacing: '-0.02em', color: skin.fg, lineHeight: 1.05, textWrap: 'balance' as const }}>
+      <div className={className} style={{ marginTop: 14, fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: sz, letterSpacing: '-0.02em', color: skin.fg, lineHeight: DISPLAY_LINE_HEIGHT, textWrap: 'balance' as const }}>
         {payload.text}
       </div>
     )
@@ -179,7 +258,7 @@ export function JokeRenderer({
     return (
       <div className={className} style={{ marginTop: 14, position: 'relative' }}>
         <span aria-hidden style={{ position: 'absolute', top: -12, left: -6, fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 60, lineHeight: 1, color: '#6A1CF6', opacity: 0.35 }}>"</span>
-        <div style={{ paddingLeft: 24, fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontWeight: 500, fontSize: sz, color: skin.fg, lineHeight: 1.3, textWrap: 'balance' as const }}>
+        <div style={{ paddingLeft: 24, fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontWeight: 500, fontSize: sz, color: skin.fg, lineHeight: READING_LINE_HEIGHT, textWrap: 'balance' as const }}>
           {payload.text}
         </div>
       </div>
@@ -190,8 +269,8 @@ export function JokeRenderer({
     const sz = big ? 30 : 20
     return (
       <div className={className} style={{ marginTop: 14 }}>
-        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: big ? 17 : 13, color: 'rgba(255,255,255,0.7)', lineHeight: 1.3 }}>{payload.setup}</div>
-        <div style={{ marginTop: 10, fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: sz, letterSpacing: '-0.02em', color: '#fff', lineHeight: 1.1 }}>{payload.punchline}</div>
+        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: big ? 17 : 13, color: 'rgba(255,255,255,0.7)', lineHeight: READING_LINE_HEIGHT }}>{payload.setup}</div>
+        <div style={{ marginTop: 10, fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: sz, letterSpacing: '-0.02em', color: '#fff', lineHeight: DISPLAY_LINE_HEIGHT }}>{payload.punchline}</div>
         <div lang="en" style={{ marginTop: 12, fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.22em', color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase' }}>* That's it. That's the joke.</div>
       </div>
     )
@@ -200,14 +279,20 @@ export function JokeRenderer({
   if (fmt === 'knock') {
     const canAdvance = interactive && knockStep < lines.length - 1
     return (
-      <div className={className} onClick={() => canAdvance && advanceKnock()}
+      <div className={className} onClick={onBodyClick(canAdvance, advanceKnock)}
         style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 6, cursor: canAdvance ? 'pointer' : 'default' }}>
         {visibleKnock.map((l, i) => (
           <div key={i} style={{ alignSelf: i % 2 === 0 ? 'flex-start' : 'flex-end', maxWidth: '82%', padding: '7px 11px', borderRadius: 13, background: i % 2 === 0 ? '#F2E9FF' : '#1A1A1A', color: i % 2 === 0 ? '#6A1CF6' : '#fff', fontSize: 13, fontFamily: 'var(--font-display)', fontWeight: i === lines.length - 1 ? 800 : 600 }}>
             {l}
           </div>
         ))}
-        {canAdvance && <div lang="en" className="eyebrow-mono" style={{ marginTop: 6, color: '#6A1CF6' }}>Tap to advance · {knockStep + 1}/{lines.length}</div>}
+        {canAdvance && (
+          <RevealCue
+            label={`Next line (${knockStep + 2} of ${lines.length})`}
+            onActivate={advanceKnock}
+            style={{ marginTop: 6, alignSelf: 'flex-start' }}
+          />
+        )}
       </div>
     )
   }
@@ -240,8 +325,8 @@ export function JokeRenderer({
       }
     }
     return (
-      <div className={className} onClick={() => canReveal && revealSetup()} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
-        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: 1.3, marginTop: 14 }}>
+      <div className={className} onClick={onBodyClick(canReveal, revealSetup)} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
+        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: READING_LINE_HEIGHT, marginTop: 14 }}>
           {payload.setup}
         </div>
         <div
@@ -280,7 +365,7 @@ export function JokeRenderer({
             <span>{carouselIndex + 1}/{media.length}</span> · swipe
           </div>
         )}
-        {canReveal && <div lang="en" className="eyebrow-mono" style={{ marginTop: 14, color: '#6A1CF6' }}>Tap to reveal →</div>}
+        {canReveal && <RevealCue label="Reveal punchline" onActivate={revealSetup} />}
       </div>
     )
   }
@@ -299,8 +384,8 @@ export function JokeRenderer({
     // the plain-video reveal only.
     const durationLabel = !isGif ? formatDuration(first?.duration_ms) : null
     return (
-      <div className={className} onClick={() => canReveal && revealSetup()} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
-        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: 1.3, marginTop: 14 }}>
+      <div className={className} onClick={onBodyClick(canReveal, revealSetup)} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
+        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: READING_LINE_HEIGHT, marginTop: 14 }}>
           {payload.setup}
         </div>
         <div
@@ -334,13 +419,16 @@ export function JokeRenderer({
             <img
               src={first?.poster_url ?? undefined}
               alt={payload.setup ? `${payload.setup} — video preview` : 'video preview'}
+              // PERF-006: the poster often sits far below the fold in a feed.
+              loading="lazy"
+              decoding="async"
               draggable={false}
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             />
           )}
           {revealed && durationLabel && <DurationChip label={durationLabel} />}
         </div>
-        {canReveal && <div lang="en" className="eyebrow-mono" style={{ marginTop: 14, color: '#6A1CF6' }}>Tap to reveal →</div>}
+        {canReveal && <RevealCue label="Reveal punchline" onActivate={revealSetup} />}
       </div>
     )
   }
@@ -352,8 +440,8 @@ export function JokeRenderer({
     const titleSize = big ? 24 : 16
     const durationLabel = formatDuration(first?.duration_ms)
     return (
-      <div className={className} onClick={() => canReveal && revealSetup()} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
-        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: 1.3, marginTop: 14 }}>
+      <div className={className} onClick={onBodyClick(canReveal, revealSetup)} style={{ cursor: canReveal ? 'pointer' : 'default' }}>
+        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: READING_LINE_HEIGHT, marginTop: 14 }}>
           {payload.setup}
         </div>
         <div
@@ -386,7 +474,7 @@ export function JokeRenderer({
           )}
           {revealed && durationLabel && <DurationChip label={durationLabel} />}
         </div>
-        {canReveal && <div lang="en" className="eyebrow-mono" style={{ marginTop: 14, color: '#6A1CF6' }}>Tap to reveal →</div>}
+        {canReveal && <RevealCue label="Reveal punchline" onActivate={revealSetup} />}
       </div>
     )
   }
@@ -418,7 +506,7 @@ function LockedBody({
   return (
     <div className={className} style={{ marginTop: 14 }}>
       {hasTeaser && (
-        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: 1.3 }}>
+        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: titleSize, color: skin.fg, lineHeight: READING_LINE_HEIGHT }}>
           {payload.setup}
         </div>
       )}
@@ -453,7 +541,7 @@ function LockedBody({
             fontSize: punchSize,
             letterSpacing: '-0.02em',
             color: skin.fg,
-            lineHeight: 1.05,
+            lineHeight: DISPLAY_LINE_HEIGHT,
           }}
         >
           {LOCKED_FILL}

@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { DiscoveryPicker } from './DiscoveryPicker'
 import { useDiscoveryStore } from './store'
 import { EMPTY_SELECTION } from './selection'
+import { InternationalContext } from './international'
 
 const catalog = {
   languages: [{ code: 'es', name: 'Spanish', native_name: 'Español' }, { code: 'hy', name: 'Armenian', native_name: 'Հայերեն' }],
@@ -63,5 +64,18 @@ describe('language, country and culture navigation', () => {
     expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load")
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(refetch).toHaveBeenCalledOnce()
+  })
+})
+
+describe('English-only switch', () => {
+  it('renders nothing when international is off', () => {
+    const { container } = render(<InternationalContext.Provider value={false}><MemoryRouter initialEntries={['/explore']}><DiscoveryPicker /></MemoryRouter></InternationalContext.Provider>)
+    expect(container).toBeEmptyDOMElement()
+    expect(screen.queryByRole('button', { name: /Joke languages/ })).not.toBeInTheDocument()
+  })
+
+  it('renders the picker when international is on', () => {
+    render(<InternationalContext.Provider value><MemoryRouter initialEntries={['/explore']}><DiscoveryPicker /></MemoryRouter></InternationalContext.Provider>)
+    expect(screen.getByRole('button', { name: /Joke languages/ })).toBeInTheDocument()
   })
 })

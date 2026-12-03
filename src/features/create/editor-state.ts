@@ -1,4 +1,4 @@
-import type { FormatSlug, MediaAssetDTO } from './types'
+import type { ContentDraft, FormatSlug, MediaAssetDTO, Taxon } from './types'
 import type { JokePayload } from '@/components/JokeRenderer'
 
 /** The user-editable view-model (ContentDraft minus server-owned fields). */
@@ -50,12 +50,35 @@ function groupOf(fmt: FormatSlug): FormatGroup {
 }
 
 /**
+ * A new knock-knock draft opens on the four required lines with the fixed
+ * opener already written, so the creator types only the two lines that make
+ * the joke instead of pressing "+ Add line" four times (UXC-015). Seeded text
+ * alone never creates a server draft: useAutosave creates one only on the
+ * first dispatched change.
+ */
+export const KNOCK_SEED_LINES: readonly string[] = ['Knock, knock.', "Who's there?", '', '']
+
+/**
+ * True when `lines` holds something the creator wrote: a non-blank line that
+ * is not the seeded opener in its seeded position. Autosave uses this so that
+ * opening a new knock-knock editor (or picking a tag before writing) does not
+ * create a server draft made only of "Knock, knock. / Who's there?".
+ */
+export function hasAuthoredLines(lines: readonly string[] | null | undefined): boolean {
+  if (!lines) return false
+  return lines.some((line, i) => line.trim() !== '' && line !== KNOCK_SEED_LINES[i])
+}
+
+/**
  * Creates a blank EditorDraft for the given format.
  * - All string fields are ''.
  * - tags/arrays are [].
  * - ageRating is null.
  * - language defaults to 'en', source to 'original'.
- * - lines: [] for knock, null for everything else.
+ * - lines: KNOCK_SEED_LINES for knock, null for everything else.
+ *
+ * Only NEW drafts come through here: an existing draft is hydrated from the
+ * server (EditorPage → useAutosave `initial`), so its lines are never re-seeded.
  */
 export function emptyEditorDraft(format: FormatSlug): EditorDraft {
   return {
@@ -63,7 +86,7 @@ export function emptyEditorDraft(format: FormatSlug): EditorDraft {
     text: '',
     setup: '',
     punchline: '',
-    lines: format === 'knock' ? [] : null,
+    lines: format === 'knock' ? [...KNOCK_SEED_LINES] : null,
     themes: [],
     categories: [],
     cultures: [],
@@ -71,6 +94,56 @@ export function emptyEditorDraft(format: FormatSlug): EditorDraft {
     language: 'en',
     source: 'original',
     media: [],
+  }
+}
+
+/**
+ * Maps saved category values (slugs or display names) to catalogue slugs.
+ * Values the catalogue does not know are dropped: the API would refuse them
+ * and the picker could not show or remove them. An empty catalogue (not
+ * loaded) leaves the values untouched.
+ */
+export function categorySlugs(values: readonly string[], catalog: readonly Taxon[]): string[] {
+  if (catalog.length === 0) return [...values]
+  const out: string[] = []
+  for (const value of values) {
+    const key = value.trim().toLowerCase()
+    const match = catalog.find((t) => t.slug === value) ?? catalog.find((t) => t.name.trim().toLowerCase() === key)
+    if (match && !out.includes(match.slug)) out.push(match.slug)
+  }
+  return out
+}
+
+/**
+ * Seeds the editor from a saved draft.
+ *
+ * The server keeps a denormalised `text` on every submission ("setup
+ * punchline", the knock lines joined, the media caption). Only the text-group
+ * formats (one-liner, observational, story) edit `text`; every other format
+ * lists it as forbidden. Carrying the server copy into the editor made a
+ * reopened setup/knock/media draft fail validation on a field the creator
+ * cannot see or clear, so Submit stayed unusable (r1b WP-20 regression).
+ *
+ * The draft API reads categories back as display names ("Puns") but only
+ * accepts slugs ("puns"). Pass the category catalogue to turn them back into
+ * slugs; otherwise every PATCH of a reopened draft with a category answered
+ * 400 "Object with slug=Puns does not exist." and the chip showed unselected.
+ */
+export function editorDraftFromSaved(d: ContentDraft, categoryCatalog: readonly Taxon[] = []): EditorDraft {
+  return {
+    format: d.format,
+    text: groupOf(d.format) === 'text' ? d.text : '',
+    setup: d.setup,
+    punchline: d.punchline,
+    lines: d.lines,
+    themes: d.themes,
+    categories: categorySlugs(d.categories, categoryCatalog),
+    cultures: d.cultures,
+    countries: d.countries ?? [],
+    ageRating: d.ageRating,
+    language: d.language,
+    source: d.source,
+    media: d.media,
   }
 }
 

@@ -34,14 +34,22 @@ vi.mock('@/components/FlowAppShell', () => ({
   FlowAppShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
 vi.mock('@/components/ReportJokeButton', () => ({ ReportJokeButton: () => <div /> }))
-vi.mock('@/components/ui/toast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
+vi.mock('@/components/ui/toast', async () => ({
+  ToastContext: (await import('react')).createContext(null),
+  useToast: () => ({ toast: vi.fn() }),
+}))
 vi.mock('@/features/reactions', () => ({
   useReactions: () => ({ data: undefined }),
   useReactToJoke: () => ({ mutate: vi.fn() }),
 }))
 vi.mock('@/features/streak', () => ({ useStreak: () => ({ data: undefined }) }))
 vi.mock('@/features/insights', () => ({ useTasteProfile: () => ({ data: undefined }) }))
-vi.mock('@/features/saved-jokes', () => ({ useSaveJoke: () => ({ mutate: vi.fn() }) }))
+vi.mock('@/features/saved-jokes', () => ({
+  useSaveJoke: () => ({ mutate: vi.fn() }),
+  useUnsaveJoke: () => ({ mutate: vi.fn() }),
+  useSavedJokeIndex: () => ({ data: undefined }),
+  useSavedJokeFor: () => ({ data: undefined }),
+}))
 const jokeSearchSpy = vi.fn((..._args: unknown[]) => ({ data: undefined }))
 vi.mock('@/features/jokes', () => ({ useJokeSearch: (...args: unknown[]) => jokeSearchSpy(...args) }))
 vi.mock('@/features/mystery-box', () => ({ useRollMysteryBox: () => ({ mutate: vi.fn(), isPending: false }) }))

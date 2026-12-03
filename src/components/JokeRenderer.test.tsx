@@ -18,7 +18,7 @@ test('setup is revealed (no blur gate) when revealed=true', () => {
     />,
   )
   expect(screen.getByText('Outstanding in his field.')).toBeInTheDocument()
-  expect(screen.queryByText(/tap to reveal/i)).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /reveal punchline/i })).not.toBeInTheDocument()
 })
 
 test('knock renders all lines when interactive=false', () => {
@@ -40,6 +40,31 @@ test('anti renders the auto footer', () => {
     />,
   )
   expect(screen.getByText(/That's it\. That's the joke\./i)).toBeInTheDocument()
+})
+
+describe('reading line-height (VIS-015)', () => {
+  it('setup text reads at 1.45 and the punchline display line is at least 1.15', () => {
+    render(<JokeRenderer payload={{ ...base, format: 'setup', setup: 'A long setup', punchline: 'The payoff' }} revealed />)
+    expect(screen.getByText('A long setup').style.lineHeight).toBe('1.45')
+    expect(Number(screen.getByText('The payoff').style.lineHeight)).toBeGreaterThanOrEqual(1.15)
+  })
+
+  it('observational body text reads at 1.45', () => {
+    render(<JokeRenderer payload={{ ...base, format: 'observ', text: 'Have you ever noticed' }} />)
+    expect(screen.getByText('Have you ever noticed').style.lineHeight).toBe('1.45')
+  })
+
+  it('one-liners and anti-joke punchlines are at least 1.15', () => {
+    render(<JokeRenderer payload={{ ...base, format: 'oneliner', text: 'Short and sharp.' }} />)
+    expect(Number(screen.getByText('Short and sharp.').style.lineHeight)).toBeGreaterThanOrEqual(1.15)
+  })
+
+  it('story body text stays inside the 1.4–1.6 reading range', () => {
+    render(<JokeRenderer payload={{ ...base, format: 'story', text: 'Once upon a time' }} />)
+    const lh = Number(screen.getByText('Once upon a time').style.lineHeight)
+    expect(lh).toBeGreaterThanOrEqual(1.4)
+    expect(lh).toBeLessThanOrEqual(1.6)
+  })
 })
 
 describe('FLOW_FORMAT_TO_BACKEND_SLUG — real DB slugs', () => {

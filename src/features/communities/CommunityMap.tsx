@@ -194,14 +194,6 @@ export function CommunityMap({
               {dots(count, node.r).map(([x, y], index) => (
                 <circle key={index} cx={x} cy={y} r={2.6} fill={stroke} fillOpacity={0.55} />
               ))}
-              {yours && (
-                <g transform={`translate(${node.r * 0.72} ${-node.r * 0.72})`}>
-                  <circle r={11} fill="#6A1CF6" stroke="#fff" strokeWidth={2.5} />
-                  <text textAnchor="middle" dy="0.35em" fontSize={9} fontWeight={800} fill="#fff">
-                    YOU
-                  </text>
-                </g>
-              )}
               <text textAnchor="middle" dy="0.35em" fontSize={node.r > 44 ? 26 : 20} aria-hidden>
                 {community.emoji}
               </text>
@@ -215,6 +207,28 @@ export function CommunityMap({
                 aria-hidden
               >
                 {community.name}
+              </text>
+            </g>
+          )
+        })}
+        {/* "YOU" badges sit outside the bubble buttons: the button's label already says
+            "you are a member", and visible text inside it must match that label (WCAG 2.5.3). */}
+        {communities.map((community) => {
+          const node = positions.get(community.slug)
+          if (!node || !community.viewer?.member) return null
+          const dimmed =
+            selected !== null && community.slug !== selected && !selectedBridges.has(community.slug)
+          return (
+            <g
+              key={`you-${community.slug}`}
+              transform={`translate(${node.x + node.r * 0.72} ${node.y - node.r * 0.72})`}
+              aria-hidden
+              pointerEvents="none"
+              style={{ opacity: dimmed ? 0.38 : 1, transition: 'opacity 200ms ease' }}
+            >
+              <circle r={11} fill="#6A1CF6" stroke="#fff" strokeWidth={2.5} />
+              <text textAnchor="middle" dy="0.35em" fontSize={9} fontWeight={800} fill="#fff">
+                YOU
               </text>
             </g>
           )

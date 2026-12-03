@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { useParams, useSearchParams, Link, useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Bookmark, BookmarkCheck, Share2, Copy, Sparkles, Dice5 } from 'lucide-react'
@@ -11,8 +11,10 @@ import { jokeDetailApi, type JokeSource, type Joke } from '@/lib/api'
 import { useReactions, useReactToJoke } from '@/features/reactions'
 import { useStreak } from '@/features/streak'
 import { useTasteProfile } from '@/features/insights'
-import { useSaveJoke } from '@/features/saved-jokes'
+import { useSaveJoke, useSavedJokeFor, useUnsaveJoke } from '@/features/saved-jokes'
 import { ReportJokeButton } from '@/components/ReportJokeButton'
+import { SignUpPrompt, type SignUpPromptAction } from '@/components/SignUpPrompt'
+import { useAuth } from '@/features/auth'
 import { useToast } from '@/components/ui/toast'
 import { useJokeSearch } from '@/features/jokes'
 import { useRollMysteryBox } from '@/features/mystery-box'
@@ -21,6 +23,8 @@ import { trackReveal, type TelemetrySource } from '@/lib/telemetry'
 import { dailyResetLocalLabel } from '@/lib/dailyReset'
 import type { ReactionSlug } from '@/lib/api'
 import { Seo, jokeJsonLd, jokeShareUrl, truncate } from '@/lib/seo'
+import { retryOnceUnlessTimeout } from '@/lib/query-client'
+import { useAfterDelay } from '@/hooks/useAfterDelay'
 
 /** Map the URL ?source= (JokeSource) onto the telemetry source vocabulary. */
 function telemetrySourceFor(source: JokeSource): TelemetrySource {
@@ -80,12 +84,27 @@ export function JokeDetailPage() {
 
   const jokeId = Number(id)
 
+  // A shared or QR link opens this page with no in-app history: going back
+  // would leave the app. React Router records the in-app depth as `idx`.
+  const goBack = () => {
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
+    if (idx > 0) navigate(-1)
+    else navigate('/explore')
+  }
+
+  const validId = Number.isInteger(jokeId) && jokeId > 0
+
   // Single GET that also logs the JokeView server-side (debounced 60 sec).
-  const { data: joke, isLoading } = useQuery({
+  const { data: joke, isError, error, refetch, isFetching } = useQuery({
     queryKey: ['joke', jokeId, source],
     queryFn: () => jokeDetailApi.get(jokeId, source).then((r) => r.data),
-    enabled: !!jokeId && !isNaN(jokeId),
+    enabled: validId,
+    // A missing joke stays missing, and a timed-out one already waited 15 s:
+    // answer at once instead of retrying (PERF-004).
+    retry: (failureCount, err) => !isUnavailableError(err) && retryOnceUnlessTimeout(failureCount, err),
   })
+  // Past 8 s, say so and offer a way out instead of a silent skeleton (3.4).
+  const slow = useAfterDelay(validId && !joke && !isError, 8000)
 
   // The detail view normally shows the punchline, so loading it IS the reveal.
   // Deduped per session by the telemetry client. A LOCKED joke (server-stripped
@@ -94,7 +113,44 @@ export function JokeDetailPage() {
     if (joke?.id && !joke.is_locked) trackReveal(joke.id, telemetrySourceFor(source))
   }, [joke?.id, joke?.is_locked, source])
 
-  if (isLoading || !joke) {
+  // Unknown, removed or withheld joke: say so and offer a way on.
+  if (!validId || (isError && isUnavailableError(error))) {
+    return (
+      <DetailMessage
+        id={id}
+        title="This joke isn't available"
+        body="It may have been removed, or the link may be wrong."
+        action={
+          <Link to="/explore" className="btn-flow-primary" style={{ textDecoration: 'none' }}>
+            Explore jokes
+          </Link>
+        }
+      />
+    )
+  }
+
+  // Network failure, server error or timeout: offer a retry.
+  if (isError && !joke) {
+    return (
+      <DetailMessage
+        id={id}
+        title="We couldn't load this joke"
+        body="Check your connection and try again."
+        action={
+          <>
+            <button type="button" className="btn-flow-primary" onClick={() => void refetch()} disabled={isFetching}>
+              {isFetching ? 'Retrying…' : 'Try again'}
+            </button>
+            <Link to="/explore" className="btn-flow-ghost" style={{ height: 48, textDecoration: 'none' }}>
+              Explore jokes
+            </Link>
+          </>
+        }
+      />
+    )
+  }
+
+  if (!joke) {
     return (
       <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
         <Seo
@@ -103,7 +159,28 @@ export function JokeDetailPage() {
           canonicalPath={`/jokes/${id ?? ''}`}
         />
         <FlowAppShell active="today">
-          <div style={{ padding: '40px 0' }}>
+          <div style={{ padding: '40px 0' }} aria-busy="true">
+            <span className="sr-only" role="status">{slow ? '' : 'Loading the joke…'}</span>
+            {slow && (
+              <div
+                role="status"
+                data-testid="detail-slow"
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: 12,
+                  marginBottom: 16,
+                  fontSize: 15,
+                  color: 'var(--color-text-secondary)',
+                }}
+              >
+                <span>Still loading — this is taking longer than usual.</span>
+                <Link to="/explore" className="btn-flow-ghost" style={{ height: 44, textDecoration: 'none' }}>
+                  Cancel and explore jokes
+                </Link>
+              </div>
+            )}
             <DetailSkeleton />
           </div>
         </FlowAppShell>
@@ -118,7 +195,9 @@ export function JokeDetailPage() {
         <div style={{ padding: '40px 0', maxWidth: 1100, margin: '0 auto' }}>
           <button
             type="button"
-            onClick={() => navigate(-1)}
+            onClick={goBack}
+            // 21px tall text button; 44px hit area on touch devices (.tap44).
+            className="tap44"
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 700,
@@ -169,9 +248,21 @@ export function JokeDetailPage() {
 // ──────────────────────────────────────────────────────────────────────────
 
 function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
-  const [saved, setSaved] = useState(false)
   const saveJoke = useSaveJoke()
+  const unsaveJoke = useUnsaveJoke()
   const { toast } = useToast()
+  const { isAuthenticated } = useAuth()
+  const [prompt, setPrompt] = useState<SignUpPromptAction | null>(null)
+  // Saved state comes from the server so it survives a reload. A tap shows its
+  // result at once; the optimistic value is dropped when the server answer it
+  // was based on changes.
+  const savedFor = useSavedJokeFor(joke.id, isAuthenticated)
+  const savedRowId = savedFor.data ?? undefined
+  const [optimistic, setOptimistic] = useState<{ saved: boolean; basis: number | undefined } | null>(null)
+  // A save whose answer has not arrived yet, and an unsave tapped meanwhile.
+  const saveInFlight = useRef(false)
+  const queuedUnsave = useRef(false)
+  const saved = optimistic && optimistic.basis === savedRowId ? optimistic.saved : savedRowId !== undefined
   // Read-time: dwell on the joke content with scroll depth (strongest signal).
   // Media jokes render a FlowJokeCard that runs its own dwell/impression on the
   // same joke+source (dwell is deliberately not deduped), so the hero-level
@@ -184,22 +275,84 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
   const flowData = converted ? { ...converted, provenance: undefined } : null
   const provenance = jokeProvenance(joke)
 
+  // The page's h1 is the setup or first line. Bodies drawn by the nested card
+  // (media, knock-knock) and long stories get a visually hidden h1 instead. A
+  // locked joke's `text` may carry the withheld payoff, so it never feeds it.
+  const formatName = typeof joke.format === 'object' && joke.format?.name ? joke.format.name : null
+  const heading = joke.setup || (formatName ? `${formatName} joke` : 'A joke on JokesFor')
+  const textIsHeading = !!joke.text && joke.text.length <= 160
+
   const themes = joke.themes ?? joke.context_tags ?? []
   const categories = joke.categories ?? joke.tones ?? []
+  // Theme, category and age-rating names overlap in the taxonomy ("Puns" is
+  // both a theme and a category): show each name once, first one wins.
+  const chips = dedupeChips([
+    ...themes.map((t) => ({ key: `theme-${t.slug}`, label: t.name, className: 'tag-flow' })),
+    ...categories.map((c) => ({ key: `category-${c.slug}`, label: c.name, className: 'tag-flow lime' })),
+    ...(joke.age_rating ? [{ key: 'age-rating', label: joke.age_rating.name, className: 'tag-flow amber' }] : []),
+  ])
 
   const handleSave = () => {
-    setSaved(true)
-    // No collection → saves to the library. Revert the optimistic state on failure.
+    // Signed out: invite to sign up instead of sending a request that 401s.
+    if (!isAuthenticated) {
+      setPrompt('save')
+      return
+    }
+    if (saved) {
+      if (savedRowId === undefined) {
+        // The save is still in flight, so the row to remove is not known yet.
+        // Show the unsave now and send it once the save answers (the tap used
+        // to be dropped and the joke stayed saved).
+        if (!saveInFlight.current) return
+        queuedUnsave.current = true
+        setOptimistic({ saved: false, basis: undefined })
+        return
+      }
+      removeRow(savedRowId)
+      return
+    }
+    if (saveInFlight.current) {
+      // Tapped Save again before the first save answered: keep that save.
+      queuedUnsave.current = false
+      setOptimistic({ saved: true, basis: undefined })
+      return
+    }
+    saveInFlight.current = true
+    setOptimistic({ saved: true, basis: savedRowId })
+    // No collection → saves to the library. An "already saved" answer counts as
+    // saved (handled in useSaveJoke). Revert the optimistic state on failure.
     saveJoke.mutate(
       { jokeId: joke.id },
       {
-        onSuccess: () => toast({ message: 'Saved to your library.', variant: 'success' }),
+        onSuccess: (row) => {
+          saveInFlight.current = false
+          if (!queuedUnsave.current) {
+            toast({ message: 'Saved. Find it under Saved.', variant: 'success' })
+            return
+          }
+          queuedUnsave.current = false
+          if (row) removeRow(row.id)
+          else setOptimistic(null)
+        },
         onError: () => {
-          setSaved(false)
+          saveInFlight.current = false
+          queuedUnsave.current = false
+          setOptimistic(null)
           toast({ message: "Couldn't save that joke. Please try again.", variant: 'error' })
         },
       },
     )
+  }
+
+  const removeRow = (rowId: number) => {
+    setOptimistic({ saved: false, basis: rowId })
+    unsaveJoke.mutate(rowId, {
+      onSuccess: () => toast({ message: 'Removed from Saved.' }),
+      onError: () => {
+        setOptimistic(null)
+        toast({ message: "Couldn't remove that joke. Please try again.", variant: 'error' })
+      },
+    })
   }
 
   const handleCopy = () => {
@@ -255,19 +408,11 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
       <div style={{ position: 'relative' }}>
         {/* Pills row (English taxonomy names inside a possibly non-English article) */}
         <div lang="en" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 18 }}>
-          {themes.map((t) => (
-            <span key={t.slug} className="tag-flow">
-              {t.name}
+          {chips.map((chip) => (
+            <span key={chip.key} className={chip.className}>
+              {chip.label}
             </span>
           ))}
-          {categories.map((c) => (
-            <span key={c.slug} className="tag-flow lime">
-              {c.name}
-            </span>
-          ))}
-          {joke.age_rating && (
-            <span className="tag-flow amber">{joke.age_rating.name}</span>
-          )}
           {/* display: contents → the badges flow in this same pill row */}
           <JokeProvenanceBadges provenance={provenance} style={{ display: 'contents' }} />
         </div>
@@ -275,7 +420,12 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
         {/* Body */}
         {locked ? (
           (joke.media?.length ?? 0) > 0 ? (
-            flowData ? <FlowJokeCard joke={flowData} big source={source} /> : null
+            flowData ? (
+              <>
+                <h1 className="sr-only">{heading}</h1>
+                <FlowJokeCard joke={flowData} big source={source} hideActions />
+              </>
+            ) : null
           ) : (
           <div data-testid="detail-locked">
             {joke.setup && (
@@ -283,7 +433,7 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
                 <span lang="en" className="eyebrow-mono" style={{ color: '#6A1CF6' }}>
                   Setup
                 </span>
-                <div
+                <h1
                   style={{
                     fontFamily: 'var(--font-display)',
                     fontWeight: 600,
@@ -294,9 +444,10 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
                   }}
                 >
                   {joke.setup}
-                </div>
+                </h1>
               </>
             )}
+            {!joke.setup && <h1 className="sr-only">{heading}</h1>}
             <span lang="en" className="eyebrow-mono" style={{ color: '#6A1CF6', marginTop: 24, display: 'block' }}>
               Punchline
             </span>
@@ -310,7 +461,7 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
                 fontSize: 'clamp(2rem, 5vw, 4rem)',
                 letterSpacing: '-0.025em',
                 color: '#1A1A1A',
-                lineHeight: 1.02,
+                lineHeight: 1.15,
               }}
             >
               ████ ███████ ██ ████
@@ -321,13 +472,18 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
           </div>
           )
         ) : (joke.media?.length ?? 0) > 0 ? (
-          flowData ? <FlowJokeCard joke={flowData} big source={source} /> : null
+          flowData ? (
+            <>
+              <h1 className="sr-only">{heading}</h1>
+              <FlowJokeCard joke={flowData} big source={source} hideActions />
+            </>
+          ) : null
         ) : joke.setup && joke.punchline ? (
           <>
             <span lang="en" className="eyebrow-mono" style={{ color: '#6A1CF6' }}>
               Setup
             </span>
-            <div
+            <h1
               style={{
                 fontFamily: 'var(--font-display)',
                 fontWeight: 600,
@@ -338,7 +494,7 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
               }}
             >
               {joke.setup}
-            </div>
+            </h1>
             <span lang="en" className="eyebrow-mono" style={{ color: '#6A1CF6', marginTop: 24, display: 'block' }}>
               Punchline
             </span>
@@ -349,7 +505,7 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
                 fontSize: 'clamp(2rem, 5vw, 4rem)',
                 letterSpacing: '-0.025em',
                 color: '#1A1A1A',
-                lineHeight: 1.02,
+                lineHeight: 1.15,
                 marginTop: 8,
               }}
             >
@@ -357,20 +513,39 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
             </div>
           </>
         ) : joke.lines && joke.lines.length > 0 && flowData ? (
-          <FlowJokeCard joke={flowData} big />
-        ) : (
-          <div
+          <>
+            <h1 className="sr-only">{heading}</h1>
+            <FlowJokeCard joke={flowData} big hideActions />
+          </>
+        ) : textIsHeading ? (
+          <h1
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 900,
               fontSize: 'clamp(1.75rem, 4vw, 3rem)',
               letterSpacing: '-0.02em',
               color: '#1A1A1A',
-              lineHeight: 1.1,
+              lineHeight: 1.15,
             }}
           >
             {joke.text}
-          </div>
+          </h1>
+        ) : (
+          <>
+            <h1 className="sr-only">{truncate(joke.text ?? heading, 60)}</h1>
+            <div
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontWeight: 900,
+                fontSize: 'clamp(1.75rem, 4vw, 3rem)',
+                letterSpacing: '-0.02em',
+                color: '#1A1A1A',
+                lineHeight: 1.15,
+              }}
+            >
+              {joke.text}
+            </div>
+          </>
         )}
 
         {/* Action row */}
@@ -391,7 +566,7 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
             style={{ height: 48 }}
           >
             {saved ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}
-            {saved ? 'Saved' : 'Save to library'}
+            {saved ? 'Saved' : 'Save'}
           </button>
           <button type="button" onClick={handleShare} className="btn-flow-ghost" style={{ height: 48 }}>
             <Share2 size={16} /> Share
@@ -402,6 +577,7 @@ function JokeHero({ joke, source }: { joke: Joke; source: TelemetrySource }) {
           <ReportJokeButton jokeId={joke.id} />
         </footer>
       </div>
+      {prompt && <SignUpPrompt action={prompt} onClose={() => setPrompt(null)} />}
     </article>
   )
 }
@@ -420,6 +596,8 @@ const REACTION_DISPLAY: { slug: ReactionSlug; emoji: string; label: string; bg: 
 function ReactionsBreakdown({ jokeId }: { jokeId: number }) {
   const { data } = useReactions(jokeId, true)
   const reactMutation = useReactToJoke(jokeId)
+  const { isAuthenticated } = useAuth()
+  const [promptOpen, setPromptOpen] = useState(false)
 
   return (
     <section style={{ marginTop: 48 }}>
@@ -445,7 +623,7 @@ function ReactionsBreakdown({ jokeId }: { jokeId: number }) {
             <button
               key={r.slug}
               type="button"
-              onClick={() => reactMutation.mutate(r.slug)}
+              onClick={() => (isAuthenticated ? reactMutation.mutate(r.slug) : setPromptOpen(true))}
               aria-pressed={active}
               style={{
                 padding: 24,
@@ -479,7 +657,9 @@ function ReactionsBreakdown({ jokeId }: { jokeId: number }) {
                   fontSize: 10,
                   letterSpacing: '0.18em',
                   textTransform: 'uppercase',
-                  opacity: 0.7,
+                  // Full strength on a selected tile: 'Hmm' at 0.7 on its
+                  // lavender fill measured 4.28:1 (needs 4.5:1).
+                  opacity: active ? 1 : 0.7,
                 }}
               >
                 {r.label}
@@ -488,6 +668,7 @@ function ReactionsBreakdown({ jokeId }: { jokeId: number }) {
           )
         })}
       </div>
+      {promptOpen && <SignUpPrompt action="react" onClose={() => setPromptOpen(false)} />}
     </section>
   )
 }
@@ -497,10 +678,12 @@ function ReactionsBreakdown({ jokeId }: { jokeId: number }) {
 // ──────────────────────────────────────────────────────────────────────────
 
 function WhyYouGotThis() {
+  const { isAuthenticated } = useAuth()
   const { data: taste } = useTasteProfile('month')
   const topVibe = taste?.top_vibe?.label
-  const topTheme = taste?.top_themes?.[0]
-  const topCategory = taste?.top_categories?.[0]
+  // Only a signed-in reader with a known top vibe gets a reason; there is no
+  // honest reason to show anyone else.
+  if (!isAuthenticated || !topVibe) return null
 
   return (
     <section
@@ -524,21 +707,10 @@ function WhyYouGotThis() {
           color: '#1A1A1A',
         }}
       >
-        Picked because{' '}
-        <em className="wink">
-          {topVibe ? topVibe.toLowerCase() : 'your taste'}
-          {topTheme ? ` & ${topTheme.label.toLowerCase()}` : ''}.
-        </em>
+        Because your top vibe is <em className="wink">{topVibe}</em>.
       </h3>
       <p style={{ marginTop: 10, fontSize: 14, color: '#52525B', maxWidth: 580 }}>
-        {topVibe ? (
-          <>
-            {topVibe} is your top vibe — you've saved {topTheme?.count ?? 0} {topTheme?.label.toLowerCase() ?? 'jokes'}{' '}
-            this month and react most to {topCategory?.label.toLowerCase() ?? 'the obvious'} ones.{' '}
-          </>
-        ) : (
-          <>We're getting to know you — read a few more jokes and your feed will tune itself. </>
-        )}
+        Not quite your thing?{' '}
         <Link to="/onboarding" style={{ color: '#6A1CF6', fontWeight: 700, textDecoration: 'none' }}>
           Tune your feed →
         </Link>
@@ -689,6 +861,7 @@ function RollMysteryCTA() {
         type="button"
         onClick={handleRoll}
         disabled={roll.isPending}
+        className="hoverable"
         style={{
           height: 44,
           padding: '0 24px',
@@ -708,6 +881,60 @@ function RollMysteryCTA() {
         <Dice5 size={14} /> {roll.isPending ? 'Rolling…' : 'Roll'}
       </button>
     </section>
+  )
+}
+
+interface Chip { key: string; label: string; className: string }
+
+function dedupeChips(chips: Chip[]): Chip[] {
+  const seen = new Set<string>()
+  return chips.filter((chip) => {
+    const name = chip.label.trim().toLowerCase()
+    if (!name || seen.has(name)) return false
+    seen.add(name)
+    return true
+  })
+}
+
+/** 404 (unknown/removed), 403 (withheld) and 410 mean the joke is not available to this reader. */
+function isUnavailableError(error: unknown): boolean {
+  const status = (error as { response?: { status?: number } } | null)?.response?.status
+  return status === 404 || status === 403 || status === 410
+}
+
+function DetailMessage({ id, title, body, action }: { id?: string; title: string; body: string; action: ReactNode }) {
+  return (
+    <div style={{ minHeight: '100vh', background: 'var(--color-flow-bg)' }}>
+      <Seo title={`${title} · JokesFor`} description="A hand-picked joke from JokesFor." canonicalPath={`/jokes/${id ?? ''}`} />
+      <FlowAppShell active="today">
+        <div style={{ padding: '40px 0', maxWidth: 1100, margin: '0 auto' }}>
+          <section
+            role="alert"
+            style={{
+              background: '#fff',
+              border: '1px solid var(--color-border-light)',
+              borderRadius: 24,
+              padding: 'clamp(28px, 4vw, 48px)',
+            }}
+          >
+            <h1
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontWeight: 800,
+                fontSize: 'clamp(1.5rem, 3vw, 2rem)',
+                letterSpacing: '-0.02em',
+                color: 'var(--color-flow-ink)',
+                lineHeight: 1.2,
+              }}
+            >
+              {title}
+            </h1>
+            <p style={{ marginTop: 12, fontSize: 16, lineHeight: 1.5, color: 'var(--color-text-secondary)', maxWidth: 520 }}>{body}</p>
+            <div style={{ marginTop: 24, display: 'flex', gap: 10, flexWrap: 'wrap' }}>{action}</div>
+          </section>
+        </div>
+      </FlowAppShell>
+    </div>
   )
 }
 

@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ImageEditor } from './ImageEditor'
 import { emptyEditorDraft, editorReducer, type EditorAction } from '../editor-state'
+import { contentAdapter } from '../adapter'
 
 vi.mock('../adapter', () => ({
   contentAdapter: {
@@ -41,5 +42,33 @@ describe('ImageEditor', () => {
         expect.objectContaining({ type: 'setMedia' }),
       ),
     )
+  })
+
+  // SWARM-027: show why the server rejected the image.
+  it('shows the server reason when an upload is rejected with {detail}', async () => {
+    vi.mocked(contentAdapter.uploadMedia).mockRejectedValueOnce({
+      response: { status: 400, data: { detail: 'Not a valid image.' } },
+    })
+    renderEditor()
+    const file = new File(['x'], 'joke.png', { type: 'image/png' })
+    fireEvent.change(screen.getByTestId('image-file-input'), { target: { files: [file] } })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not a valid image.')
+  })
+
+  // WP-24 r1b: the upload error is linked to the control that picks the file
+  // (rule 3.3 errors linked to fields) and reads at 14px.
+  it('links the upload error to the Add image control', async () => {
+    vi.mocked(contentAdapter.uploadMedia).mockRejectedValueOnce({
+      response: { status: 400, data: { detail: 'Not a valid image.' } },
+    })
+    renderEditor()
+    const file = new File(['x'], 'joke.png', { type: 'image/png' })
+    fireEvent.change(screen.getByTestId('image-file-input'), { target: { files: [file] } })
+    const alert = await screen.findByRole('alert')
+    const control = screen.getByRole('button', { name: /add image/i })
+    expect(control.getAttribute('aria-invalid')).toBe('true')
+    expect(control.getAttribute('aria-describedby')?.split(' ')).toContain(alert.id)
+    expect(alert).toHaveStyle({ fontSize: '14px' })
   })
 })

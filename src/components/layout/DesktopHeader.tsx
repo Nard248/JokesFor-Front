@@ -3,6 +3,8 @@ import { Search, Bell, Settings } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
 import { useAuth } from '@/features/auth'
+import { usePublicIdentity } from '@/features/profile'
+import { displayNameOf, handleOf } from '@/lib/displayName'
 import { useState } from 'react'
 
 const navLinks = [
@@ -29,7 +31,7 @@ export function DesktopHeader() {
       {/* Left: Logo + Nav */}
       <div className="flex items-center gap-8">
         <Link to="/">
-          <img src="/Logos/compact_light.svg" alt="Jokes For" className="h-9" />
+          <img src="/Logos/compact_light.svg" alt="JokesFor" className="h-9" />
         </Link>
         <nav className="flex items-center gap-6">
           {navLinks.map((link) => (
@@ -70,10 +72,7 @@ export function DesktopHeader() {
           Get Laughs
         </Button>
         {isAuthenticated ? (
-          <Avatar
-            name={`${user?.first_name || ''} ${user?.last_name || ''}`}
-            size="sm"
-          />
+          <AccountAvatar user={user} />
         ) : (
           <Button variant="pill-ghost" size="sm" onClick={() => navigate('/login')}>
             Sign In
@@ -81,5 +80,24 @@ export function DesktopHeader() {
         )}
       </div>
     </header>
+  )
+}
+
+/**
+ * Signed-in avatar: initials from the chosen display name (else first name),
+ * with the name and @handle as its accessible label. Never the username or
+ * email (VIS-001). A separate component so the identity query only runs for
+ * signed-in visitors.
+ */
+function AccountAvatar({ user }: { user: ReturnType<typeof useAuth>['user'] }) {
+  const { data: identity } = usePublicIdentity()
+  const name = displayNameOf(user, identity, '')
+  const handle = handleOf(identity)
+  const label = [name || 'Your account', handle].filter(Boolean).join(' ')
+  return (
+    <span title={label} className="inline-flex">
+      <Avatar name={name || undefined} size="sm" />
+      <span className="sr-only">{label}</span>
+    </span>
   )
 }

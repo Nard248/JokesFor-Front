@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { useAuthStore } from '@/features/auth/store'
+import { retryOnceUnlessTimeout } from '@/lib/query-client'
 
 import { contentAdapter } from './adapter'
 
@@ -90,5 +91,14 @@ export function useDraft(id: number) {
     queryFn: () => contentAdapter.getDraft(id),
     enabled: id > 0,
     refetchOnMount: 'always',
+    // A 4xx (deleted, someone else's, signed out) will not change on a retry:
+    // retrying only logged a second 404.
+    retry: (failureCount, error) => !isClientError(error) && retryOnceUnlessTimeout(failureCount, error),
   })
+}
+
+/** True for an HTTP 4xx answer (axios-shaped error). */
+export function isClientError(error: unknown): boolean {
+  const status = (error as { response?: { status?: unknown } } | null)?.response?.status
+  return typeof status === 'number' && status >= 400 && status < 500
 }

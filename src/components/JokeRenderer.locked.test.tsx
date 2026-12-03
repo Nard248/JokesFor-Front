@@ -19,7 +19,7 @@ describe('JokeRenderer — unavailable content', () => {
     // The free teaser (setup) stays visible.
     expect(screen.getByText('Why did the scarecrow win an award?')).toBeInTheDocument()
     // The reveal affordance is gone and the real punchline is never rendered.
-    expect(screen.queryByText(/tap to reveal/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /reveal punchline/i })).not.toBeInTheDocument()
     expect(screen.queryByText('He was outstanding in his field.')).not.toBeInTheDocument()
   })
 
@@ -47,12 +47,12 @@ describe('JokeRenderer — unlocked card still reveals', () => {
   it('shows the reveal affordance and fires onReveal on tap', () => {
     const onReveal = vi.fn()
     render(<JokeRenderer payload={setupPayload} onReveal={onReveal} />)
-    expect(screen.getByText(/tap to reveal punchline/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reveal punchline' })).toBeInTheDocument()
     // Click bubbles from the setup text to the card's reveal handler.
     fireEvent.click(screen.getByText('Why did the scarecrow win an award?'))
     expect(onReveal).toHaveBeenCalledTimes(1)
     // Affordance disappears once revealed.
-    expect(screen.queryByText(/tap to reveal/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /reveal punchline/i })).not.toBeInTheDocument()
     expect(screen.queryByTestId('unlock-supporter-cta')).not.toBeInTheDocument()
   })
 })

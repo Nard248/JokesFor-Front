@@ -18,6 +18,10 @@ const SCOPES = ['openid', 'email', 'profile']
 const RETURN_TO_KEY = 'auth.returnTo'
 const SIGNUP_DOB_KEY = 'auth.signupDob'
 
+/** Shown when this build cannot start Google sign-in. */
+export const GOOGLE_UNAVAILABLE_MSG =
+  "Google sign-in isn't available right now. Use your email address instead."
+
 /**
  * Compute the canonical redirect URI for OAuth.
  * - Env var override wins (used in prod to lock to web.app)
@@ -43,9 +47,10 @@ export const GOOGLE_OAUTH_REDIRECT_URI = getOAuthRedirectUri()
 export function getGoogleAuthUrl(returnTo?: string): string {
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
   if (!clientId) {
-    throw new Error(
-      'VITE_GOOGLE_CLIENT_ID is not set. Add it to .env (local) and the deploy workflow (CI).',
-    )
+    // A build without VITE_GOOGLE_CLIENT_ID (set it in .env locally and in the
+    // deploy workflow). Callers show this message, so it is user-facing copy,
+    // never the developer note (3.4 human-readable errors, 3.7 no debug text).
+    throw new Error(GOOGLE_UNAVAILABLE_MSG)
   }
 
   if (returnTo) {

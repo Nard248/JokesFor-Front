@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 const initializeApp = vi.fn(() => ({ name: '[DEFAULT]' }))
 const getAnalytics = vi.fn(() => ({ kind: 'analytics' }))
 const isSupported = vi.fn(async () => true)
+// Records which @firebase/* SDK modules were actually evaluated (PERF-001).
+const sdkLoads: string[] = []
 
 vi.mock('@firebase/app', () => ({ initializeApp }))
 vi.mock('@firebase/analytics', () => ({ getAnalytics, isSupported }))
@@ -11,6 +13,7 @@ vi.mock('@firebase/analytics', () => ({ getAnalytics, isSupported }))
 beforeEach(() => {
   vi.clearAllMocks()
   vi.resetModules()
+  sdkLoads.length = 0
   vi.stubEnv('VITE_FIREBASE_MEASUREMENT_ID', 'G-TEST')
 })
 
@@ -23,6 +26,47 @@ describe('firebase module — boot-time side effects', () => {
     await import('./firebase')
     expect(initializeApp).not.toHaveBeenCalled()
     expect(getAnalytics).not.toHaveBeenCalled()
+  })
+})
+
+describe('firebase module — SDK is deferred until consent (PERF-001)', () => {
+  // Re-register the SDK mocks per test so their factories run (and record a
+  // load) on the first import after vi.resetModules().
+  beforeEach(() => {
+    vi.doMock('@firebase/app', () => {
+      sdkLoads.push('@firebase/app')
+      return { initializeApp }
+    })
+    vi.doMock('@firebase/analytics', () => {
+      sdkLoads.push('@firebase/analytics')
+      return { getAnalytics, isSupported }
+    })
+  })
+
+  it('does NOT load the @firebase/* SDK on import', async () => {
+    await import('./firebase')
+    expect(sdkLoads).toEqual([])
+  })
+
+  it('loads the SDK only when initAnalytics() runs', async () => {
+    const mod = await import('./firebase')
+    expect(sdkLoads).toEqual([])
+    await mod.initAnalytics()
+    expect(sdkLoads).toEqual(expect.arrayContaining(['@firebase/app', '@firebase/analytics']))
+  })
+
+  it('never loads the SDK when there is no measurementId', async () => {
+    vi.stubEnv('VITE_FIREBASE_MEASUREMENT_ID', '')
+    const mod = await import('./firebase')
+    await mod.initAnalytics()
+    expect(sdkLoads).toEqual([])
+  })
+
+  it('does not call initializeApp when analytics is unsupported', async () => {
+    isSupported.mockResolvedValueOnce(false)
+    const mod = await import('./firebase')
+    await mod.initAnalytics()
+    expect(initializeApp).not.toHaveBeenCalled()
   })
 })
 

@@ -74,7 +74,7 @@ export function SubmitJokePageLegacy() {
       {/* Header */}
       <header className="sticky top-0 z-50 glass shadow-[var(--shadow-header)] h-16 flex items-center justify-between px-6">
         <Link to="/">
-          <img src="/Logos/compact_light.svg" alt="Jokes For" className="h-9" />
+          <img src="/Logos/compact_light.svg" alt="JokesFor" className="h-9" />
         </Link>
         <Button variant="pill" size="sm" disabled={!canSubmit} onClick={() => setSubmitted(true)}>
           <Sparkles className="size-4 mr-1.5" /> Submit for Review
