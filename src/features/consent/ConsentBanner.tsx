@@ -92,7 +92,9 @@ export function ConsentBanner() {
         alignItems: 'center',
         gap: isMobile ? 10 : 12,
         justifyContent: 'space-between',
-        fontSize: isMobile ? 13 : 14,
+        // 14px is the floor for dense copy (standard 3.1); the phone banner stays
+        // compact through its shorter sentence and padding, not smaller text.
+        fontSize: 14,
         lineHeight: 1.4,
       }}
     >

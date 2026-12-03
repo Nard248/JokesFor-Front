@@ -81,6 +81,8 @@ describe('ConsentBanner compact phone layout', () => {
     const banner = screen.getByRole('region', { name: 'Cookie consent' })
     expect(banner.style.flexWrap).not.toBe('wrap')
     expect(banner.style.padding).toBe('10px 16px')
+    // MOB-007: compact, but never below the 14px copy floor (standard 3.1).
+    expect(banner.style.fontSize).toBe('14px')
     for (const name of ['Reject', 'Accept']) {
       expect(screen.getByRole('button', { name }).style.minHeight).toBe('44px')
     }
