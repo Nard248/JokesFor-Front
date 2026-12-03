@@ -119,7 +119,6 @@ export function FlowPage() {
         <StepVibes
           catalog={vibesCatalog}
           vibes={vibes}
-          error={vibesError}
           compact={isMobile}
           onToggle={(id) =>
             setPickedVibes((prev) => {
@@ -145,8 +144,28 @@ export function FlowPage() {
           padding: isMobile ? `12px ${sidePad}px calc(12px + env(safe-area-inset-bottom))` : `22px ${sidePad}px`,
           borderTop: '1px solid var(--color-border-light)',
           background: '#fff',
+          flexWrap: 'wrap',
         }}
       >
+        {/* The save error sits in the sticky footer, next to Continue, so it is
+            in view on a phone instead of below the fold under the footer. */}
+        {vibesError && (
+          <div
+            role="alert"
+            data-testid="flow-error"
+            style={{
+              flexBasis: '100%',
+              padding: 12,
+              borderRadius: 12,
+              background: 'rgba(214, 67, 43, 0.08)',
+              border: '1px solid rgba(214, 67, 43, 0.2)',
+              color: '#A02B16',
+              fontSize: 14,
+            }}
+          >
+            {vibesError}
+          </div>
+        )}
         {!isMobile && (
           <span style={{ fontSize: 14, color: 'var(--color-text-muted)' }}>Optional — you can skip this.</span>
         )}
@@ -186,13 +205,11 @@ export function FlowPage() {
 function StepVibes({
   catalog,
   vibes,
-  error,
   compact,
   onToggle,
 }: {
   catalog: Vibe[] | undefined
   vibes: Set<string>
-  error: string | null
   compact: boolean
   onToggle: (slug: string) => void
 }) {
@@ -295,22 +312,6 @@ function StepVibes({
                 </button>
               )
             })}
-          </div>
-        )}
-        {error && (
-          <div
-            role="alert"
-            style={{
-              marginTop: 16,
-              padding: 12,
-              borderRadius: 12,
-              background: 'rgba(214, 67, 43, 0.08)',
-              border: '1px solid rgba(214, 67, 43, 0.2)',
-              color: '#A02B16',
-              fontSize: 14,
-            }}
-          >
-            {error}
           </div>
         )}
         <div style={{ marginTop: compact ? 16 : 24, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>

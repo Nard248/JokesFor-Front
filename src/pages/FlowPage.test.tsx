@@ -138,6 +138,8 @@ describe('FlowPage — single optional screen (D-07)', () => {
     act(() => opts.onError(new Error('boom')))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(/could not save your vibes/i)
+    // In the sticky footer next to Continue, so it is visible on a phone.
+    expect(alert.closest('footer')).not.toBeNull()
     expect(mutatePrefs).not.toHaveBeenCalled()
     expect(screen.queryByText('canvas page')).not.toBeInTheDocument()
   })
