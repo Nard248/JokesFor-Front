@@ -23,6 +23,8 @@ import { trackReveal, type TelemetrySource } from '@/lib/telemetry'
 import { dailyResetLocalLabel } from '@/lib/dailyReset'
 import type { ReactionSlug } from '@/lib/api'
 import { Seo, jokeJsonLd, jokeShareUrl, truncate } from '@/lib/seo'
+import { retryOnceUnlessTimeout } from '@/lib/query-client'
+import { useAfterDelay } from '@/hooks/useAfterDelay'
 
 /** Map the URL ?source= (JokeSource) onto the telemetry source vocabulary. */
 function telemetrySourceFor(source: JokeSource): TelemetrySource {
@@ -97,9 +99,12 @@ export function JokeDetailPage() {
     queryKey: ['joke', jokeId, source],
     queryFn: () => jokeDetailApi.get(jokeId, source).then((r) => r.data),
     enabled: validId,
-    // A missing joke stays missing: answer at once instead of retrying.
-    retry: (failureCount, err) => !isUnavailableError(err) && failureCount < 1,
+    // A missing joke stays missing, and a timed-out one already waited 15 s:
+    // answer at once instead of retrying (PERF-004).
+    retry: (failureCount, err) => !isUnavailableError(err) && retryOnceUnlessTimeout(failureCount, err),
   })
+  // Past 8 s, say so and offer a way out instead of a silent skeleton (3.4).
+  const slow = useAfterDelay(validId && !joke && !isError, 8000)
 
   // The detail view normally shows the punchline, so loading it IS the reveal.
   // Deduped per session by the telemetry client. A LOCKED joke (server-stripped
@@ -154,7 +159,28 @@ export function JokeDetailPage() {
           canonicalPath={`/jokes/${id ?? ''}`}
         />
         <FlowAppShell active="today">
-          <div style={{ padding: '40px 0' }}>
+          <div style={{ padding: '40px 0' }} aria-busy="true">
+            <span className="sr-only" role="status">{slow ? '' : 'Loading the joke…'}</span>
+            {slow && (
+              <div
+                role="status"
+                data-testid="detail-slow"
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: 12,
+                  marginBottom: 16,
+                  fontSize: 15,
+                  color: 'var(--color-text-secondary)',
+                }}
+              >
+                <span>Still loading — this is taking longer than usual.</span>
+                <Link to="/explore" className="btn-flow-ghost" style={{ height: 44, textDecoration: 'none' }}>
+                  Cancel and explore jokes
+                </Link>
+              </div>
+            )}
             <DetailSkeleton />
           </div>
         </FlowAppShell>

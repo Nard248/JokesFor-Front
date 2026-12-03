@@ -3,7 +3,7 @@
  */
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { HelmetProvider } from 'react-helmet-async'
@@ -212,6 +212,27 @@ describe('JokeDetailPage — unavailable and failed loads (UXR-017 / PERF-004)',
     getJokeMock.mockResolvedValue({ data: JOKE })
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('Why did the scarecrow win an award?')).toBeInTheDocument()
+  })
+
+  it('a timed-out request is not retried: the error shows after one 15 s wait, not two (PERF-004)', async () => {
+    getJokeMock.mockRejectedValue({ code: 'ECONNABORTED', message: 'timeout of 15000ms exceeded' })
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: "We couldn't load this joke" })).toBeInTheDocument()
+    expect(getJokeMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('after 8 s of loading says so and offers a way out (3.4, PERF-004)', () => {
+    vi.useFakeTimers()
+    try {
+      getJokeMock.mockReturnValue(new Promise(() => {}))
+      renderPage()
+      expect(screen.queryByTestId('detail-slow')).toBeNull()
+      act(() => { vi.advanceTimersByTime(8000) })
+      expect(screen.getByTestId('detail-slow').textContent).toMatch(/taking longer than usual/)
+      expect(screen.getByRole('link', { name: 'Cancel and explore jokes' }).getAttribute('href')).toBe('/explore')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('shows the skeleton only while loading', async () => {
