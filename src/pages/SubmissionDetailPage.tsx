@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Seo } from '@/lib/seo'
+import { ageRatingLabel } from '@/lib/taxonomy'
 import { useParams, useNavigate, Link } from 'react-router'
 import { ArrowLeft, Plus } from 'lucide-react'
 import { FlowAppShell } from '@/components/FlowAppShell'
@@ -51,8 +52,10 @@ export function SubmissionDetailPage() {
   const themeLabel = (slug: string) => contextTags?.find((t) => t.slug === slug)?.name ?? slug
   // Read once per visit: whether the appeal window is still open.
   const [openedAt] = useState(() => Date.now())
-  const ageRatingLabel = draft?.ageRating
-    ? ageRatings?.find((r) => r.slug === draft.ageRating)?.name ?? draft.ageRating
+  // The editor's words for the rating ("Everyone", "Teens 13+", "Adults 18+"),
+  // not the server's catalogue names ("Family-friendly"), so one rating has one name.
+  const ageRatingText = draft?.ageRating
+    ? ageRatingLabel(draft.ageRating, ageRatings?.find((r) => r.slug === draft.ageRating)?.name)
     : null
 
   // Spec §12.1: drafts are edited, not viewed — redirect to the editor.
@@ -243,7 +246,7 @@ export function SubmissionDetailPage() {
                         color: '#52525B',
                       }}
                     >
-                      {ageRatingLabel}
+                      {ageRatingText}
                     </span>
                   )}
                 </div>

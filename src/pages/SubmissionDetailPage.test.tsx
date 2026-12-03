@@ -325,6 +325,18 @@ describe('SubmissionDetailPage', () => {
       expect(screen.queryByText('tech')).not.toBeInTheDocument()
     })
 
+    it('names the rating as the editor does: family-friendly reads "Everyone" (UXC-017)', () => {
+      mockUseDraft.mockReturnValue({
+        data: baseDraft({ ageRating: 'family-friendly' }),
+        isLoading: false,
+        isError: false,
+      })
+      const Wrapper = makeWrapper()
+      render(<SubmissionDetailPage />, { wrapper: Wrapper })
+      expect(screen.getByText('Everyone')).toBeInTheDocument()
+      expect(screen.queryByText('Family-friendly')).not.toBeInTheDocument()
+    })
+
     it('shows the age-rating name, not its slug', () => {
       const Wrapper = makeWrapper()
       render(<SubmissionDetailPage />, { wrapper: Wrapper })

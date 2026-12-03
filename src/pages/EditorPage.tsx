@@ -257,7 +257,7 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
         leavingRef.current = true
         setShowSubmit(false)
         toast({
-          message: "Sent for review. We'll email you when a moderator acts.",
+          message: "Sent for review. We'll notify you once it's reviewed.",
           variant: 'success',
         })
         navigate('/create')
