@@ -58,10 +58,9 @@ const NAV_ITEMS: ReadonlyArray<readonly [FlowNavKey, string, string]> = [
   ['search', 'Search', '/search'],
   ['trending', 'Trending', '/trending'],
   ['daily', 'Daily', '/daily'],
-  // No Favorites item: nothing in the app adds a favourite (Save goes to the
-  // Library), so it was a permanently empty destination. /favorites still
-  // resolves and lights Library.
-  ['library', 'Library', '/library'],
+  // "Saved" (D-05): the one destination for the one verb, Save. The route
+  // stays /library. No Favorites item: /favorites redirects here.
+  ['library', 'Saved', '/library'],
 ]
 /** Creator Studio — shown to signed-in accounts (anyone can start creating). */
 const STUDIO_ITEM: readonly [FlowNavKey, string, string] = ['studio', 'Studio', '/create']
@@ -85,7 +84,7 @@ const BOTTOM_TABS_BASE: ReadonlyArray<BottomTab> = [
   { key: 'today', label: 'Today', to: '/flow-canvas', Icon: Home },
   { key: 'explore', label: 'Explore', to: '/explore', Icon: Compass },
   { key: 'search', label: 'Search', to: '/search', Icon: Search },
-  { key: 'library', label: 'Library', to: '/library', Icon: Bookmark },
+  { key: 'library', label: 'Saved', to: '/library', Icon: Bookmark },
 ]
 const PROFILE_TAB: BottomTab = { key: 'profile', label: 'Profile', to: '/profile', Icon: User }
 const SIGNIN_TAB: BottomTab = { key: 'signin', label: 'Sign in', to: '/login', Icon: LogIn }

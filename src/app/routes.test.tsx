@@ -211,6 +211,11 @@ vi.mock('@/components/Layout', () => ({
   Layout: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
 
+// This file covers the reader-collections routes with the flag ON (the table
+// the flag restores); routeRedirects.test.tsx covers the shipped flag-off
+// redirects to /library (D-05).
+vi.mock('@/lib/features', () => ({ FEATURES: { readerCollections: true } }))
+
 import { routes } from './routeConfig'
 
 function renderAt(path: string) {
@@ -284,7 +289,7 @@ describe('create routes', () => {
   })
 })
 
-describe('collections routes', () => {
+describe('collections routes (FEATURES.readerCollections on)', () => {
   it('/collections renders CollectionsPage', async () => {
     renderAt('/collections')
     expect(await screen.findByTestId('page-collections')).toBeInTheDocument()

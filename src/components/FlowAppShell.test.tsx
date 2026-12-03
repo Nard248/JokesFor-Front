@@ -10,7 +10,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render as rtlRender, screen, fireEvent } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactElement, ReactNode } from 'react'
 
@@ -123,7 +123,7 @@ describe('FlowAppShell', () => {
     expect(screen.getByRole('link', { name: 'Daily' }).getAttribute('href')).toBe('/daily')
     // Existing entries still present.
     expect(screen.getByRole('link', { name: 'Explore' }).getAttribute('href')).toBe('/explore')
-    expect(screen.getByRole('link', { name: 'Library' }).getAttribute('href')).toBe('/library')
+    expect(screen.getByRole('link', { name: 'Saved' }).getAttribute('href')).toBe('/library')
   })
 
   it('has no Favorites nav item (Save goes to the Library; Favorites was a permanent dead end)', () => {
@@ -258,7 +258,7 @@ describe('FlowAppShell — responsive navigation', () => {
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Trending' })).toBeNull()
     // Primary destinations are present as bottom-tab links.
-    for (const name of ['Today', 'Explore', 'Search', 'Library', 'Profile']) {
+    for (const name of ['Today', 'Explore', 'Search', 'Saved', 'Profile']) {
       expect(screen.getByRole('link', { name })).toBeInTheDocument()
     }
   })
@@ -350,7 +350,7 @@ describe('FlowAppShell — one active nav item, derived from the path', () => {
   it.each([
     ['/jokes/1?source=explore', 'Explore'],
     ['/jokes/1?source=search', 'Search'],
-    ['/jokes/1?source=saved', 'Library'],
+    ['/jokes/1?source=saved', 'Saved'],
   ])('mobile %s maps to %s (not Today)', (path, label) => {
     setMobile()
     renderPath(path, { active: 'today' })
@@ -369,9 +369,9 @@ describe('FlowAppShell — one active nav item, derived from the path', () => {
     ['/flow-canvas', 'Today'],
     ['/explore', 'Explore'],
     ['/search', 'Search'],
-    ['/library', 'Library'],
-    ['/collections/4', 'Library'],
-    ['/favorites', 'Library'],
+    ['/library', 'Saved'],
+    ['/collections/4', 'Saved'],
+    ['/favorites', 'Saved'],
   ])('mobile %s maps to %s', (path, label) => {
     setMobile()
     renderPath(path)
@@ -383,7 +383,7 @@ describe('FlowAppShell — one active nav item, derived from the path', () => {
     ['/create/insights', 'Studio'],
     ['/explore', 'Explore'],
     ['/communities/work', 'Communities'],
-    ['/library', 'Library'],
+    ['/library', 'Saved'],
     ['/jokes/1?source=explore', 'Explore'],
   ])('desktop %s: exactly one current item, %s', (path, label) => {
     setDesktop()
@@ -475,7 +475,7 @@ describe('FlowAppShell — narrow desktop/tablet nav folds into More (no wrapped
       setSize()
       renderAt('/explore')
       expect(main().style.flexWrap).toBe('nowrap')
-      for (const name of ['Today', 'Explore', 'Search', 'Library', 'Studio']) {
+      for (const name of ['Today', 'Explore', 'Search', 'Saved', 'Studio']) {
         expect(screen.getByRole('link', { name })).toBeInTheDocument()
       }
       for (const name of ['Communities', 'Trending', 'Daily']) {
@@ -611,4 +611,38 @@ describe('FlowAppShell — account pages mark the avatar as the current area (ta
     const avatar = await screen.findByRole('button', { name: 'Account menu' })
     expect(avatar).not.toHaveAttribute('data-current')
   })
+})
+
+describe('FlowAppShell — "Saved" destination (D-05)', () => {
+  function LocationProbe() {
+    const { pathname, search } = useLocation()
+    return <div data-testid="location">{pathname + search}</div>
+  }
+  function renderAt(path: string, isAuthenticated = true) {
+    mockUseAuth.mockReturnValue({
+      user: isAuthenticated ? { first_name: 'Test', username: 'testuser', email: 'test@example.com' } : null,
+      isAuthenticated,
+      isLoading: false,
+    })
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <FlowAppShell>
+          <div>content</div>
+        </FlowAppShell>
+        <LocationProbe />
+      </MemoryRouter>,
+    )
+  }
+
+  it.each([
+    ['desktop', setDesktop],
+    ['mobile', setMobile],
+  ])('%s: the save destination is labelled "Saved" and there is no Favorites or Library item', (_, setSize) => {
+    setSize()
+    renderAt('/explore')
+    expect(screen.getByRole('link', { name: 'Saved' }).getAttribute('href')).toBe('/library')
+    expect(screen.queryByRole('link', { name: 'Favorites' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Library' })).toBeNull()
+  })
+
 })

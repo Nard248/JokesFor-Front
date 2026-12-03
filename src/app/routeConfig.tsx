@@ -15,6 +15,7 @@ import { LandingPage } from '@/pages/LandingPage'
 import { ExplorePage } from '@/pages/ExplorePage'
 import { JokeDetailPage } from '@/pages/JokeDetailPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+import { FEATURES } from '@/lib/features'
 
 // Every other page is code-split with react-router's route `lazy`. The router
 // keeps the current page on screen while the chunk loads, and a failed chunk
@@ -33,6 +34,21 @@ function page<M>(
     return { Component: Page }
   }
 }
+
+// Reader Collections and Favorites (D-05): one verb "Save", one destination
+// "Saved" (/library). While FEATURES.readerCollections is off, the old
+// destinations redirect there instead of rendering empty dead ends.
+const readerCollectionRoutes: RouteObject[] = FEATURES.readerCollections
+  ? [
+      { path: '/favorites', lazy: page(() => import('@/pages/FavoritesPage'), (m) => m.FavoritesPage, 'protected') },
+      { path: '/collections', lazy: page(() => import('@/pages/CollectionsPage'), (m) => m.CollectionsPage, 'protected') },
+      { path: '/collections/:id', lazy: page(() => import('@/pages/CollectionDetailPage'), (m) => m.CollectionDetailPage, 'protected') },
+    ]
+  : [
+      { path: '/favorites', element: <Navigate to="/library" replace /> },
+      { path: '/collections', element: <Navigate to="/library" replace /> },
+      { path: '/collections/:id', element: <Navigate to="/library" replace /> },
+    ]
 
 export const routes: RouteObject[] = [
   // ─────────────────────────────────────────────────────────────────────
@@ -59,14 +75,12 @@ export const routes: RouteObject[] = [
   { path: '/communities/:slug', lazy: page(() => import('@/pages/CommunitiesPage'), (m) => m.CommunitiesPage) },
 
   // Authenticated
-  { path: '/favorites', lazy: page(() => import('@/pages/FavoritesPage'), (m) => m.FavoritesPage, 'protected') },
   { path: '/profile', lazy: page(() => import('@/pages/ProfilePage'), (m) => m.ProfilePage, 'protected') },
   { path: '/settings', lazy: page(() => import('@/pages/SettingsPage'), (m) => m.SettingsPage, 'protected') },
   { path: '/settings/billing', lazy: page(() => import('@/pages/BillingPage'), (m) => m.BillingPage, 'protected') },
 
-  // Collections — hub + per-collection detail (lists that collection's saves)
-  { path: '/collections', lazy: page(() => import('@/pages/CollectionsPage'), (m) => m.CollectionsPage, 'protected') },
-  { path: '/collections/:id', lazy: page(() => import('@/pages/CollectionDetailPage'), (m) => m.CollectionDetailPage, 'protected') },
+  // Favorites + Collections hub/detail, or redirects to Saved (flag above).
+  ...readerCollectionRoutes,
 
   // Content creation — /create/* (specific paths before :draftId wildcard)
   { path: '/create', lazy: page(() => import('@/pages/CreatorHubPage'), (m) => m.CreatorHubPage, 'protected') },
