@@ -74,12 +74,12 @@ export function PublicIdentityEditor() {
   const previewHandle = cleanHandle ? `@${cleanHandle}` : identity?.username || '@you'
 
   if (isLoading) {
-    return <div style={{ fontSize: 13, color: '#6B7280' }}>Loading your public identity…</div>
+    return <div style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>Loading your public identity…</div>
   }
 
   return (
     <div>
-      <div style={{ fontSize: 12, color: '#6B7280', marginBottom: 12 }}>
+      <div style={{ fontSize: 14, color: 'var(--color-text-secondary)', marginBottom: 12 }}>
         How you appear on your creator profile and follower lists. Your email is never shown publicly.
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
@@ -112,18 +112,18 @@ export function PublicIdentityEditor() {
         </label>
       </div>
 
-      <div style={{ marginTop: 8, fontSize: 12, color: '#6B7280' }}>
+      <div style={{ marginTop: 8, fontSize: 14, color: 'var(--color-text-secondary)' }}>
         Preview: <strong data-testid="identity-preview">{previewHandle}</strong>
         <span style={{ marginLeft: 6 }}>· lowercase letters, numbers, underscore (3–30 chars)</span>
       </div>
 
       {(localError || update.isError) && (
-        <div id={errorId} data-testid="identity-error" role="alert" style={{ marginTop: 10, fontSize: 13, color: 'var(--color-danger)' }}>
+        <div id={errorId} data-testid="identity-error" role="alert" style={{ marginTop: 10, fontSize: 14, color: 'var(--color-danger)' }}>
           {localError ?? extractError(update.error)}
         </div>
       )}
       {update.isSuccess && !dirty && !localError && (
-        <div data-testid="identity-success" style={{ marginTop: 10, fontSize: 13, color: '#15803D' }}>
+        <div data-testid="identity-success" style={{ marginTop: 10, fontSize: 14, color: '#15803D' }}>
           Saved.
         </div>
       )}
