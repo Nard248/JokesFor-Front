@@ -142,6 +142,20 @@ describe('Creator Studio · Communities', () => {
     expect(screen.queryByTestId('community-summary')).toBeNull()
   })
 
+  it('never asks a free creator for community reach', async () => {
+    plan = FREE
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Community audience is part of Creator Pro' })).toBeInTheDocument()
+    expect(get).not.toHaveBeenCalledWith('/creators/me/communities/')
+  })
+
+  it('shows the loading skeleton while the plan is unknown, without asking', () => {
+    plan = { ...FREE, isLoading: true }
+    renderPage()
+    expect(screen.getByTestId('communities-loading')).toBeInTheDocument()
+    expect(get).not.toHaveBeenCalled()
+  })
+
   it('keeps the summary a valid definition list (only dt and dd inside its groups)', async () => {
     renderPage()
     const summary = await screen.findByTestId('community-summary')

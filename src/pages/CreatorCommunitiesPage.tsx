@@ -216,24 +216,31 @@ function NotCreatorYet() {
   )
 }
 
+function CommunitiesProGate() {
+  return (
+    <CreatorProGate
+      feature="Community audience"
+      description="See which self-forming communities your readers belong to, and where your next joke could find an audience."
+      unlocks={COMMUNITY_UNLOCKS}
+    />
+  )
+}
+
 function CommunitiesBody() {
   const plan = useCreatorPlan()
-  const { data, isLoading, isError, error, refetch } = useCreatorCommunityReach()
+  // Ask only once the plan says community insights are unlocked, so a free
+  // creator's visit logs no 403 (SWARM-031). If entitlements fail, the server
+  // decides.
+  const planLocked = !plan.isLoading && !plan.isError && !plan.features.creator_community_insights
+  const { data, isLoading, isError, error, refetch } = useCreatorCommunityReach(!plan.isLoading && !planLocked)
 
-  if (isLoading) return <LoadingState />
+  if (plan.isLoading || isLoading) return <LoadingState />
+
+  if (planLocked) return <CommunitiesProGate />
 
   if (isError && httpStatus(error) === 403) {
     // The server is authoritative; the plan only decides which explanation fits.
-    if (plan.isLoading) return <LoadingState />
-    if (!plan.features.creator_community_insights) {
-      return (
-        <CreatorProGate
-          feature="Community audience"
-          description="See which self-forming communities your readers belong to, and where your next joke could find an audience."
-          unlocks={COMMUNITY_UNLOCKS}
-        />
-      )
-    }
+    if (!plan.features.creator_community_insights) return <CommunitiesProGate />
     return <NotCreatorYet />
   }
 

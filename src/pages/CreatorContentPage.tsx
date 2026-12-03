@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Download, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { CREATOR_PRO_BILLING_PATH, CreatorProGate, CreatorStudioLayout } from '@/features/creator-studio'
+import { CREATOR_PRO_BILLING_PATH, CreatorProGate, CreatorStudioLayout, useCreatorPlan } from '@/features/creator-studio'
 import { useFormats, useLanguages, useContextTags, useTones } from '@/features/create/queries'
 import {
   useCreatorContent, useExportCreatorContent, contentStatus, contentDemoMode, contentErrorMessage,
@@ -58,14 +58,18 @@ export function CreatorContentPage() {
   const [draft, setDraft] = useState<ContentFilters>(defaults)
   const [filters, setFilters] = useState<ContentFilters>(defaults)
   const [page, setPage] = useState(1)
-  const query = useCreatorContent(filters, page)
+  const plan = useCreatorPlan()
+  // Ask only once the plan says the workbench is unlocked, so a free creator's
+  // visit logs no 403 (SWARM-031). If entitlements fail, the server decides.
+  const planLocked = !plan.isLoading && !plan.isError && !plan.features.creator_content_explorer
+  const query = useCreatorContent(filters, page, !plan.isLoading && !planLocked)
   const download = useExportCreatorContent()
   const [exportError, setExportError] = useState('')
   const formats = useFormats()
   const languages = useLanguages()
   const themes = useContextTags()
   const categories = useTones()
-  const denied = contentStatus(query.error) === 403
+  const denied = planLocked || contentStatus(query.error) === 403
   const demo = contentDemoMode()
   const data = query.data
   const setField = (key: keyof ContentFilters, value: string) => setDraft((current) => ({ ...current, [key]: value || undefined }))
@@ -95,7 +99,7 @@ export function CreatorContentPage() {
       title="Content"
       subtitle="Explore your published jokes, compare recorded activity and find gaps in their discovery metadata."
     >
-      {demo ? <div style={cardStyle}>Connect to JokesFor to view your creator content. Demo metrics are not available for this workbench.</div> : denied ? (
+      {demo ? <div style={cardStyle}>Connect to JokesFor to view your creator content. Demo metrics are not available for this workbench.</div> : plan.isLoading ? <p role="status">Loading your content…</p> : denied ? (
         <CreatorProGate
           feature="Content workbench"
           description="Filter, sort and compare every joke you have published, and see which ones are missing the metadata readers use to find them."

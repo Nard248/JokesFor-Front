@@ -8,7 +8,11 @@ import { useAuthStore } from '@/features/auth/store'
 import { CreatorContentPage } from './CreatorContentPage'
 
 vi.mock('@/components/FlowAppShell', () => ({ FlowAppShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }))
-const plan = { isPro: false, features: { creator_content_explorer: false, creator_exports: false, creator_community_insights: false }, isLoading: false, isError: false }
+const FREE = { isPro: false, features: { creator_content_explorer: false, creator_exports: false, creator_community_insights: false }, isLoading: false, isError: false }
+const PRO = { isPro: true, features: { creator_content_explorer: true, creator_exports: true, creator_community_insights: true }, isLoading: false, isError: false }
+// The workbench is asked for only once the plan unlocks it (SWARM-031), so the
+// server-contract tests below run as a Creator Pro account.
+let plan = PRO
 vi.mock('@/features/creator-studio/useCreatorPlan', () => ({ useCreatorPlan: () => plan }))
 vi.mock('@/features/create/queries', () => ({
   useFormats: () => ({ data: [{ slug: 'oneliner', name: 'One-liner' }] }),
@@ -32,6 +36,7 @@ const renderPage = () => render(<QueryClientProvider client={new QueryClient({ d
 beforeEach(() => {
   vi.stubEnv('VITE_API_URL', 'https://example.test/api/v1')
   vi.stubEnv('VITE_USE_MOCKS', 'false')
+  plan = PRO
   useAuthStore.getState().setAuth({ pk: 1, username: 'creator', email: '', first_name: '', last_name: '' }, 'token')
   get = vi.spyOn(api, 'get').mockResolvedValue({ data: response })
 })
@@ -126,5 +131,23 @@ describe('Creator content workbench', () => {
     await screen.findByText('Coffee for the compiler.')
     fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Narrow the filters to export at most 1000 jokes.')
+  })
+  it('never asks a free creator for the workbench and shows the Creator Pro gate', async () => {
+    plan = FREE
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Content workbench is part of Creator Pro' })).toBeInTheDocument()
+    expect(get).not.toHaveBeenCalledWith('/creators/me/content/', expect.anything())
+    expect(screen.queryByRole('button', { name: 'Apply filters' })).not.toBeInTheDocument()
+  })
+  it('waits for the plan before asking for content', () => {
+    plan = { ...FREE, isLoading: true }
+    renderPage()
+    expect(screen.getByRole('status')).toHaveTextContent('Loading your content')
+    expect(get).not.toHaveBeenCalledWith('/creators/me/content/', expect.anything())
+  })
+  it('lets the server decide when entitlements fail to load', async () => {
+    plan = { ...FREE, isError: true }
+    renderPage()
+    expect(await screen.findByText('Coffee for the compiler.')).toBeInTheDocument()
   })
 })

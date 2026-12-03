@@ -43,14 +43,14 @@ export interface CreatorContentPageData {
 }
 export const contentDemoMode = () => !import.meta.env.VITE_API_URL || import.meta.env.VITE_USE_MOCKS === 'true'
 export const contentStatus = (error: unknown) => (error as { response?: { status?: number } })?.response?.status
-export function useCreatorContent(filters: ContentFilters, page: number) {
+export function useCreatorContent(filters: ContentFilters, page: number, enabled = true) {
   const owner = useAuthStore((state) => state.isAuthenticated ? state.user?.pk : undefined)
   return useQuery({
     queryKey: ['creator-content', owner, filters, page],
     queryFn: async ({ signal }) => (await api.get<CreatorContentPageData>('/creators/me/content/', {
       params: { ...filters, page_size: 25, page }, signal,
     })).data,
-    enabled: owner !== undefined && !contentDemoMode(),
+    enabled: enabled && owner !== undefined && !contentDemoMode(),
     staleTime: 60_000,
     retry: (count, error) => ![400, 401, 403, 404].includes(contentStatus(error) ?? 0) && count < 1,
   })
