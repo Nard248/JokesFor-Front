@@ -19,6 +19,7 @@ vi.mock('@/features/communities/api', () => ({ refreshCommunitiesAfterSignal: vi
 
 import {
   useSavedJokeIndex,
+  useSavedJokePages,
   useSavedJokeFor,
   useSaveJoke,
   useUnsaveJoke,
@@ -155,5 +156,28 @@ describe('useUnsaveJoke', () => {
     await waitFor(() => expect(onError).toHaveBeenCalled())
     expect(qc.getQueryData(savedJokeKeys.index())).toEqual({ 42: 6 })
     expect(qc.getQueryData(savedJokeKeys.forJoke(42))).toBe(6)
+  })
+})
+
+describe('useSavedJokePages (the Saved page)', () => {
+  it('asks for 100 saves per page and loads the next page on demand', async () => {
+    http.get
+      .mockResolvedValueOnce({ data: { count: 101, next: 'http://api.test/api/v1/saved-jokes/?page=2', previous: null, results: [row(1, 10)] } })
+      .mockResolvedValueOnce({ data: { count: 101, next: null, previous: null, results: [row(2, 20)] } })
+    const { wrapper } = setup()
+    const { result } = renderHook(() => useSavedJokePages(true), { wrapper })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(http.get).toHaveBeenCalledWith('/saved-jokes/', { params: { page: 1, page_size: 100 } })
+    expect(result.current.hasNextPage).toBe(true)
+    await act(() => result.current.fetchNextPage())
+    expect(http.get).toHaveBeenLastCalledWith('/saved-jokes/', { params: { page: 2, page_size: 100 } })
+    await waitFor(() => expect(result.current.data?.pages.flatMap((p) => p.results).map((r) => r.id)).toEqual([1, 2]))
+    expect(result.current.hasNextPage).toBe(false)
+  })
+
+  it('sends nothing when signed out', () => {
+    const { wrapper } = setup()
+    renderHook(() => useSavedJokePages(false), { wrapper })
+    expect(http.get).not.toHaveBeenCalled()
   })
 })

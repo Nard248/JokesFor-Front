@@ -1,5 +1,5 @@
 import { refreshCommunitiesAfterSignal } from '@/features/communities/api'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { savedJokesAdapter } from '@/lib/api-adapter'
 import { api } from '@/lib/axios'
 import type { PaginatedResponse, SavedJoke } from '@/lib/api'
@@ -10,6 +10,8 @@ import { collectionKeys } from '@/features/collections'
 export const savedJokeKeys = {
   all: ['saved-jokes'] as const,
   list: () => [...savedJokeKeys.all, 'list'] as const,
+  /** The Saved page: every save, 100 per page, with Load more. */
+  pages: () => [...savedJokeKeys.all, 'pages'] as const,
   /** joke id -> saved-row id for the reader's most recent saves (cards). */
   index: () => [...savedJokeKeys.all, 'index'] as const,
   /** Saved-row id for one joke, or null (joke detail). */
@@ -86,6 +88,30 @@ export function useSavedJokes() {
   return useQuery({
     queryKey: savedJokeKeys.list(),
     queryFn: () => savedJokesAdapter.list(),
+    staleTime: 1000 * 60 * 5,
+  })
+}
+
+/** Page size for the Saved page (the API caps page_size at 100; an API that
+ *  ignores it pages by its default and Load more still walks `next`). */
+export const SAVED_PAGE_SIZE = 100
+
+/**
+ * Every save for the Saved page, paged. Off while signed out, so an anonymous
+ * visitor never sends a request that can only 401.
+ */
+export function useSavedJokePages(enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: savedJokeKeys.pages(),
+    queryFn: ({ pageParam }): Promise<PaginatedResponse<SavedJoke>> =>
+      mocksEnabled()
+        ? savedJokesAdapter.list()
+        : api
+            .get<PaginatedResponse<SavedJoke>>('/saved-jokes/', { params: { page: pageParam, page_size: SAVED_PAGE_SIZE } })
+            .then((r) => r.data),
+    initialPageParam: 1,
+    getNextPageParam: (last, all) => (last.next ? all.length + 1 : undefined),
+    enabled,
     staleTime: 1000 * 60 * 5,
   })
 }
