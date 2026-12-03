@@ -51,6 +51,7 @@ vi.mock('@/features/create/queries', () => ({
 }))
 
 import { ExplorePage } from './ExplorePage'
+import { jokesApi } from '@/lib/api'
 
 function makeJoke(id: number): Joke {
   return {
@@ -75,7 +76,13 @@ function page(jokes: Joke[]): PaginatedResponse<Joke> {
 }
 
 function LocationState() {
-  return <output data-testid="explore-url">{useLocation().search}</output>
+  const location = useLocation()
+  return (
+    <>
+      <output data-testid="explore-url">{location.search}</output>
+      <output data-testid="explore-path">{location.pathname}</output>
+    </>
+  )
 }
 
 function renderPage(path = '/explore') {
@@ -240,6 +247,15 @@ describe('ExplorePage — real backend search', () => {
     mockUseJokeSearch.mockReturnValue({ data: page([]), isLoading: false, isError: false })
     renderPage()
     expect(screen.getByText(/No jokes match/)).toBeDefined()
+  })
+
+  it('the empty state "Surprise me" opens a random joke (was a dead button)', async () => {
+    mockUseJokeSearch.mockReturnValue({ data: page([]), isLoading: false, isError: false })
+    const spy = vi.spyOn(jokesApi, 'getRandom').mockResolvedValue({ data: { id: 4242 } } as never)
+    renderPage('/explore?tones=dad')
+    fireEvent.click(screen.getByRole('button', { name: /Surprise me/ }))
+    await waitFor(() => expect(screen.getByTestId('explore-path')).toHaveTextContent('/jokes/4242'))
+    expect(spy).toHaveBeenCalled()
   })
 
   it.each(['Clear all', 'Clear filters'])('%s clears locale and category filters, including URL and saved preferences', (action) => {

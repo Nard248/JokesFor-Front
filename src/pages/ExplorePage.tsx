@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Search as SearchIcon, Check, Dice5, Users } from 'lucide-react'
 import { FlowJokeCard } from '@/components/FlowJokeCard'
 import { jokeToFlowData } from '@/components/flowJokeData'
@@ -14,6 +14,7 @@ import { useFormats } from '@/features/create/queries'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Seo } from '@/lib/seo'
+import { jokesApi } from '@/lib/api'
 
 /**
  * Explore — three-axis chip-rail filter + format-aware masonry results.
@@ -536,6 +537,22 @@ function ErrorState({ onRetry, retrying }: { onRetry: () => void; retrying: bool
 }
 
 function EmptyState({ onClear }: { onClear: () => void }) {
+  const navigate = useNavigate()
+  const [surprising, setSurprising] = useState(false)
+  // "Surprise me" had no handler (a dead control, 3.5). It now opens a random
+  // joke the server is allowed to serve this reader; if that fails, it clears
+  // the filters so the reader still gets jokes.
+  const surprise = () => {
+    if (surprising) return
+    setSurprising(true)
+    jokesApi
+      .getRandom()
+      .then((r) => navigate(`/jokes/${r.data.id}`))
+      .catch(() => {
+        setSurprising(false)
+        onClear()
+      })
+  }
   return (
     <div
       style={{
@@ -565,8 +582,8 @@ function EmptyState({ onClear }: { onClear: () => void }) {
         <button type="button" onClick={onClear} className="btn-flow-primary" style={{ height: 42 }}>
           Clear filters
         </button>
-        <button type="button" className="btn-flow-ghost" style={{ height: 42 }}>
-          <Dice5 size={14} /> Surprise me
+        <button type="button" className="btn-flow-ghost" style={{ height: 44 }} onClick={surprise} disabled={surprising} aria-busy={surprising || undefined}>
+          <Dice5 size={14} aria-hidden="true" /> Surprise me
         </button>
       </div>
     </div>
