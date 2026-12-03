@@ -162,7 +162,7 @@ export async function loginThroughUi(page: Page, persona: Persona): Promise<void
   await page.goto('/login')
   await declineCookies(page)
 
-  await page.getByRole('textbox', { name: 'you@studio.com' }).fill(persona.email)
+  await page.getByRole('textbox', { name: 'Email', exact: true }).fill(persona.email)
   await page.locator('input[type="password"]').first().fill(persona.password)
   await page.getByRole('button', { name: /Sign in/i }).click()
 
