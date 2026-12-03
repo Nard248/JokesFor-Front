@@ -101,6 +101,8 @@ export function FormatPickerPage() {
               fontWeight: 600,
               fontSize: 14,
               textDecoration: 'none',
+              // 44px like the editor's Back link (was 21px tall, rule 3.2).
+              minHeight: 44,
               marginBottom: 28,
             }}
           >

@@ -79,6 +79,8 @@ describe('FormatPickerPage', () => {
     const backLinks = screen.getAllByRole('link')
     const backLink = backLinks.find((l) => l.getAttribute('href') === '/create')
     expect(backLink).toBeDefined()
+    // A 44px target like the editor's Back link, not a 21px text line (rule 3.2).
+    expect(backLink).toHaveStyle({ minHeight: '44px' })
   })
 
   it('shows skeleton tiles while loading', () => {
