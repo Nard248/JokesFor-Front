@@ -59,7 +59,9 @@ export function DailyJokePage() {
                 {isAuthenticated ? 'One per morning. Fresh. Picked for you.' : 'One per morning. Fresh.'}
               </p>
             </div>
-            <Link
+            {/* Signed out, this page IS Today (the nav's Today points here) and
+                /flow-canvas is a sign-in wall, so the link is for members only. */}
+            {isAuthenticated && <Link
               to="/flow-canvas"
               style={{
                 color: '#6A1CF6',
@@ -73,7 +75,7 @@ export function DailyJokePage() {
               }}
             >
               Back to Today <ArrowRight size={14} />
-            </Link>
+            </Link>}
           </div>
 
           {/* Hero JOTD */}

@@ -162,6 +162,21 @@ describe('DailyJokePage — truthful personalization copy (COPY-003)', () => {
   })
 })
 
+// UXR-009 (r1a v2): signed out, Today is this page; 'Back to Today' led to
+// /flow-canvas, which is a sign-in wall.
+describe('DailyJokePage — Back to Today', () => {
+  it('is not offered to a signed-out reader', () => {
+    mockUseAuth.mockReturnValue({ isAuthenticated: false })
+    renderPage()
+    expect(screen.queryByRole('link', { name: /back to today/i })).toBeNull()
+  })
+
+  it('takes a signed-in reader to their home', () => {
+    renderPage()
+    expect(screen.getByRole('link', { name: /back to today/i })).toHaveAttribute('href', '/flow-canvas')
+  })
+})
+
 describe('DailyJokePage — empty today state (English-only MVP)', () => {
   it('shows neutral copy and an Explore link when no daily joke exists', () => {
     mockUseAuth.mockReturnValue({ isAuthenticated: false })
