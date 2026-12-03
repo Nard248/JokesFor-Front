@@ -303,7 +303,7 @@ function StepVibes({
                     >
                       {v.label}
                     </div>
-                    <div style={{ fontSize: 12, opacity: 0.75, marginTop: 2, overflowWrap: 'anywhere' }}>{v.subtitle}</div>
+                    <div style={{ fontSize: 12, opacity: on ? 1 : 0.75, /* faded swatch text was 4.26–4.33:1 on a selected card */ marginTop: 2, overflowWrap: 'anywhere' }}>{v.subtitle}</div>
                   </div>
                   {on && (
                     <div
