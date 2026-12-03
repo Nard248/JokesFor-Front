@@ -553,3 +553,28 @@ describe('EditorPage — delete names the draft and confirms it (UXC-012)', () =
     expect(await screen.findByRole('dialog')).toHaveTextContent('Untitled one-liner')
   })
 })
+
+describe('EditorPage — a draft that cannot be opened (A11Y-014 r1b)', () => {
+  it('a 404 names the page, has an h1, says why, and is not retried', async () => {
+    const getDraft = vi
+      .spyOn(contentAdapter, 'getDraft')
+      .mockRejectedValue(Object.assign(new Error('Not Found'), { response: { status: 404 } }))
+    // The app's default retry policy (one retry) — the 404 must still be fetched once.
+    const qc = new QueryClient()
+    render(makeDataRouterWrapper('/create/489', qc))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Draft not found' })).toBeInTheDocument()
+    expect(screen.getByText('It may have been deleted, or it belongs to another account.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    await waitFor(() => expect(document.title).toBe('Draft not found · JokesFor'))
+    expect(getDraft).toHaveBeenCalledTimes(1)
+    getDraft.mockRestore()
+  })
+
+  it('a network failure offers Try again', async () => {
+    const getDraft = vi.spyOn(contentAdapter, 'getDraft').mockRejectedValue(new Error('Network Error'))
+    render(makeDataRouterWrapper('/create/489'))
+    expect(await screen.findByRole('heading', { level: 1, name: "Couldn't load this draft" })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    getDraft.mockRestore()
+  })
+})

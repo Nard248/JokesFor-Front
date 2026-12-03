@@ -53,6 +53,7 @@ import { track } from '@/features/create/analytics'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
 import { RETIRED_CONTEXT_TAGS, RETIRED_TONES } from '@/lib/taxonomy'
 import { Seo } from '@/lib/seo'
+import { isClientError } from '@/features/create/queries'
 
 // ── Retired tags (D-09) ──────────────────────────────────────────────────────
 // "Puns" is a category only and "Kid-safe" an age rating only, so those tags
@@ -491,7 +492,7 @@ interface ExistingEditorProps {
 
 function ExistingEditor({ draftId }: ExistingEditorProps) {
   const navigate = useNavigate()
-  const { data: draft, isLoading, isError, isFetchedAfterMount } = useDraft(draftId)
+  const { data: draft, isLoading, isError, isFetchedAfterMount, error, refetch, isFetching } = useDraft(draftId)
   // Saved categories come back as names; the editor needs the catalogue to
   // seed them as slugs, so wait for it (or its failure) before seeding.
   const { data: categoryCatalog = [], isPending: categoriesPending } = useTones()
@@ -524,11 +525,16 @@ function ExistingEditor({ draftId }: ExistingEditorProps) {
   }
 
   if (isError || !draft) {
+    // Say which of the two happened: a 4xx will not change on a retry (the
+    // draft was deleted or is not this account's); anything else may.
+    const notFound = isClientError(error)
     return (
       <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
+        <Seo title={`${notFound ? 'Draft not found' : "Couldn't load draft"} · JokesFor`} canonicalPath={`/create/${draftId}`} />
         <FlowAppShell>
           <div style={{ padding: '40px 0', maxWidth: 720, margin: '0 auto' }}>
             <div
+              role="alert"
               style={{
                 padding: 32,
                 borderRadius: 16,
@@ -537,12 +543,24 @@ function ExistingEditor({ draftId }: ExistingEditorProps) {
                 textAlign: 'center',
               }}
             >
-              <p style={{ color: '#991B1B', fontWeight: 600, marginBottom: 12 }}>
-                Draft not found or failed to load.
+              <h1 style={{ color: '#991B1B', fontWeight: 700, fontSize: 20, margin: '0 0 8px' }}>
+                {notFound ? 'Draft not found' : "Couldn't load this draft"}
+              </h1>
+              <p style={{ color: '#991B1B', fontSize: 16, lineHeight: 1.5, margin: '0 0 12px' }}>
+                {notFound
+                  ? 'It may have been deleted, or it belongs to another account.'
+                  : 'Check your connection and try again.'}
               </p>
-              <Link to="/create" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, color: '#6A1CF6', fontWeight: 600, fontSize: 14 }}>
-                Back to your jokes
-              </Link>
+              <div style={{ display: 'flex', gap: 16, justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap' }}>
+                {!notFound && (
+                  <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()} style={{ minHeight: 44 }}>
+                    Try again
+                  </Button>
+                )}
+                <Link to="/create" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, color: '#6A1CF6', fontWeight: 600, fontSize: 14 }}>
+                  Back to your jokes
+                </Link>
+              </div>
             </div>
           </div>
         </FlowAppShell>
