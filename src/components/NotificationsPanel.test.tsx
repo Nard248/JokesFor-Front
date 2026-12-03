@@ -417,3 +417,69 @@ describe('NotificationsPanel — dismissal', () => {
     }
   })
 })
+
+// C-13 regression: the panel is non-modal, so Tab can leave it. Leaving it for
+// the page must close it (keyboard parity with an outside click); otherwise a
+// later Escape closed an off-focus panel and focus never went back to the bell.
+describe('NotificationsPanel — focus leaving the panel', () => {
+  function setup(bell?: HTMLElement) {
+    const onClose = vi.fn()
+    render(
+      <MemoryRouter>
+        <NotificationsPanel onClose={onClose} returnFocusTo={bell ? { current: bell } : undefined} />
+      </MemoryRouter>,
+    )
+    return { onClose, panel: screen.getByRole('dialog', { name: 'Notifications' }) }
+  }
+
+  it('closes when focus moves to an element on the page behind', () => {
+    const outside = document.createElement('button')
+    document.body.appendChild(outside)
+    try {
+      const { onClose, panel } = setup()
+      fireEvent.blur(panel, { relatedTarget: outside })
+      expect(onClose).toHaveBeenCalledTimes(1)
+    } finally {
+      outside.remove()
+    }
+  })
+
+  it('stays open when focus moves within the panel', () => {
+    const { onClose, panel } = setup()
+    fireEvent.blur(panel, { relatedTarget: screen.getByTestId('mark-all-read') })
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('stays open when focus moves back to the bell', () => {
+    const bell = document.createElement('button')
+    document.body.appendChild(bell)
+    try {
+      const { onClose, panel } = setup(bell)
+      fireEvent.blur(panel, { relatedTarget: bell })
+      expect(onClose).not.toHaveBeenCalled()
+    } finally {
+      bell.remove()
+    }
+  })
+
+  it('stays open when focus moves into a dialog opened from the panel (Appeal)', () => {
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    const field = document.createElement('textarea')
+    dialog.appendChild(field)
+    document.body.appendChild(dialog)
+    try {
+      const { onClose, panel } = setup()
+      fireEvent.blur(panel, { relatedTarget: field })
+      expect(onClose).not.toHaveBeenCalled()
+    } finally {
+      dialog.remove()
+    }
+  })
+
+  it('stays open when focus goes nowhere (window blur, tap on plain text)', () => {
+    const { onClose, panel } = setup()
+    fireEvent.blur(panel, { relatedTarget: null })
+    expect(onClose).not.toHaveBeenCalled()
+  })
+})

@@ -175,9 +175,11 @@ export function NotificationsPanel({
   // listener effect above, which re-runs whenever `onClose` changes identity.
   // On open, focus moves into the panel so keyboard and screen-reader users land
   // in the dialog they opened (3.3 focus management).
+  const openerRef = useRef<HTMLElement | null>(null)
   useEffect(() => {
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const opener = active && active !== document.body ? active : null
+    openerRef.current = opener
     ref.current?.focus({ preventScroll: true })
     const fallback = returnFocusTo?.current ?? null
     return () => {
@@ -187,6 +189,19 @@ export function NotificationsPanel({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once per open
   }, [])
+
+  // Keyboard parity with the outside-click dismissal: Tabbing out of this
+  // non-modal panel onto the page closes it, so a later Escape can never close
+  // an off-focus panel and leave the user wondering where it went (3.3). Focus
+  // moving to the bell, or into a dialog opened from the panel (Appeal), keeps
+  // it open; a null target (window blur, tap on plain text) is not a dismissal.
+  function handleBlur(e: React.FocusEvent<HTMLDivElement>) {
+    const next = e.relatedTarget
+    if (!(next instanceof Element) || ref.current?.contains(next)) return
+    if (next.closest('[role="dialog"]')) return
+    if ([openerRef.current, returnFocusTo?.current].some((el) => el?.contains(next))) return
+    onClose()
+  }
 
   const items: PanelItem[] = notifications.map(mapNotification)
 
@@ -214,6 +229,7 @@ export function NotificationsPanel({
       role="dialog"
       aria-label="Notifications"
       tabIndex={-1}
+      onBlur={handleBlur}
       className="dropdown-enter"
       style={{
         ...positioned,
