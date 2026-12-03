@@ -178,6 +178,23 @@ describe('PackDetailPage numbering (COPY-017)', () => {
   })
 })
 
+describe('PackDetailPage progress counter (COPY-017)', () => {
+  it('says "1 of 2" after reading entry 01 (stored order 0), not "0 of 2"', () => {
+    mockUsePack.mockReturnValue({
+      data: makePack({ user_progress: { last_read_entry: 0, completed_at: null } }),
+      isLoading: false,
+      isError: false,
+    })
+    renderPage()
+    expect(screen.getByText('1 of 2')).toBeInTheDocument()
+    expect(screen.queryByText('0 of 2')).not.toBeInTheDocument()
+    // Entry 01 is shown as read (lime), entry 02 is not.
+    const [first, second] = screen.getAllByTestId('pack-entry')
+    expect(within(first).getByText('01').style.background).not.toBe('rgb(26, 26, 26)')
+    expect(within(second).getByText('02').style.background).toBe('rgb(26, 26, 26)')
+  })
+})
+
 describe('PackDetailPage back link (MOB-006)', () => {
   it('has a 44px touch hit area and goes back', () => {
     mockUsePack.mockReturnValue({ data: makePack(), isLoading: false, isError: false })

@@ -87,6 +87,12 @@ export function PackDetailPage() {
   // Copy before sorting: never mutate the React Query cache during render.
   const entries = [...pack.jokes].sort((a, b) => a.order - b.order)
   const heroFg = pickReadableTextColor(pack.cover_color)
+  // How many entries the reader has read, counted from 1 like the list. The
+  // stored last_read_entry is an entry *order*, and seeded packs number their
+  // orders from 0, so showing it raw said "0 of 10" after reading entry 01.
+  const readCount = pack.user_progress
+    ? entries.filter((entry) => entry.order <= pack.user_progress!.last_read_entry).length
+    : 0
 
   const handleStartReading = () => {
     // Record progress at entry 1 if not started yet, then jump to first joke detail.
@@ -195,7 +201,7 @@ export function PackDetailPage() {
             {/* Progress indicator */}
             {pack.user_progress && (
               <ProgressIndicator
-                lastRead={pack.user_progress.last_read_entry}
+                lastRead={readCount}
                 total={pack.joke_count}
                 completed={isCompleted}
               />
@@ -264,8 +270,7 @@ export function PackDetailPage() {
                     // (the seeded packs store 0-based orders).
                     position={index + 1}
                     joke={entry.joke}
-                    // last_read_entry 0 means "not started": nothing is read yet.
-                    isRead={lastReadEntry > 0 && entry.order <= lastReadEntry}
+                    isRead={index < readCount}
                     onOpen={() => saveProgress(entry.order)}
                   />
                 ))}
