@@ -122,6 +122,7 @@ describe('KnockEditor', () => {
     expect(screen.getByRole('textbox', { name: 'Line 2 (Speaker B)' })).toHaveValue("Who's there?")
     expect(screen.getByRole('textbox', { name: 'Line 3 (Speaker A)' })).toHaveValue('')
     expect(screen.getByRole('textbox', { name: 'Line 4 (Speaker B)' })).toHaveValue('')
-    expect(screen.getByText('4 of 4–8 lines')).toBeInTheDocument()
+    // The counter counts written lines: the two seeded blanks are not lines yet.
+    expect(screen.getByText('2 of 4–8 lines')).toBeInTheDocument()
   })
 })

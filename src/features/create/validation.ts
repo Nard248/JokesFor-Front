@@ -115,8 +115,11 @@ export function validate(payload: JokePayload, rule: FormatRule, meta?: DraftMet
   // knock-style: line count + per-line length
   if (!errors['lines'] && (min_lines !== undefined || max_lines !== undefined || max_line_chars !== undefined)) {
     const lines = Array.isArray(payload.lines) ? payload.lines : []
+    // An empty line is not a line of the joke: the knock-knock editor seeds
+    // two blank lines, which made a 2-line draft count as 4 and pass.
+    const written = lines.filter((l) => typeof l === 'string' && l.trim() !== '').length
 
-    if (min_lines !== undefined && lines.length < min_lines) {
+    if (min_lines !== undefined && written < min_lines) {
       errors['lines'] = `Add at least ${min_lines} lines.`
     } else if (max_lines !== undefined && lines.length > max_lines) {
       errors['lines'] = `Use ${max_lines} lines or fewer.`

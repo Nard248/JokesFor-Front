@@ -42,7 +42,10 @@ export function KnockEditor({ draft, dispatch, errors }: EditorProps) {
     dispatch({ type: 'setLines', lines: next })
   }
 
-  const counterAmber = count < MIN_LINES
+  // The counter counts written lines, like validation: the two seeded blank
+  // lines are not lines of the joke yet.
+  const written = lines.filter((l) => l.trim() !== '').length
+  const counterAmber = written < MIN_LINES
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -88,7 +91,7 @@ export function KnockEditor({ draft, dispatch, errors }: EditorProps) {
             color: counterAmber ? 'var(--color-amber-dark)' : '#6B7280',
           }}
         >
-          {count} of 4–8 lines
+          {written} of 4–8 lines
         </span>
       </div>
 

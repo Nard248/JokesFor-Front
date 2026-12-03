@@ -369,3 +369,15 @@ test('a chosen age rating, or no meta at all, adds no age-rating error', () => {
   expect(validate(valid, onelineRule)).toEqual({})
   expect(validate(valid, onelineRule, {})).toEqual({})
 })
+
+// ── knock-knock seeded blank lines (WP-20 r1b) ──
+
+test('knock: the seeded opener plus two blank lines is not 4 lines → "Add at least 4 lines."', () => {
+  const payload: JokePayload = { format: 'knock', text: '', setup: '', punchline: '', lines: ['Knock, knock.', "Who's there?", '', '  '], media: null }
+  expect(validate(payload, knockRule).lines).toBe('Add at least 4 lines.')
+})
+
+test('knock: four written lines pass', () => {
+  const payload: JokePayload = { format: 'knock', text: '', setup: '', punchline: '', lines: ['Knock, knock.', "Who's there?", 'Lettuce.', 'Lettuce who?'], media: null }
+  expect(validate(payload, knockRule).lines).toBeUndefined()
+})
