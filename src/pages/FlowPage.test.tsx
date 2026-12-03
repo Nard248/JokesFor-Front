@@ -4,13 +4,15 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 
 const vibe = (slug: string) => ({ slug, label: slug, subtitle: '', icon: '*', swatch_bg: '#000', swatch_fg: '#fff' })
 const catalog = ['dad', 'nerd', 'dark', 'surreal'].map(vibe)
+const refetchCatalog = vi.fn()
+let catalogState: () => { data: typeof catalog | undefined; isError?: boolean; refetch?: () => void } = () => ({ data: catalog })
 let myVibes: { vibe: { slug: string } }[] | undefined
 const mutateVibes = vi.fn()
 const mutatePrefs = vi.fn()
 let breakpoint = { isMobile: false, isTablet: false, isDesktop: true, width: 1440 }
 
 vi.mock('@/features/vibes', () => ({
-  useVibesCatalog: () => ({ data: catalog }),
+  useVibesCatalog: () => catalogState(),
   useMyVibes: () => ({ data: myVibes }),
   useUpdateMyVibes: () => ({ mutate: mutateVibes, isPending: false }),
 }))
@@ -142,6 +144,20 @@ describe('FlowPage — single optional screen (D-07)', () => {
     expect(alert.closest('footer')).not.toBeNull()
     expect(mutatePrefs).not.toHaveBeenCalled()
     expect(screen.queryByText('canvas page')).not.toBeInTheDocument()
+  })
+})
+
+describe('FlowPage — vibes catalog fails to load', () => {
+  afterEach(() => {
+    catalogState = () => ({ data: catalog })
+  })
+
+  it('says so and offers Try again instead of an empty grid', () => {
+    catalogState = () => ({ data: undefined, isError: true, refetch: refetchCatalog })
+    renderPage()
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load the vibes.")
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetchCatalog).toHaveBeenCalled()
   })
 })
 

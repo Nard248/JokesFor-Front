@@ -24,7 +24,7 @@ export function FlowPage() {
   const { isMobile, isTablet } = useBreakpoint()
 
   // Real vibes catalog + user's existing selection (for resume case).
-  const { data: vibesCatalog } = useVibesCatalog()
+  const { data: vibesCatalog, isError: catalogFailed, refetch: refetchCatalog } = useVibesCatalog()
   const { data: myVibes } = useMyVibes()
 
   // null until the reader toggles a vibe; until then their saved selection
@@ -118,6 +118,8 @@ export function FlowPage() {
       >
         <StepVibes
           catalog={vibesCatalog}
+          catalogFailed={catalogFailed && !vibesCatalog}
+          onRetryCatalog={() => void refetchCatalog()}
           vibes={vibes}
           compact={isMobile}
           onToggle={(id) =>
@@ -207,8 +209,12 @@ function StepVibes({
   vibes,
   compact,
   onToggle,
+  catalogFailed = false,
+  onRetryCatalog,
 }: {
   catalog: Vibe[] | undefined
+  catalogFailed?: boolean
+  onRetryCatalog?: () => void
   vibes: Set<string>
   compact: boolean
   onToggle: (slug: string) => void
@@ -244,7 +250,16 @@ function StepVibes({
         Pick at least 3 and we'll tune your daily joke around them. Not sure? Skip it.
       </p>
       <div style={{ marginTop: compact ? 20 : 36, flex: 1 }}>
-        {!catalog ? (
+        {catalogFailed ? (
+          // A failed catalog request used to leave an empty grid with no
+          // message and no way forward but Skip.
+          <div role="alert" style={{ padding: 16, borderRadius: 12, background: 'rgba(214, 67, 43, 0.08)', border: '1px solid rgba(214, 67, 43, 0.2)', color: '#A02B16', fontSize: 14, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <span>Couldn't load the vibes. Check your connection and try again, or skip this step.</span>
+            <button type="button" onClick={onRetryCatalog} style={{ minHeight: 44, padding: '0 16px', borderRadius: 9999, border: '1px solid #A02B16', background: '#fff', color: '#A02B16', fontWeight: 700, cursor: 'pointer' }}>
+              Try again
+            </button>
+          </div>
+        ) : !catalog ? (
           <VibesSkeleton columns={gridColumns} height={cardHeight} gap={compact ? 10 : 14} />
         ) : (
           <div
