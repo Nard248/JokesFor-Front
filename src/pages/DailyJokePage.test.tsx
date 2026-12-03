@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { HelmetProvider } from 'react-helmet-async'
 
@@ -201,6 +201,27 @@ describe('DailyJokePage — empty today state (English-only MVP)', () => {
     expect(screen.getByText('Explore the collection.')).toBeDefined()
     expect(screen.getByRole('link', { name: 'Explore jokes' }).getAttribute('href')).toBe('/explore')
     expect(screen.queryByText(/language|country|culture/i)).toBeNull()
+    // Nothing failed, so there is nothing to retry.
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('an empty answer (204, no error) shows the same neutral copy, not a load failure (WP-14 r1b)', () => {
+    mockUseAuth.mockReturnValue({ isAuthenticated: false })
+    mockUseTodaysJoke.mockReturnValue({ data: undefined, isLoading: false, error: null, refetch: vi.fn() })
+    renderPage()
+    expect(screen.getByText('No daily joke yet.')).toBeDefined()
+    expect(screen.queryByText(/could not be loaded/)).toBeNull()
+  })
+
+  it('a failure says so and offers Try again, with a 44px Explore link beside it', () => {
+    mockUseAuth.mockReturnValue({ isAuthenticated: false })
+    const refetch = vi.fn()
+    mockUseTodaysJoke.mockReturnValue({ data: undefined, isLoading: false, error: { response: { status: 500 } }, refetch })
+    renderPage()
+    expect(screen.getByText('The daily joke could not be loaded.')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalled()
+    expect(screen.getByRole('link', { name: 'Explore jokes' })).toHaveStyle({ minHeight: '44px' })
   })
 })
 

@@ -72,6 +72,7 @@ export function DailyJokePage() {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 4,
+                minHeight: 44,
               }}
             >
               Back to Today <ArrowRight size={14} />
@@ -81,9 +82,24 @@ export function DailyJokePage() {
           {/* Hero JOTD */}
           <div style={{ marginTop: 32 }}>
             {loadingToday ? <JotdSkeleton /> : !today?.joke ? <div role="status" style={{ padding: 24, border: '1px solid #E9E8E7', borderRadius: 18 }}>
-              <p>{(todayError as { response?: { status?: number } })?.response?.status === 404 ? 'No daily joke yet.' : 'The daily joke could not be loaded.'}</p>
+              {/* No error (an empty 204) or a 404 means there is simply no
+                  joke today; only a real failure says it could not load and
+                  offers Try again. Both controls are 44px tall (rule 3.2) and
+                  Try again looks like a button (rule 3.1). */}
+              <p>{!todayError || (todayError as { response?: { status?: number } })?.response?.status === 404 ? 'No daily joke yet.' : 'The daily joke could not be loaded.'}</p>
               <p style={{ color: '#52525B', marginTop: 8 }}>Explore the collection.</p>
-              <button type="button" onClick={() => void retryToday()} style={{ minHeight: 44, marginRight: 16 }}>Try again</button><Link to="/explore" style={{ color: 'var(--primary)', textDecoration: 'underline' }}>Explore jokes</Link>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginTop: 12 }}>
+                {todayError && (todayError as { response?: { status?: number } })?.response?.status !== 404 && (
+                  <button
+                    type="button"
+                    onClick={() => void retryToday()}
+                    style={{ minHeight: 44, padding: '0 18px', borderRadius: 9999, border: '1.5px solid #6A1CF6', background: '#fff', color: '#6A1CF6', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
+                  >
+                    Try again
+                  </button>
+                )}
+                <Link to="/explore" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, color: 'var(--primary)', textDecoration: 'underline', fontWeight: 600 }}>Explore jokes</Link>
+              </div>
             </div> : <JotdHero key={today.joke.id} language={today.joke.language?.code} provenance={jokeProvenance(today.joke)} jokeId={today?.joke?.id} text={today?.joke?.text} setup={today?.joke?.setup} punchline={today?.joke?.punchline} media={today?.joke?.media} date={today?.date} />}
           </div>
 
