@@ -288,6 +288,14 @@ describe('revealed media punchline on home is not a dead end', () => {
   )
 })
 
+// r1a v2: at 320px the editors' quote (minWidth 280) ran 5px past the viewport.
+describe('editors quote reflows at 320px', () => {
+  it('never asks for more than the card width', () => {
+    renderHome()
+    expect(screen.getByTestId('brand-quote').style.minWidth).toBe('min(280px, 100%)')
+  })
+})
+
 describe('streak rail cells (A11Y-009)', () => {
   it('labels each day with its date and status and marks frozen days with an icon', () => {
     m.streak = {

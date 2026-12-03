@@ -1635,7 +1635,9 @@ function BrandQuoteFooter({ issueLabel, isMobile }: { issueLabel?: string; isMob
       >
         “
       </div>
-      <div style={{ flex: 1, minWidth: 280 }}>
+      {/* min(): at 320 the card's content box is under 280px, and a fixed
+          280px floor pushed the quote past the card and the viewport. */}
+      <div data-testid="brand-quote" style={{ flex: 1, minWidth: 'min(280px, 100%)' }}>
         <div
           style={{
             fontFamily: 'var(--font-serif)',
