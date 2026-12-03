@@ -1,5 +1,7 @@
 import { refreshCommunitiesAfterSignal } from '@/features/communities/api'
+import { useContext } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { ToastContext } from '@/components/ui/toast'
 import { reactionsApi, type ReactionResponse, type ReactionSlug } from '@/lib/api'
 
 export const reactionsKeys = {
@@ -46,8 +48,16 @@ export function applyReaction(prev: ReactionResponse, reaction: ReactionSlug): R
  */
 export function useReactToJoke(jokeId: number) {
   const queryClient = useQueryClient()
+  // Optional: a failed reaction is announced when a ToastProvider is mounted.
+  const toaster = useContext(ToastContext)
   const key = reactionsKeys.joke(jokeId)
+  const mutationKey = ['react', jokeId] as const
+  // True while another tap on this joke is still in flight. Its optimistic
+  // state is newer than this request's answer, so writing this answer (or
+  // rolling back to this request's snapshot) would flash a stale tile.
+  const othersInFlight = () => queryClient.isMutating({ mutationKey }) > 1
   return useMutation({
+    mutationKey,
     mutationFn: (reaction: ReactionSlug) =>
       reactionsApi.react(jokeId, reaction).then((r) => r.data),
     onMutate: async (reaction: ReactionSlug) => {
@@ -60,15 +70,17 @@ export function useReactToJoke(jokeId: number) {
       return { previous }
     },
     onError: (_error, _reaction, context) => {
-      if (context?.previous) queryClient.setQueryData(key, context.previous)
+      if (context?.previous && !othersInFlight()) queryClient.setQueryData(key, context.previous)
+      toaster?.toast({ message: "Couldn't save your reaction. Try again.", variant: 'error' })
     },
     onSuccess: (data) => {
-      queryClient.setQueryData(key, data)
+      if (!othersInFlight()) queryClient.setQueryData(key, data)
       // A laugh or save is a community signal: refresh formation state and affinity.
       refreshCommunitiesAfterSignal(queryClient)
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: key })
+      // The last request to settle re-reads the truth from the server.
+      if (!othersInFlight()) queryClient.invalidateQueries({ queryKey: key })
     },
   })
 }

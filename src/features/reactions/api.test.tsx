@@ -107,3 +107,51 @@ describe('useReactToJoke — optimistic update', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
   })
 })
+
+describe('useReactToJoke — concurrent taps and failures (UXR-011 r1b)', () => {
+  it('does not flash the first reaction back when it answers while a second tap is in flight', async () => {
+    const first = deferred<{ data: ReactionResponse }>()
+    const second = deferred<{ data: ReactionResponse }>()
+    react.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const { client, result } = setup()
+    const seen: Array<string | null | undefined> = []
+    const unsubscribe = client.getQueryCache().subscribe(() => {
+      seen.push(client.getQueryData<ReactionResponse>(KEY)?.my_reaction)
+    })
+
+    act(() => result.current.mutate('lol'))
+    await waitFor(() => expect(client.getQueryData<ReactionResponse>(KEY)?.my_reaction).toBe('lol'))
+    act(() => result.current.mutate('crying'))
+    await waitFor(() => expect(client.getQueryData<ReactionResponse>(KEY)?.my_reaction).toBe('crying'))
+    seen.length = 0
+
+    // The first request answers with the state it produced ("lol").
+    await act(async () => first.resolve({ data: { my_reaction: 'lol', counts: { lol: 4, crying: 1, hmm: 0, eyeroll: 0 } } }))
+    expect(client.getQueryData<ReactionResponse>(KEY)?.my_reaction).toBe('crying')
+    expect(seen).not.toContain('lol')
+
+    const final: ReactionResponse = { my_reaction: 'crying', counts: { lol: 3, crying: 2, hmm: 0, eyeroll: 0 } }
+    get.mockResolvedValue({ data: final })
+    await act(async () => second.resolve({ data: final }))
+    await waitFor(() => expect(client.getQueryData<ReactionResponse>(KEY)).toEqual(final))
+    unsubscribe()
+  })
+
+  it('tells the reader when a reaction could not be saved', async () => {
+    const { ToastContext } = await import('@/components/ui/toast')
+    const toast = vi.fn()
+    react.mockRejectedValue(new Error('500'))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    client.setQueryData(KEY, none)
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>
+        <ToastContext.Provider value={{ toast }}>{children}</ToastContext.Provider>
+      </QueryClientProvider>
+    )
+    const { result } = renderHook(() => useReactToJoke(JOKE), { wrapper })
+    act(() => result.current.mutate('lol'))
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(client.getQueryData(KEY)).toEqual(none)
+    expect(toast).toHaveBeenCalledWith({ message: "Couldn't save your reaction. Try again.", variant: 'error' })
+  })
+})
