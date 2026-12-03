@@ -48,7 +48,7 @@ export function KnockEditor({ draft, dispatch, errors }: EditorProps) {
   const counterAmber = written < MIN_LINES
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div data-field="lines" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {/* Lines */}
       {lines.map((line, i) => (
         <DialogueLine

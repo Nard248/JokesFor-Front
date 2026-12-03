@@ -487,6 +487,32 @@ describe('EditorPage — validation timing (UXC-008)', () => {
   })
 })
 
+describe('EditorPage — validate on blur flags only the field that was left (UXC-008 r1b)', () => {
+  it('leaving the setup does not flag the punchline the creator has not reached yet', async () => {
+    render(makeDataRouterWrapper('/create/new/setup'))
+    expect((await screen.findAllByText('Setup → Punchline')).length).toBeGreaterThan(0)
+    const setup = await waitFor(() => {
+      const el = document.querySelector<HTMLTextAreaElement>('[data-field="setup"]')
+      expect(el).not.toBeNull()
+      return el!
+    })
+    const punchline = document.querySelector<HTMLTextAreaElement>('[data-field="punchline"]')!
+    const pane = screen.getByTestId('editor-pane')
+
+    fireEvent.focus(setup)
+    fireEvent.blur(setup)
+
+    await waitFor(() => expect(setup.getAttribute('aria-invalid')).toBe('true'))
+    expect(punchline.getAttribute('aria-invalid')).toBeNull()
+    expect(pane).not.toHaveTextContent('Add the punchline.')
+    expect(screen.queryByText('Choose who this joke is for.')).toBeNull()
+
+    fireEvent.focus(punchline)
+    fireEvent.blur(punchline)
+    await waitFor(() => expect(punchline.getAttribute('aria-invalid')).toBe('true'))
+  })
+})
+
 describe('EditorPage — delete names the draft and confirms it (UXC-012)', () => {
   function seedDraft(text: string) {
     const d = emptyEditorDraft('oneliner' as FormatSlug)

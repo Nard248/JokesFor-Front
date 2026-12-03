@@ -179,9 +179,15 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
   // Set right before leaving after a successful submit/delete, so the leave
   // guard never asks about changes that are already saved or moot.
   const leavingRef = useRef(false)
-  // UXC-008: validation messages appear only once the creator has left a field
-  // or tried to submit, never on a blank editor before any input.
+  // UXC-008: a field's validation message appears once the creator has left
+  // THAT field (validate on blur), and every message once they try to submit.
+  // Leaving the setup must not flag the punchline they have not reached yet.
   const [showErrors, setShowErrors] = useState(false)
+  const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set())
+  function markTouched(target: EventTarget) {
+    const field = target instanceof Element ? target.closest('[data-field]')?.getAttribute('data-field') : null
+    if (field && !touched.has(field)) setTouched(new Set(touched).add(field))
+  }
 
   // ── Analytics: track editor opened on mount ───────────────────────────────────
   useEffect(() => {
@@ -377,9 +383,13 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
             preview={<PreviewPane payload={toJokePayload(draft)} />}
           >
             {/* Format-specific editor (lazy) */}
-            <div onBlurCapture={() => setShowErrors(true)}>
+            <div onBlurCapture={(event) => markTouched(event.target)}>
               <Suspense fallback={<Skeleton style={{ height: 120, borderRadius: 16 }} />}>
-                <Editor draft={draft} dispatch={dispatch} errors={showErrors ? errors : {}} />
+                <Editor
+                  draft={draft}
+                  dispatch={dispatch}
+                  errors={showErrors ? errors : Object.fromEntries(Object.entries(errors).filter(([field]) => touched.has(field)))}
+                />
               </Suspense>
             </div>
 

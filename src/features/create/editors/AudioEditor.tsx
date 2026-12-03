@@ -55,6 +55,7 @@ export function AudioEditor({ draft, dispatch, errors }: EditorProps) {
         <span className="eyebrow-mono">Caption (the setup)</span>
         <textarea
           aria-label="Caption"
+          data-field="setup"
           aria-invalid={errors?.setup ? true : undefined}
           aria-describedby={errors?.setup ? captionErrorId : undefined}
           value={draft.setup}
@@ -93,6 +94,7 @@ export function AudioEditor({ draft, dispatch, errors }: EditorProps) {
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={progress !== null}
+              data-field="media"
               aria-describedby={errors?.media ? mediaErrorId : undefined}
               style={{ height: 64, borderRadius: 10, border: '2px dashed #E9E8E7', background: '#FBFAF7', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, color: '#52525B', fontWeight: 600 }}
             >

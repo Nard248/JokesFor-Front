@@ -29,6 +29,7 @@ export function StoryEditor({ draft, dispatch, errors }: EditorProps) {
         }
         placeholder="Tell a story with a comedic twist at the end. Aim for at least 30 words."
         rows={6}
+        data-field="text"
         aria-invalid={errors?.text ? true : undefined}
         aria-describedby={errors?.text ? errorId : undefined}
       />

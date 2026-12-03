@@ -21,6 +21,7 @@ export function ObservationalEditor({ draft, dispatch, errors }: EditorProps) {
         }
         placeholder={`Start with "Have you ever noticed…" — share what you’ve observed about everyday life.`}
         rows={4}
+        data-field="text"
         aria-invalid={errors?.text ? true : undefined}
         aria-describedby={errors?.text ? errorId : undefined}
       />
