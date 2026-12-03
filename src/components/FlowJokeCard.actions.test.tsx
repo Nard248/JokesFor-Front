@@ -17,8 +17,12 @@ vi.mock('@/features/auth', () => ({
 
 const reactMutate = vi.fn()
 const reactions: { data: unknown } = { data: undefined }
+const useReactionsCalls: unknown[][] = []
 vi.mock('@/features/reactions', () => ({
-  useReactions: () => reactions,
+  useReactions: (...args: unknown[]) => {
+    useReactionsCalls.push(args)
+    return reactions
+  },
   useReactToJoke: () => ({ mutate: reactMutate }),
 }))
 
@@ -348,5 +352,35 @@ describe('FlowJokeCard touch targets (MOB-006)', () => {
     renderInLink(setupJoke)
     expect(screen.getByRole('button', { name: 'Save' })).toHaveClass('tap44')
     expect(screen.getByRole('button', { name: 'Share joke' })).toHaveClass('tap44')
+  })
+})
+
+describe('FlowJokeCard — reaction state on mount (WP-25 r1b: pack reactions after reload)', () => {
+  const renderCard = (props: { loadReactions?: boolean }) =>
+    render(
+      <ToastProvider>
+        <MemoryRouter>
+          <FlowJokeCard joke={setupJoke} {...props} />
+        </MemoryRouter>
+      </ToastProvider>,
+    )
+
+  beforeEach(() => {
+    useReactionsCalls.length = 0
+  })
+
+  it('a pack card (loadReactions) fetches the signed-in reader\'s reaction on mount', () => {
+    isAuthenticatedMock.mockReturnValue(true)
+    renderCard({ loadReactions: true })
+    expect(useReactionsCalls.at(-1)).toEqual([42, true])
+  })
+
+  it('feed cards stay lazy, and a signed-out reader never fetches', () => {
+    isAuthenticatedMock.mockReturnValue(true)
+    renderCard({})
+    expect(useReactionsCalls.at(-1)).toEqual([42, false])
+    isAuthenticatedMock.mockReturnValue(false)
+    renderCard({ loadReactions: true })
+    expect(useReactionsCalls.at(-1)).toEqual([42, false])
   })
 })

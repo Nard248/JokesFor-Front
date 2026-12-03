@@ -50,12 +50,16 @@ interface FlowJokeCardProps {
   /** Hide the reaction row and Save/Share footer when the page around the
    * card already offers them (the joke page hero). */
   hideActions?: boolean
+  /** Load the signed-in reader's reaction and the counts on mount, so a short,
+   * fixed list (a pack: 10 cards) shows them after a reload. Long feeds keep
+   * the default lazy load (one request per card would be ~30 per page). */
+  loadReactions?: boolean
 }
 
 /** Formats whose payoff starts hidden behind a tap-to-reveal. */
 const REVEAL_FORMATS = new Set<string>(['setup', 'image', 'video', 'audio'])
 
-export function FlowJokeCard({ joke, big = false, className, source, hideActions = false }: FlowJokeCardProps) {
+export function FlowJokeCard({ joke, big = false, className, source, hideActions = false, loadReactions = false }: FlowJokeCardProps) {
   const skin = SKIN[joke.fmt] ?? SKIN.setup
   const saveJoke = useSaveJoke()
   const unsaveJoke = useUnsaveJoke()
@@ -291,6 +295,7 @@ export function FlowJokeCard({ joke, big = false, className, source, hideActions
           isAnti={isAnti}
           divider={skin.divider}
           onSignedOut={isAuthenticated ? undefined : () => setPrompt('react')}
+          load={loadReactions && isAuthenticated}
         />
       )}
 
@@ -375,14 +380,17 @@ const REACTIONS: { slug: ReactionSlug; emoji: string; label: string }[] = [
   { slug: 'eyeroll', emoji: '🙄', label: 'Eyeroll' },
 ]
 
-function ReactionRow({ jokeId, isAnti, divider, onSignedOut }: {
+function ReactionRow({ jokeId, isAnti, divider, onSignedOut, load = false }: {
   jokeId: number
   isAnti: boolean
   divider: string
+  /** Fetch the reaction state on mount instead of only after a tap. */
+  load?: boolean
   /** Set when the reader is signed out: a tap calls it instead of reacting. */
   onSignedOut?: () => void
 }) {
-  const { data: reactions } = useReactions(jokeId, false) // don't fetch eagerly; only when interacted
+  // Lazy by default (long feeds); `load` fetches on mount for short lists.
+  const { data: reactions } = useReactions(jokeId, load)
   const reactMutation = useReactToJoke(jokeId)
   const [optimistic, setOptimistic] = useState<ReactionSlug | null>(null)
 

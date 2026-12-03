@@ -394,7 +394,7 @@ function PackEntry({
           {number}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <FlowJokeCard joke={flow} source="pack" />
+          <FlowJokeCard joke={flow} source="pack" loadReactions />
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
             <Link
               to={href}
