@@ -406,6 +406,16 @@ describe('EditorPage — language and country metadata', () => {
   })
 })
 
+describe('EditorPage — English-only catalogue (D-02, MOB-011)', () => {
+  it('hides the one-option language select when only English is offered', async () => {
+    vi.spyOn(contentAdapter, 'languages').mockResolvedValue([{ code: 'en', name: 'English', native_name: 'English' }] as never)
+    render(makeDataRouterWrapper('/create/new/oneliner'))
+    await waitFor(() => expect(screen.getByTestId('editor-pane')).toBeDefined())
+    await new Promise((r) => setTimeout(r, 150))
+    expect(screen.queryByLabelText('Joke language')).toBeNull()
+  })
+})
+
 describe('EditorPage — reopening a draft in the same session (UXC-002)', () => {
   it('waits for the refetch and seeds the editor with the server text, not a stale cache entry', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })

@@ -373,12 +373,18 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
               </Suspense>
             </div>
 
+            {/* English-only MVP (D-02): with one content language, no culture
+                tags and no countries in the catalogue these controls would be
+                a one-option select and two empty pickers. They show again as
+                soon as the catalogue offers a choice, or the draft holds one. */}
+            {(languages.length > 1 || draft.language !== (languages[0]?.code ?? 'en')) && (
             <label style={{ display: 'grid', gap: 6, marginTop: 24, fontSize: 14, fontWeight: 600 }}>Joke language
               <select value={draft.language} onChange={(event) => dispatch({ type: 'setMeta', field: 'language', value: event.target.value })} style={{ minHeight: 44, padding: '8px 12px', border: '1px solid #D4D4D8', borderRadius: 10, background: '#fff', font: 'inherit' }}>
                 {!languages.some((item) => item.code === draft.language) && <option value={draft.language}>{draft.language}</option>}
                 {languages.map((item) => <option key={item.code} value={item.code} lang={item.code}>{discovery?.languages.find((language) => language.code === item.code)?.native_name || item.native_name || item.name}</option>)}
               </select>
             </label>
+            )}
 
             {/* Tag section */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 20, marginTop: 24 }}>
@@ -394,13 +400,13 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
                 selected={draft.categories}
                 onChange={(v) => dispatch({ type: 'setTags', field: 'categories', value: v })}
               />
-              <TagPicker
+              {(cultureTags.length > 0 || draft.cultures.length > 0) && <TagPicker
                 label="Cultures"
                 options={cultureTags}
                 selected={draft.cultures}
                 onChange={(v) => dispatch({ type: 'setTags', field: 'cultures', value: v })}
-              />
-              {discovery && <TagPicker
+              />}
+              {discovery && (discovery.countries.length > 0 || (draft.countries ?? []).length > 0) && <TagPicker
                 label="Countries"
                 options={discovery.countries.map((country, index) => ({ id: index, slug: country.code, name: country.native_name || country.name }))}
                 selected={draft.countries ?? []}
