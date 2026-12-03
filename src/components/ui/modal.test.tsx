@@ -34,6 +34,21 @@ test('backdrop mousedown calls onClose', () => {
   expect(onClose).toHaveBeenCalled()
 })
 
+test('a scrim press cancels its default focus move so focus can return to the trigger (A11Y-012)', () => {
+  const onClose = vi.fn()
+  render(<Modal open onClose={onClose} title="t"><p>body</p></Modal>)
+  const notCancelled = fireEvent.mouseDown(screen.getByRole('presentation'))
+  expect(onClose).toHaveBeenCalledOnce()
+  expect(notCancelled).toBe(false)
+})
+
+test('a press inside the dialog keeps its default (text selection, focusing fields)', () => {
+  const onClose = vi.fn()
+  render(<Modal open onClose={onClose} title="t"><p>body</p></Modal>)
+  expect(fireEvent.mouseDown(screen.getByText('body'))).toBe(true)
+  expect(onClose).not.toHaveBeenCalled()
+})
+
 test('restores focus to the trigger when closed', async () => {
   const user = userEvent.setup()
   function Harness() {

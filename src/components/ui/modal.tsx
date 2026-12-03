@@ -90,7 +90,13 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
       // Lets outside-click handlers (e.g. NotificationsPanel) recognise a scrim
       // tap even after this node has been removed by the close it triggered.
       data-modal-scrim=""
-      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
+      onMouseDown={(e) => {
+        if (e.target !== e.currentTarget) return
+        // Without this the press's default action runs after the close and
+        // moves focus to <body>, undoing the return to the trigger (A11Y-012).
+        e.preventDefault()
+        onClose()
+      }}
       style={{ position: 'fixed', inset: 0, zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(26,26,26,0.45)', padding: 16 }}
     >
       <div
