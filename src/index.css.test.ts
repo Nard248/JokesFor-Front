@@ -43,6 +43,11 @@ describe('index.css global contract', () => {
     expect(css).toMatch(/--ring:\s*#6A1CF6/)
   })
 
+  it('A11Y-003: a white halo fills the offset gap so the ring shows on purple surfaces', () => {
+    const rule = css.match(/(^|\n)\s*:focus-visible\s*\{([^}]*)\}/)
+    expect(rule![2]).toMatch(/box-shadow:\s*0 0 0 2px #fff/)
+  })
+
   it('MOB-004: phone fields are 16px inside a max-width 639px media query', () => {
     const phone = mediaBlocks(css, /max-width:\s*639(\.98)?px/).join('\n')
     expect(phone).toMatch(

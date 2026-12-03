@@ -459,10 +459,15 @@ img, svg, video {
      every Flow surface) replaces the old 50%-alpha outline colour, which
      measured 2.1–2.5:1. In the base layer on purpose: components that draw
      their own indicator (Tailwind ring utilities, page <style> blocks) still
-     win, and inline `outline: none` still opts a control out. */
+     win, and inline `outline: none` still opts a control out.
+     The 2px white halo fills the outline-offset gap, so the ring stays
+     visible on brand-purple surfaces too (the pack hero card is #6A1CF6, where
+     a purple ring alone measured 1:1). Elements with their own box-shadow keep
+     it. */
   :focus-visible {
     outline: 3px solid var(--ring);
     outline-offset: 2px;
+    box-shadow: 0 0 0 2px #fff;
   }
 
   /* Hover affordance for the inline-styled controls (VIS-005). Inline styles
