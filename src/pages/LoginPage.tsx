@@ -38,6 +38,12 @@ interface ApiError {
 const BAD_CREDENTIALS = /unable to log in with provided credentials/i
 const BAD_CREDENTIALS_ERROR = 'bad-credentials'
 
+/**
+ * A 429 from login: the per-account (per-email) login throttle or the per-IP
+ * limit (decision D-15). Shown in plain language with the recovery action.
+ */
+const THROTTLED_ERROR = 'throttled'
+
 /** Where a signed-in user lands when there is no safe returnTo. */
 const POST_LOGIN_HOME = '/flow-canvas'
 
@@ -107,7 +113,9 @@ export function LoginPage() {
         onError: (err) => {
           const axiosError = err as AxiosError<ApiError>
           const data = axiosError.response?.data
-          if (data?.non_field_errors) {
+          if (axiosError.response?.status === 429) {
+            setError(THROTTLED_ERROR)
+          } else if (data?.non_field_errors) {
             const message = data.non_field_errors[0]
             if (BAD_CREDENTIALS.test(message)) {
               setError(BAD_CREDENTIALS_ERROR)
@@ -189,6 +197,14 @@ export function LoginPage() {
             {error === BAD_CREDENTIALS_ERROR ? (
               <>
                 That email and password don't match. Try again or{' '}
+                <Link to="/forgot-password" style={{ color: '#A02B16', fontWeight: 700, textDecoration: 'underline' }}>
+                  reset your password
+                </Link>
+                .
+              </>
+            ) : error === THROTTLED_ERROR ? (
+              <>
+                Too many sign-in attempts for this account. Try again in a few minutes, or{' '}
                 <Link to="/forgot-password" style={{ color: '#A02B16', fontWeight: 700, textDecoration: 'underline' }}>
                   reset your password
                 </Link>

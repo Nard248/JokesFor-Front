@@ -244,3 +244,28 @@ describe('LoginPage — validated returnTo (ONB-1, D-06)', () => {
     expect(link.getAttribute('href')).toBe('/register')
   })
 })
+
+describe('LoginPage — friendly per-account throttle message (AUTH-5, D-15)', () => {
+  beforeEach(() => {
+    mutate.mockReset()
+  })
+
+  it('maps a 429 to plain copy with a reset link instead of the raw DRF message', () => {
+    mutate.mockImplementation((_vars: unknown, opts: { onError: (err: unknown) => void }) =>
+      opts.onError({
+        response: { status: 429, data: { detail: 'Request was throttled. Expected available in 3412 seconds.' } },
+      }),
+    )
+    renderPage()
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'sam@showcase.invalid' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'wrong-password' } })
+    fireEvent.click(screen.getByRole('button', { name: /^sign in/i }))
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).toBe(
+      'Too many sign-in attempts for this account. Try again in a few minutes, or reset your password.',
+    )
+    expect(alert.textContent).not.toMatch(/throttled|seconds/i)
+    const reset = screen.getByRole('link', { name: 'reset your password' })
+    expect(reset.getAttribute('href')).toBe('/forgot-password')
+  })
+})
