@@ -166,14 +166,17 @@ export function SubmissionDetailPage() {
                 )
               })()}
 
-              {/* Joke preview (read-only) */}
+              {/* Joke preview (read-only). A long unbroken word (a URL, a
+                  keyboard mash) wraps instead of widening the page (QA-019). */}
               <div
+                data-testid="submission-preview"
                 style={{
                   padding: '20px 24px',
                   borderRadius: 18,
                   border: '1.5px solid #E9E8E7',
                   background: 'rgba(106, 28, 246, 0.04)',
                   marginBottom: 24,
+                  overflowWrap: 'anywhere',
                 }}
               >
                 <p

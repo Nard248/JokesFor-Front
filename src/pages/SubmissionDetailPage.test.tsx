@@ -172,6 +172,20 @@ describe('SubmissionDetailPage', () => {
       expect(screen.getByTestId('joke-renderer')).toBeDefined()
     })
 
+    it('wraps a long unbroken one-liner instead of widening the page (QA-019)', () => {
+      mockUseDraft.mockReturnValue({
+        data: baseDraft({ id: 44, status: 'pending', text: 'a'.repeat(5900) }),
+        isLoading: false,
+        isError: false,
+      })
+      const Wrapper = makeWrapper()
+      render(<SubmissionDetailPage />, { wrapper: Wrapper })
+
+      const preview = screen.getByTestId('submission-preview')
+      expect(preview.style.overflowWrap).toBe('anywhere')
+      expect(preview).toContainElement(screen.getByTestId('joke-renderer'))
+    })
+
     it('threads the submission media into the JokeRenderer payload (via toJokePayload)', () => {
       const MEDIA_DRAFT = baseDraft({
         id: 43,
