@@ -599,7 +599,9 @@ function ReactionsBreakdown({ jokeId }: { jokeId: number }) {
                   fontSize: 10,
                   letterSpacing: '0.18em',
                   textTransform: 'uppercase',
-                  opacity: 0.7,
+                  // Full strength on a selected tile: 'Hmm' at 0.7 on its
+                  // lavender fill measured 4.28:1 (needs 4.5:1).
+                  opacity: active ? 1 : 0.7,
                 }}
               >
                 {r.label}
