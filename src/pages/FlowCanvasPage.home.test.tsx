@@ -228,6 +228,44 @@ describe('media joke of the day (A11Y-001)', () => {
   })
 })
 
+// r1a v2: after Enter on 'Reveal punchline' the button was removed and focus
+// fell to <body>, so the next Tab restarted from the top of the page.
+describe('reveal keeps keyboard focus in place', () => {
+  it('a keyboard reveal of a media punchline moves focus to the revealed media', () => {
+    m.today = {
+      data: {
+        joke: {
+          id: 11475, setup: 'Watch this', punchline: null, text: '',
+          format: { slug: 'video', name: 'Video' },
+          media: [{ kind: 'video', url: null, poster_url: '/m/p.webp', width: 640, height: 480 }],
+        },
+      },
+    }
+    renderHome()
+    const reveal = screen.getByRole('button', { name: 'Reveal punchline' })
+    reveal.focus()
+    fireEvent.click(reveal)
+    const revealed = document.querySelector('.punch-blur.is-revealed') as HTMLElement
+    expect(revealed).toHaveFocus()
+  })
+
+  it('a keyboard reveal of a setup/punchline joke moves focus to the punchline', async () => {
+    m.today = {
+      data: {
+        joke: {
+          id: 7, setup: 'Why did the scarecrow win?', punchline: 'Outstanding in his field.', text: '',
+          format: { slug: 'setup', name: 'Setup → Punchline' },
+        },
+      },
+    }
+    renderHome()
+    const reveal = screen.getByRole('button', { name: /Reveal punchline/ })
+    reveal.focus()
+    fireEvent.click(reveal)
+    await waitFor(() => expect(screen.getByText('Outstanding in his field.')).toHaveFocus())
+  })
+})
+
 describe('streak rail cells (A11Y-009)', () => {
   it('labels each day with its date and status and marks frozen days with an icon', () => {
     m.streak = {

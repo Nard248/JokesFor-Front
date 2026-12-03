@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Bookmark, BookmarkCheck, Share2, Dice5, Sparkles, ArrowRight, Music, Snowflake } from 'lucide-react'
 import { useAuth } from '@/features/auth'
@@ -354,6 +354,14 @@ interface JotdBodyProps {
 }
 
 function JotdBody({ joke, loading, revealed, onReveal }: JotdBodyProps) {
+  // The Reveal button disappears once used; keyboard focus moves to the
+  // punchline it revealed instead of falling to <body> (3.3 focus order).
+  const punchRef = useRef<HTMLDivElement>(null)
+  const revealFromButton = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const hadFocus = document.activeElement === e.currentTarget
+    onReveal()
+    if (hadFocus) requestAnimationFrame(() => punchRef.current?.focus())
+  }
   // Loading: a skeleton, not the "brewing" copy (VIS-007).
   if (!joke && loading) {
     return (
@@ -412,6 +420,8 @@ function JotdBody({ joke, loading, revealed, onReveal }: JotdBodyProps) {
           Punchline
         </span>
         <div
+          ref={punchRef}
+          tabIndex={-1}
           onClick={onReveal}
           className={`punch-blur ${revealed ? 'is-revealed' : ''}`}
           style={{
@@ -444,7 +454,7 @@ function JotdBody({ joke, loading, revealed, onReveal }: JotdBodyProps) {
         {!revealed && (
           <button
             type="button"
-            onClick={onReveal}
+            onClick={revealFromButton}
             className="btn-flow-reward"
             style={{ marginTop: 24 }}
           >
@@ -662,13 +672,26 @@ function MediaRevealTarget({
   'data-testid'?: string
 }) {
   const className = `punch-blur ${revealed ? 'is-revealed' : ''}`
+  // The button is replaced by a plain block on reveal; keyboard focus follows
+  // to that block instead of falling to <body> (3.3 focus order).
+  const revealedRef = useRef<HTMLDivElement>(null)
+  const focusAfterReveal = useRef(false)
+  useEffect(() => {
+    if (revealed && focusAfterReveal.current) {
+      focusAfterReveal.current = false
+      revealedRef.current?.focus()
+    }
+  }, [revealed])
   if (revealed) {
-    return <div className={className} data-testid={testId} style={style}>{children}</div>
+    return <div ref={revealedRef} tabIndex={-1} className={className} data-testid={testId} style={style}>{children}</div>
   }
   return (
     <button
       type="button"
-      onClick={onReveal}
+      onClick={(e) => {
+        focusAfterReveal.current = document.activeElement === e.currentTarget
+        onReveal()
+      }}
       aria-label="Reveal punchline"
       className={className}
       data-testid={testId}
