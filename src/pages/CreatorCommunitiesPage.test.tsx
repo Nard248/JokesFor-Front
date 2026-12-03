@@ -141,4 +141,13 @@ describe('Creator Studio · Communities', () => {
     expect(screen.getByTestId('communities-loading')).toBeInTheDocument()
     expect(screen.queryByTestId('community-summary')).toBeNull()
   })
+
+  it('keeps the summary a valid definition list (only dt and dd inside its groups)', async () => {
+    renderPage()
+    const summary = await screen.findByTestId('community-summary')
+    for (const group of Array.from(summary.children)) {
+      expect(Array.from(group.children).map((child) => child.tagName)).toEqual(['DT', 'DD'])
+    }
+    expect(within(summary).getByText('Last 28 days · updated daily').closest('dd')).not.toBeNull()
+  })
 })

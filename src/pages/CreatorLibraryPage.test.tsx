@@ -60,7 +60,7 @@ it('preserves read and erase access after cancellation while disabling new write
 
 it('saves deliberate set-list order using move controls', async () => {
   renderPage()
-  fireEvent.click(await screen.findByRole('button', { name: 'Open Friday set' }))
+  fireEvent.click(await screen.findByRole('button', { name: /^Friday set/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Move Morning commute up' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save collection' }))
   await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: 'PATCH', url: '/creators/me/collections/7/', data: expect.objectContaining({ joke_ids: [43, 42] }) })))
@@ -69,7 +69,7 @@ it('saves deliberate set-list order using move controls', async () => {
 it('does not silently drop inaccessible collection members on a name edit', async () => {
   unavailable = 1
   renderPage()
-  fireEvent.click(await screen.findByRole('button', { name: 'Open Friday set' }))
+  fireEvent.click(await screen.findByRole('button', { name: /^Friday set/ }))
   expect(screen.getByText(/unavailable item/i)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Move Morning commute up' })).toBeDisabled()
   fireEvent.change(screen.getByLabelText('Collection name'), { target: { value: 'Saturday set' } })
@@ -114,7 +114,7 @@ it('stops displaying a cached note when the server reports its material unavaila
 
 it('rechecks collection visibility after a refetch before saving membership', async () => {
   const { client } = renderPage()
-  fireEvent.click(await screen.findByRole('button', { name: 'Open Friday set' }))
+  fireEvent.click(await screen.findByRole('button', { name: /^Friday set/ }))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Move Morning commute up' })).toBeEnabled())
   unavailable = 1
   await act(async () => { await client.invalidateQueries({ queryKey: ['creator-library'] }) })
