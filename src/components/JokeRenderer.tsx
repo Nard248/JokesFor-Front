@@ -97,8 +97,9 @@ function DurationChip({ label }: { label: string }) {
  * body stays tappable anywhere for pointer users; this real `<button>` is the
  * focusable equivalent, so Tab + Enter/Space reveals the payoff or steps a
  * knock-knock chain. `preventDefault()` stops an enclosing `<Link>` from
- * navigating on the same click; the body handler skips default-prevented
- * clicks so a button press fires the reveal exactly once.
+ * navigating on the same click; the body handler skips clicks that start on
+ * this button (`data-reveal-cue`) so a button press fires the reveal exactly
+ * once.
  */
 function RevealCue({
   label, onActivate, style,
@@ -110,6 +111,7 @@ function RevealCue({
   return (
     <button
       type="button"
+      data-reveal-cue=""
       lang="en"
       className="eyebrow-mono tap44"
       onClick={(e) => {
@@ -191,9 +193,13 @@ export function JokeRenderer({
   }
 
   // Pointer tap anywhere on the body. A click that came from the RevealCue
-  // button is already default-prevented (and handled there), so skip it.
+  // button is handled there, so skip it. Do not key this on defaultPrevented:
+  // an enclosing card (FlowJokeCard) prevents the default of reveal taps in its
+  // capture phase so they never follow its detail link, and the body must still
+  // reveal on that tap.
   const onBodyClick = (enabled: boolean, action: () => void) => (e: React.MouseEvent) => {
-    if (!enabled || e.defaultPrevented) return
+    if (!enabled) return
+    if (e.target instanceof Element && e.target.closest('[data-reveal-cue]')) return
     e.preventDefault()
     action()
   }
