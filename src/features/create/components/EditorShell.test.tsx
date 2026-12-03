@@ -39,6 +39,13 @@ describe('EditorShell', () => {
     expect(screen.getByText('Preview content')).toBeInTheDocument()
   })
 
+  it('the preview column breaks a long unbroken word instead of widening the page (WP-11 r1b)', () => {
+    render(<EditorShell {...makeProps()} />)
+    const pane = screen.getByTestId('preview-pane')
+    expect(pane.style.overflowWrap).toBe('anywhere')
+    expect(pane.style.minWidth).toBe('0')
+  })
+
   it('renders footer content', () => {
     render(<EditorShell {...makeProps()} />)
     expect(screen.getByText('Footer content')).toBeInTheDocument()

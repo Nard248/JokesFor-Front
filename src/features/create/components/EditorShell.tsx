@@ -162,7 +162,9 @@ export function EditorShell({
         <div
           data-testid="preview-pane"
           className={cn(mobilePane === 'preview' ? 'block' : 'hidden', 'md:block')}
-          style={{ minWidth: 0 }}
+          // A long unbroken word (a pasted URL, a 5,000-character key mash)
+          // breaks inside the column instead of widening the whole page.
+          style={{ minWidth: 0, overflowWrap: 'anywhere' }}
         >
           {preview}
         </div>
