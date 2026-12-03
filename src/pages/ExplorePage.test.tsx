@@ -341,7 +341,7 @@ describe('ExplorePage — page identity (A11Y-014)', () => {
     const headings = screen.getAllByRole('heading', { level: 1 })
     expect(headings).toHaveLength(1)
     expect(headings[0]).toHaveTextContent('Find a joke for any moment.')
-    await waitFor(() => expect(document.title).toBe('Explore Jokes · JokesFor'))
+    await waitFor(() => expect(document.title).toBe('Explore jokes · JokesFor'))
   })
 })
 

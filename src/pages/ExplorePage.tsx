@@ -127,7 +127,7 @@ export function ExplorePage() {
   return (
     <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
       <Seo
-        title="Explore Jokes · JokesFor"
+        title="Explore jokes · JokesFor"
         description="Browse jokes by format, theme and category. Stack filters to find the right joke for any moment."
         canonicalPath="/explore"
       />
