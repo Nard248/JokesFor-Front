@@ -8,8 +8,8 @@ const inputVariants = cva(
     variants: {
       variant: {
         default: "h-9 rounded-md px-3 py-1 shadow-xs md:text-sm",
-        pill: "h-12 rounded-full px-6 py-3 bg-white border-[#E9E8E7] shadow-[0_30px_60px_-15px_rgba(106,28,246,0.12)] text-base focus-visible:border-[#6A1CF6] focus-visible:ring-[#6A1CF6]/20",
-        "pill-sm": "h-10 rounded-full px-5 py-2 bg-white border-[#E9E8E7] text-sm focus-visible:border-[#6A1CF6] focus-visible:ring-[#6A1CF6]/20",
+        pill: "h-12 rounded-full px-6 py-3 bg-white border-[#E9E8E7] shadow-[0_30px_60px_-15px_rgba(106,28,246,0.12)] text-base focus-visible:border-[#6A1CF6] focus-visible:ring-[#6A1CF6]",
+        "pill-sm": "h-10 rounded-full px-5 py-2 bg-white border-[#E9E8E7] text-sm focus-visible:border-[#6A1CF6] focus-visible:ring-[#6A1CF6]",
       },
     },
     defaultVariants: {
