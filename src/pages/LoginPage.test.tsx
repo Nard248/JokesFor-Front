@@ -271,7 +271,7 @@ describe('LoginPage — friendly per-account throttle message (AUTH-5, D-15)', (
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'sam@showcase.invalid' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } })
     fireEvent.click(screen.getByRole('button', { name: /^sign in/i }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Try again in about 5 minutes, or reset your password.')
+    expect(screen.getByRole('alert')).toHaveTextContent('Try again in about 5 minutes.')
   })
 
   it('maps a 429 to plain copy with a reset link instead of the raw DRF message', () => {
@@ -287,10 +287,13 @@ describe('LoginPage — friendly per-account throttle message (AUTH-5, D-15)', (
     const alert = screen.getByRole('alert')
     expect(alert.textContent).toBe(
       // 3412 s left: the copy names the real wait, not "a few minutes".
-      'Too many sign-in attempts for this account. Try again in about an hour, or reset your password.',
+      'Too many sign-in attempts for this account. Try again in about an hour. Forgot your password? Reset it now and sign in with the new one when the wait is over.',
     )
     expect(alert.textContent).not.toMatch(/throttled|seconds/i)
-    const reset = screen.getByRole('link', { name: 'reset your password' })
+    // DWP-03 r2: a reset does not lift the lock, so the copy must not offer
+    // it as the alternative to waiting (it looped back to this message).
+    expect(alert.textContent).not.toMatch(/, or reset your password/)
+    const reset = screen.getByRole('link', { name: 'Reset it' })
     expect(reset.getAttribute('href')).toBe('/forgot-password')
   })
 })

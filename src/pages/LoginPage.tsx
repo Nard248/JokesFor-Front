@@ -235,11 +235,14 @@ export function LoginPage() {
               </>
             ) : error === THROTTLED_ERROR ? (
               <>
-                Too many sign-in attempts for this account. Try again {waitPhrase(retryAfter)}, or{' '}
+                {/* A reset does not lift the lock (it is per account, by the
+                    hour), so the reset link is offered for a forgotten
+                    password, not as a way round the wait. */}
+                Too many sign-in attempts for this account. Try again {waitPhrase(retryAfter)}. Forgot your password?{' '}
                 <Link to="/forgot-password" style={{ color: '#A02B16', fontWeight: 700, textDecoration: 'underline' }}>
-                  reset your password
+                  Reset it
                 </Link>
-                .
+                {' '}now and sign in with the new one when the wait is over.
               </>
             ) : error === UNVERIFIED_ERROR ? (
               <>
