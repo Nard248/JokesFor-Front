@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CreatorPlan } from './useCreatorPlan'
 
 const shellProps = vi.fn()
@@ -100,5 +100,53 @@ describe('CreatorStudioLayout', () => {
   it('renders the actions slot in the header', () => {
     renderLayout('overview', <a href="/create/new">New joke</a>)
     expect(screen.getByRole('link', { name: 'New joke' })).toBeInTheDocument()
+  })
+})
+
+describe('CreatorStudioLayout tab bar on a narrow screen (VIS-008)', () => {
+  const restore: Array<() => void> = []
+  const stub = (key: 'scrollWidth' | 'clientWidth' | 'scrollLeft', get: (el: HTMLElement) => unknown) => {
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, key)
+    Object.defineProperty(HTMLElement.prototype, key, { configurable: true, get() { return get(this) } })
+    restore.push(() => { if (original) Object.defineProperty(HTMLElement.prototype, key, original); else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[key] })
+  }
+  let scrollBy: ReturnType<typeof vi.fn>
+  const isScroller = (el: Element) => el.getAttribute('data-testid') === 'studio-tabs-scroller'
+
+  function overflow(scrollWidth: number) {
+    stub('scrollWidth', (el) => (isScroller(el) ? scrollWidth : 0))
+    stub('clientWidth', (el) => (isScroller(el) ? 300 : 0))
+    stub('scrollLeft', () => 0)
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (isScroller(this)) return { left: 0, width: 300, right: 300, top: 0, bottom: 52, height: 52, x: 0, y: 0, toJSON: () => ({}) }
+      if (this.getAttribute('aria-current') === 'page') return { left: 421, width: 80, right: 501, top: 4, bottom: 48, height: 44, x: 421, y: 4, toJSON: () => ({}) }
+      return { left: 0, width: 0, right: 0, top: 0, bottom: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) }
+    })
+    restore.push(() => rect.mockRestore())
+  }
+
+  beforeEach(() => {
+    scrollBy = vi.fn()
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollBy')
+    Object.defineProperty(HTMLElement.prototype, 'scrollBy', { configurable: true, writable: true, value: scrollBy })
+    restore.push(() => { if (original) Object.defineProperty(HTMLElement.prototype, 'scrollBy', original); else delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollBy })
+  })
+  afterEach(() => { while (restore.length) restore.pop()!() })
+
+  it('scrolls the current section to the middle of the bar when the tabs overflow', () => {
+    overflow(600)
+    renderLayout('library')
+    // Tab centre 461 minus scroller centre 150: only the scroller moves.
+    expect(scrollBy).toHaveBeenCalledWith({ left: 311, behavior: 'instant' })
+    expect(screen.getByTestId('studio-tabs-fade-end')).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.queryByTestId('studio-tabs-fade-start')).toBeNull()
+  })
+
+  it('leaves the bar alone and shows no fades when every tab fits', () => {
+    overflow(300)
+    renderLayout('library')
+    expect(scrollBy).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('studio-tabs-fade-end')).toBeNull()
+    expect(screen.queryByTestId('studio-tabs-fade-start')).toBeNull()
   })
 })
