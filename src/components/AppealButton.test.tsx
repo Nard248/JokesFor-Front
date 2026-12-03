@@ -62,6 +62,19 @@ describe('AppealButton', () => {
     expect(screen.getByTestId('appeal-submitted')).toBeTruthy()
   })
 
+  // r1a v2: the 12px confirmation inherited a 24px line box from its inline
+  // parent, so wrapped lines were double-spaced on phones.
+  it('sets the confirmation type size and a 1.5 line-height on the status region itself', () => {
+    mockMutate.mockImplementation((_data, opts) => opts?.onSuccess?.())
+    render(<AppealButton jokeId={5} compact />)
+    fireEvent.click(screen.getByTestId('appeal-button'))
+    fireEvent.change(screen.getByTestId('appeal-reason'), { target: { value: 'This was a mistake.' } })
+    fireEvent.click(screen.getByTestId('appeal-submit'))
+    const region = screen.getByTestId('appeal-submitted').closest('[role="status"]') as HTMLElement
+    expect(region.style.lineHeight).toBe('1.5')
+    expect(region.style.fontSize).toBe('12px')
+  })
+
   // A11Y-012: the confirmation must be announced (polite live region) and
   // keep keyboard focus in place instead of dropping it to <body>.
   it('announces success through role=status and moves focus to the confirmation', () => {

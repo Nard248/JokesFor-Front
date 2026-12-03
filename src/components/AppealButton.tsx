@@ -75,13 +75,16 @@ export function AppealButton({ jokeId, submissionId, label = 'Appeal this decisi
   // The live region is always mounted so the confirmation is announced when
   // its text appears (a region inserted together with its text often is not).
   const status = (
-    <span role="status">
+    // The type size and line-height sit on the region itself: set only on the
+    // inner span, the 16px/24px strut of this inline parent spaced wrapped
+    // lines 2x apart on phones (3.1 line-height 1.4–1.6).
+    <span role="status" style={{ fontSize: compact ? 12 : 13, lineHeight: 1.5 }}>
       {done && (
         <span
           ref={doneRef}
           tabIndex={-1}
           data-testid="appeal-submitted"
-          style={{ fontSize: compact ? 12 : 13, color: '#15803D', fontWeight: 600 }}
+          style={{ color: '#15803D', fontWeight: 600 }}
         >
           Appeal submitted — we&apos;ll notify you once it&apos;s reviewed.
         </span>
