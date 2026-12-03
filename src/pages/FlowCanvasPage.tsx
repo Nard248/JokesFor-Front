@@ -74,7 +74,7 @@ export function FlowCanvasPage() {
   const { data: jokesters } = useTopJokesters(5)
   // "Three you'll probably save" — filter by user's top vibe; fall back to recent.
   const topVibe = tasteProfile?.top_vibe?.slug
-  const { data: forYouJokes } = useJokeSearch(topVibe ? { vibe: topVibe, page_size: 3 } : { page_size: 3, ordering: '-created_at' })
+  const { data: forYouJokes, isLoading: loadingForYou } = useJokeSearch(topVibe ? { vibe: topVibe, page_size: 3 } : { page_size: 3, ordering: '-created_at' })
 
   // Chosen display name → first name → no name. Never the username/email:
   // registration stores the email as the username (VIS-001).
@@ -300,6 +300,15 @@ export function FlowCanvasPage() {
                 const flow = jokeToFlowData(j)
                 return flow && <FlowJokeCard key={j.id} joke={flow} source="feed" />
               })
+            ) : loadingForYou ? (
+              // Loading is not "empty" (VIS-007): placeholders, not the
+              // still-learning message, while the picks are on their way.
+              <div role="status" data-testid="for-you-loading" style={{ display: 'contents' }}>
+                <span className="sr-only">Loading picks…</span>
+                {[0, 1, 2].map((i) => (
+                  <div key={i} aria-hidden="true" style={{ height: 180, borderRadius: 18, background: '#F2F0F0' }} />
+                ))}
+              </div>
             ) : (
               <p style={{ fontSize: 15, color: '#52525B', gridColumn: '1 / -1', padding: '8px 0' }}>
                 We're still learning your taste — read and save a few jokes and picks will show up here.
@@ -833,7 +842,8 @@ function TomorrowTeaser({
   tomorrow: ReturnType<typeof useTomorrowTeaser>['data']
 }) {
   const previewText = tomorrow?.preview ?? "Tomorrow's joke is brewing…"
-  const formatName = tomorrow?.format ? formatLabel(tomorrow.format) : 'TBD'
+  // No "Format: TBD" placeholder copy (VIS-007): the line waits for the format.
+  const formatName = tomorrow?.format ? formatLabel(tomorrow.format) : null
   // Next joke drops at midnight UTC — shown in the reader's local time.
   const resetLocal = dailyResetLocalLabel()
   return (
@@ -854,9 +864,11 @@ function TomorrowTeaser({
       >
         {previewText}
       </div>
-      <div style={{ marginTop: 14, fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
-        Format: <span style={{ color: '#CAFD00' }}>{formatName}</span>
-      </div>
+      {formatName && (
+        <div style={{ marginTop: 14, fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
+          Format: <span style={{ color: '#CAFD00' }}>{formatName}</span>
+        </div>
+      )}
     </div>
   )
 }

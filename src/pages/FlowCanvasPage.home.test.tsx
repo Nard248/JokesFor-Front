@@ -18,16 +18,18 @@ const m = vi.hoisted(() => ({
   jokesters: undefined as unknown,
   streak: {} as Record<string, unknown>,
   taste: undefined as unknown,
+  forYou: {} as Record<string, unknown>,
+  tomorrow: {} as Record<string, unknown>,
 }))
 
 vi.mock('@/features/auth', () => ({ useAuth: () => ({ user: m.user }) }))
 vi.mock('@/features/profile', () => ({ usePublicIdentity: () => ({ data: m.identity }) }))
 vi.mock('@/components/FlowAppShell', () => ({ FlowAppShell: ({ children }: { children: ReactNode }) => <>{children}</> }))
-vi.mock('@/features/insights', () => ({ useTodayAugmented: () => m.today, useTomorrowTeaser: () => ({}), useTasteProfile: () => ({ data: m.taste }) }))
+vi.mock('@/features/insights', () => ({ useTodayAugmented: () => m.today, useTomorrowTeaser: () => m.tomorrow, useTasteProfile: () => ({ data: m.taste }) }))
 vi.mock('@/features/streak', () => ({ useStreak: () => m.streak }))
 vi.mock('@/features/mystery-box', () => ({ useRollMysteryBox: () => ({ mutate: m.roll, isPending: false }) }))
 vi.mock('@/features/packs', () => ({ useFeaturedPack: () => ({ data: m.featuredPack }), usePacksInProgress: () => ({ data: m.inProgress }) }))
-vi.mock('@/features/jokes', () => ({ useJokeSearch: () => ({}) }))
+vi.mock('@/features/jokes', () => ({ useJokeSearch: () => m.forYou }))
 vi.mock('@/features/saved-jokes', () => ({ useSaveJoke: () => ({ mutate: vi.fn() }) }))
 vi.mock('@/features/daily-joke', () => ({ useDailyJokeHistory: () => ({}) }))
 vi.mock('@/lib/telemetry', async (orig) => ({ ...(await orig<typeof import('@/lib/telemetry')>()), trackReveal: vi.fn() }))
@@ -238,6 +240,30 @@ describe('streak rail cells (A11Y-009)', () => {
     // Non-colour cue: the frozen day carries a (decorative) snowflake glyph.
     expect(frozen.querySelector('svg')).not.toBeNull()
     expect(screen.getByRole('img', { name: 'Dec 3: not read yet' }).querySelector('svg')).toBeNull()
+  })
+})
+
+describe('home loading is not an empty state (VIS-007)', () => {
+  it('shows placeholders, not "still learning your taste", while the picks load', () => {
+    m.forYou = { isLoading: true }
+    renderHome()
+    expect(screen.getByTestId('for-you-loading')).toBeInTheDocument()
+    expect(screen.queryByText(/still learning your taste/)).toBeNull()
+    m.forYou = {}
+  })
+
+  it('shows the still-learning message once loading finished with no picks', () => {
+    m.forYou = { isLoading: false, data: { results: [] } }
+    renderHome()
+    expect(screen.getByText(/still learning your taste/)).toBeInTheDocument()
+    m.forYou = {}
+  })
+
+  it('never shows "Format: TBD" in the next-joke teaser', () => {
+    m.tomorrow = { data: undefined }
+    renderHome()
+    expect(screen.queryByText(/TBD/)).toBeNull()
+    m.tomorrow = {}
   })
 })
 
