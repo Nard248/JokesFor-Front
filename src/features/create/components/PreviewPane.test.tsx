@@ -64,3 +64,25 @@ describe('PreviewPane knock-knock seed (WP-24 r1b)', () => {
     expect(bubbles).toHaveLength(0)
   })
 })
+
+describe('PreviewPane card surface (WP-20 r1b anti-joke contrast)', () => {
+  it('draws the Anti-joke on its dark card so its white text is readable', () => {
+    const payload: JokePayload = {
+      format: 'anti',
+      text: '',
+      setup: 'A man walks into a bar.',
+      punchline: 'He orders a drink.',
+      lines: null,
+      media: null,
+    }
+    render(<PreviewPane payload={payload} />)
+    expect(screen.getByTestId('preview-card')).toHaveStyle({ background: '#1A1A1A' })
+    expect(screen.getByText('He orders a drink.')).toHaveStyle({ color: '#fff' })
+  })
+
+  it('keeps light-card formats on their light surface', () => {
+    const payload: JokePayload = { format: 'setup', text: '', setup: 'Why?', punchline: 'Because.', lines: null, media: null }
+    render(<PreviewPane payload={payload} />)
+    expect(screen.getByTestId('preview-card')).toHaveStyle({ background: '#FFFFFF' })
+  })
+})
