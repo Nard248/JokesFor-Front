@@ -287,6 +287,8 @@ export function FlowCanvasPage() {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 4,
+                // 44px touch target (3.2); was a 21px-tall text link.
+                minHeight: 44,
               }}
             >
               See more in Explore <ArrowRight size={14} />

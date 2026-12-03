@@ -93,6 +93,11 @@ describe('home greeting (VIS-001)', () => {
 })
 
 describe('home quick actions (QA-009, COPY-007)', () => {
+  it('"See more in Explore" is a 44px touch target (3.2)', () => {
+    renderHome()
+    expect(screen.getByRole('link', { name: /See more in Explore/ }).style.minHeight).toBe('44px')
+  })
+
   it('the hero Mystery box button rolls and opens the joke it lands on', () => {
     m.roll.mockImplementation((_: unknown, opts: { onSuccess: (d: unknown) => void }) => opts.onSuccess({ joke: { id: 4242 } }))
     renderHome()
