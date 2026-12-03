@@ -99,7 +99,7 @@ export function OnboardingPage() {
       {/* Desktop Header */}
       <header className="hidden lg:flex items-center justify-between px-8 py-5">
         <Link to="/">
-          <img src="/Logos/compact_light.svg" alt="Jokes For" className="h-9" />
+          <img src="/Logos/compact_light.svg" alt="JokesFor" className="h-9" />
         </Link>
         <ProgressBar currentStep={currentStep} totalSteps={totalSteps} className="flex-1 max-w-lg mx-8" />
         <div />
@@ -108,7 +108,7 @@ export function OnboardingPage() {
       {/* Mobile Header */}
       <header className="lg:hidden flex items-center justify-between px-4 py-4">
         <Link to="/">
-          <img src="/Logos/compact_light.svg" alt="Jokes For" className="h-7" />
+          <img src="/Logos/compact_light.svg" alt="JokesFor" className="h-7" />
         </Link>
         <span className="text-xs font-bold uppercase tracking-wider text-[#6B7280]">
           Step {String(currentStep).padStart(2, '0')} / {String(totalSteps).padStart(2, '0')}

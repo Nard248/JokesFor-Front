@@ -31,7 +31,7 @@ export function DesktopHeader() {
       {/* Left: Logo + Nav */}
       <div className="flex items-center gap-8">
         <Link to="/">
-          <img src="/Logos/compact_light.svg" alt="Jokes For" className="h-9" />
+          <img src="/Logos/compact_light.svg" alt="JokesFor" className="h-9" />
         </Link>
         <nav className="flex items-center gap-6">
           {navLinks.map((link) => (

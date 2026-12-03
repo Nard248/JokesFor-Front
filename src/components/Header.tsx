@@ -22,7 +22,7 @@ export function Header() {
           <a href="/" className="flex items-center gap-2 group">
             <Laugh className="w-7 h-7 text-primary group-hover:rotate-12 transition-transform" />
             <span className="text-xl font-display font-bold text-primary group-hover:text-primary-dark transition-colors">
-              Jokes For
+              JokesFor
             </span>
           </a>
 
