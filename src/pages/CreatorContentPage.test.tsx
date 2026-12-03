@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { beforeEach, afterEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { api } from '@/lib/axios'
 import { useAuthStore } from '@/features/auth/store'
+import { InternationalContext } from '@/features/discovery/international'
 import { CreatorContentPage } from './CreatorContentPage'
 
 vi.mock('@/components/FlowAppShell', () => ({ FlowAppShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }))
@@ -149,5 +150,11 @@ describe('Creator content workbench', () => {
     plan = { ...FREE, isError: true }
     renderPage()
     expect(await screen.findByText('Coffee for the compiler.')).toBeInTheDocument()
+  })
+  it('hides the language filter when the catalogue is English only', async () => {
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><InternationalContext.Provider value={false}><CreatorContentPage /></InternationalContext.Provider></MemoryRouter></QueryClientProvider>)
+    await screen.findByText('Coffee for the compiler.')
+    expect(screen.queryByLabelText('Language')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Format')).toBeInTheDocument()
   })
 })

@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { Download, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CREATOR_PRO_BILLING_PATH, CreatorProGate, CreatorStudioLayout, useCreatorPlan } from '@/features/creator-studio'
+import { useInternational } from '@/features/discovery/international'
 import { useFormats, useLanguages, useContextTags, useTones } from '@/features/create/queries'
 import {
   useCreatorContent, useExportCreatorContent, contentStatus, contentDemoMode, contentErrorMessage,
@@ -63,6 +64,7 @@ export function CreatorContentPage() {
   // visit logs no 403 (SWARM-031). If entitlements fail, the server decides.
   const planLocked = !plan.isLoading && !plan.isError && !plan.features.creator_content_explorer
   const query = useCreatorContent(filters, page, !plan.isLoading && !planLocked)
+  const international = useInternational()
   const download = useExportCreatorContent()
   const [exportError, setExportError] = useState('')
   const formats = useFormats()
@@ -116,9 +118,10 @@ export function CreatorContentPage() {
             <label>Format<select aria-label="Format" style={fieldStyle} value={draft.joke_format ?? ''} onChange={(e) => setField('joke_format', e.target.value)}>
               <option value="">All formats</option>{formats.data?.map((format) => <option key={format.slug} value={format.slug}>{format.name}</option>)}
             </select></label>
-            <label>Language<select aria-label="Language" style={fieldStyle} value={draft.language ?? ''} onChange={(e) => setField('language', e.target.value)}>
+            {/* English-only MVP: no language to filter by (D-02). */}
+            {international && <label>Language<select aria-label="Language" style={fieldStyle} value={draft.language ?? ''} onChange={(e) => setField('language', e.target.value)}>
               <option value="">All languages</option>{languages.data?.map((language) => <option key={language.code} value={language.code}>{language.name}</option>)}
-            </select></label>
+            </select></label>}
             <label>Theme<select aria-label="Theme" style={fieldStyle} value={draft.theme ?? ''} onChange={(e) => setField('theme', e.target.value)}>
               <option value="">All themes</option>{themes.data?.map((theme) => <option key={theme.slug} value={theme.slug}>{theme.name}</option>)}
             </select></label>
