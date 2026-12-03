@@ -35,18 +35,21 @@ function setup() {
 
 type User = ReturnType<typeof userEvent.setup>
 
-async function fillValidStep1(user: User, overrides: { email?: string; dob?: string } = {}) {
+async function fillValidForm(user: User, overrides: { email?: string; dob?: string } = {}) {
   await user.type(screen.getByLabelText('First name'), 'Alex')
   await user.type(screen.getByLabelText('Email'), overrides.email ?? 'a@b.com')
   await user.type(screen.getByLabelText('Date of birth'), overrides.dob ?? '2000-01-01')
   await user.type(screen.getByLabelText('Password'), 'password123')
 }
 
-function clickContinue(user: User) {
-  const submit = screen
-    .getAllByRole('button', { name: /continue/i })
-    .find((b) => (b as HTMLButtonElement).type === 'submit')
-  return user.click(submit!)
+// Registration is one screen (decision D-07): the submit button is "Create
+// account" and sends the request once the fields are valid.
+function submitButton() {
+  return screen.getByRole('button', { name: /^create account/i })
+}
+
+function clickSubmit(user: User) {
+  return user.click(submitButton())
 }
 
 function describedText(el: HTMLElement): string {
@@ -54,8 +57,8 @@ function describedText(el: HTMLElement): string {
   return ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' ')
 }
 
-// A11Y-005 / SWARM-009: every step-1 field has a programmatic label.
-test('every step-1 field resolves by its label', () => {
+// A11Y-005 / SWARM-009: every registration field has a programmatic label.
+test('every registration field resolves by its label', () => {
   setup()
   expect(screen.getByLabelText('First name')).toHaveAttribute('type', 'text')
   expect(screen.getByLabelText(/handle/i)).toHaveAttribute('type', 'text')
@@ -68,7 +71,7 @@ test('every step-1 field resolves by its label', () => {
 test('submitting an empty form marks each required field invalid and focuses the first', async () => {
   const user = userEvent.setup()
   setup()
-  await clickContinue(user)
+  await clickSubmit(user)
 
   const firstName = screen.getByLabelText('First name')
   expect(firstName).toHaveAttribute('aria-invalid', 'true')
@@ -77,14 +80,14 @@ test('submitting an empty form marks each required field invalid and focuses the
   expect(screen.getByLabelText('Date of birth')).toHaveAttribute('aria-invalid', 'true')
   expect(screen.getByLabelText('Password')).toHaveAttribute('aria-invalid', 'true')
   await waitFor(() => expect(firstName).toHaveFocus())
-  // Still on step 1.
-  expect(screen.queryByRole('button', { name: /create account/i })).not.toBeInTheDocument()
+  // Nothing is sent while fields are invalid.
+  expect(mockRegister).not.toHaveBeenCalled()
 })
 
 test('typing into an invalid field clears its error', async () => {
   const user = userEvent.setup()
   setup()
-  await clickContinue(user)
+  await clickSubmit(user)
   const email = screen.getByLabelText('Email')
   expect(email).toHaveAttribute('aria-invalid', 'true')
   await user.type(email, 'a')
@@ -102,20 +105,20 @@ test('an invalid email is flagged on blur with a fix-it message', async () => {
 })
 
 // SWARM-023: a future DOB gets an inline error, not only a native bubble.
-test('a future date of birth shows an inline error and blocks Continue', async () => {
+test('a future date of birth shows an inline error and blocks submit', async () => {
   const user = userEvent.setup()
   setup()
-  await fillValidStep1(user, { dob: '2999-01-01' })
-  await clickContinue(user)
+  await fillValidForm(user, { dob: '2999-01-01' })
+  await clickSubmit(user)
   const dob = screen.getByLabelText('Date of birth')
   expect(dob).toHaveAttribute('aria-invalid', 'true')
   expect(describedText(dob)).toMatch(/can't be in the future/i)
   await waitFor(() => expect(dob).toHaveFocus())
-  expect(screen.queryByRole('button', { name: /create account/i })).not.toBeInTheDocument()
+  expect(mockRegister).not.toHaveBeenCalled()
 })
 
-// MOB-003: a duplicate email returns the user to step 1 with the error under
-// Email (not only in an off-screen alert) and focus on the field.
+// MOB-003: a duplicate email is shown under Email (not only in an
+// off-screen alert) and focus moves to the field.
 test('a duplicate-email 400 renders under Email with aria-invalid and moves focus there', async () => {
   const user = userEvent.setup()
   const DUP = 'A user is already registered with this e-mail address.'
@@ -123,9 +126,8 @@ test('a duplicate-email 400 renders under Email with aria-invalid and moves focu
     opts.onError({ response: { status: 400, data: { email: [DUP] } } }),
   )
   setup()
-  await fillValidStep1(user)
-  await clickContinue(user)
-  await user.click(screen.getByRole('button', { name: /create account/i }))
+  await fillValidForm(user)
+  await clickSubmit(user)
 
   const email = await screen.findByLabelText('Email')
   expect(email).toHaveAttribute('aria-invalid', 'true')
@@ -136,15 +138,14 @@ test('a duplicate-email 400 renders under Email with aria-invalid and moves focu
   expect(screen.queryByText('verify-page')).not.toBeInTheDocument()
 })
 
-test('returning to step 1 after a server error does not autofocus First name', async () => {
+test('a server password error moves focus to Password, not First name', async () => {
   const user = userEvent.setup()
   mockRegister.mockImplementation((_vars: unknown, opts: { onError: (e: unknown) => void }) =>
     opts.onError({ response: { status: 400, data: { password1: ['This password is too common.'] } } }),
   )
   setup()
-  await fillValidStep1(user)
-  await clickContinue(user)
-  await user.click(screen.getByRole('button', { name: /create account/i }))
+  await fillValidForm(user)
+  await clickSubmit(user)
 
   const password = await screen.findByLabelText('Password')
   await waitFor(() => expect(password).toHaveFocus())
@@ -158,42 +159,55 @@ test('a non-field server error is shown in a focused alert', async () => {
     opts.onError({ response: { status: 500, data: {} } }),
   )
   setup()
-  await fillValidStep1(user)
-  await clickContinue(user)
-  await user.click(screen.getByRole('button', { name: /create account/i }))
+  await fillValidForm(user)
+  await clickSubmit(user)
 
   const alert = await screen.findByRole('alert')
   expect(alert).toHaveTextContent(/unable to create account/i)
   await waitFor(() => expect(alert).toHaveFocus())
 })
 
-// A11Y-014: the page has one h1. A11Y-013: focus follows step changes.
-test('the page heading is an h1 and receives focus on each step change', async () => {
-  const user = userEvent.setup()
+// A11Y-014: the page has one h1. (A11Y-013's focus-on-step-change no longer
+// applies: registration is one screen since decision D-07.)
+test('the page heading is a single h1 with no step counter', () => {
   setup()
-  expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
-
-  await fillValidStep1(user)
-  await clickContinue(user)
-  const step2Heading = screen.getByRole('heading', { level: 1 })
-  expect(step2Heading).toHaveTextContent(/a few things/i)
-  await waitFor(() => expect(step2Heading).toHaveFocus())
-
-  await user.click(screen.getByRole('button', { name: /back/i }))
-  const step1Heading = screen.getByRole('heading', { level: 1 })
-  await waitFor(() => expect(step1Heading).toHaveFocus())
-  // Values typed on step 1 survive the round trip.
-  expect(screen.getByLabelText('Email')).toHaveValue('a@b.com')
+  const h1s = screen.getAllByRole('heading', { level: 1 })
+  expect(h1s).toHaveLength(1)
+  expect(h1s[0]).toHaveTextContent(/build a funny account/i)
+  expect(screen.queryByText(/step \d of/i)).not.toBeInTheDocument()
 })
 
-test('each step-2 question is a named group', async () => {
+// ONB-2 / D-07: one screen. No pronoun or venue questions, no 9:00 promise,
+// no "Step 1 of 2"; the name is capped at 50 characters.
+test('registration is one screen with no pronoun, venue or step-2 content', async () => {
+  const user = userEvent.setup()
+  mockRegister.mockImplementation((_vars: unknown, opts: { onSuccess: (d: unknown) => void }) =>
+    opts.onSuccess({ detail: 'Verification code sent to your email.', email: 'a@b.com' }),
+  )
+  const { container } = setup()
+  expect(container.textContent).not.toMatch(/step 1 of|step 2|pronoun|they\/them|where will you tell|on stage|9:00/i)
+  expect(screen.queryByRole('group')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('First name')).toHaveAttribute('maxLength', '50')
+
+  await fillValidForm(user)
+  await clickSubmit(user)
+  // One submit goes straight to verification: no intermediate step.
+  expect(await screen.findByText('verify-page')).toBeInTheDocument()
+  expect(mockRegister).toHaveBeenCalledTimes(1)
+})
+
+test('a name over 50 characters gets an inline error and is not sent', async () => {
   const user = userEvent.setup()
   setup()
-  await fillValidStep1(user)
-  await clickContinue(user)
-  const pronouns = screen.getByRole('group', { name: /what do we call you/i })
-  expect(pronouns).toContainElement(screen.getByRole('button', { name: 'they/them' }))
-  expect(screen.getByRole('group', { name: /where will you tell/i })).toBeInTheDocument()
+  await fillValidForm(user)
+  const name = screen.getByLabelText('First name')
+  // maxLength stops typing past 50; a programmatic or pasted overflow is still
+  // caught by validation.
+  fireEvent.change(name, { target: { value: 'A'.repeat(51) } })
+  await clickSubmit(user)
+  expect(name).toHaveAttribute('aria-invalid', 'true')
+  expect(describedText(name)).toBe('Use 50 characters or fewer.')
+  expect(mockRegister).not.toHaveBeenCalled()
 })
 
 // MOB-005: the show-password toggle is a 44x44 target and the input leaves
@@ -222,20 +236,20 @@ test('the strength label is hidden while the password is empty', async () => {
   expect(screen.queryByText('Weak.')).not.toBeInTheDocument()
 })
 
-// QA-004: the handle is checked against the server rule on step 1, so an
+// QA-004: the handle is checked against the server rule before submit, so an
 // Armenian or punctuated handle can no longer be rejected after sign-up
 // (which used to drop the display name with it).
-test('an invalid handle blocks Continue with an inline error', async () => {
+test('an invalid handle blocks submit with an inline error', async () => {
   const user = userEvent.setup()
   setup()
-  await fillValidStep1(user)
+  await fillValidForm(user)
   const handle = screen.getByLabelText(/handle/i)
   await user.type(handle, '@Հայկ-test!')
-  await clickContinue(user)
+  await clickSubmit(user)
   expect(handle).toHaveAttribute('aria-invalid', 'true')
   expect(describedText(handle)).toBe('Use 3–30 letters a–z, numbers or _.')
   await waitFor(() => expect(handle).toHaveFocus())
-  expect(screen.queryByRole('button', { name: /create account/i })).not.toBeInTheDocument()
+  expect(mockRegister).not.toHaveBeenCalled()
 })
 
 test('a too-short handle is flagged on blur', async () => {
@@ -270,27 +284,20 @@ test('a valid handle is normalised (@ stripped, lower-cased) and carried to veri
       </ToastProvider>
     </QueryClientProvider>,
   )
-  await fillValidStep1(user)
+  await fillValidForm(user)
   await user.type(screen.getByLabelText(/handle/i), '@Alex_Q')
-  await clickContinue(user)
-  await user.click(screen.getByRole('button', { name: /create account/i }))
+  await clickSubmit(user)
   expect(await screen.findByText('verify-page Alex|alex_q')).toBeInTheDocument()
 })
 
 // UXR-015 / SWARM-030 / COPY-010 / COPY-008: no dead push checkbox and no
-// push or delivery-time promise on either step (the web app sends no push).
-test('no step promises a push, a notification or a delivery time', async () => {
-  const user = userEvent.setup()
+// push or delivery-time promise (the web app sends no push).
+test('the form promises no push, notification or delivery time', () => {
   const { container } = setup()
   const forbidden = /9:00|push|notification|two quick questions|we do sell jokes/i
   expect(container.textContent).not.toMatch(forbidden)
-  expect(screen.getByText('Create your account — it takes a minute.')).toBeInTheDocument()
-
-  await fillValidStep1(user)
-  await clickContinue(user)
-  expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument()
-  expect(container.textContent).not.toMatch(forbidden)
   expect(container.textContent).not.toMatch(/personali[sz]e the daily joke/i)
+  expect(screen.getByText('Create your account. It takes a minute.')).toBeInTheDocument()
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
 })
 
@@ -310,13 +317,11 @@ test('has its own page title, not the generic site title (A11Y-014)', async () =
   await waitFor(() => expect(document.title).toBe('Create your account · JokesFor'))
 })
 
-test('pressing Continue keeps focus in the field, so its blur validation cannot shift the button before the click lands', () => {
+test('pressing Create account keeps focus in the field, so its blur validation cannot shift the button before the click lands', () => {
   setup()
   const firstName = screen.getByLabelText('First name')
   firstName.focus()
-  const submit = screen
-    .getAllByRole('button', { name: /continue/i })
-    .find((b) => (b as HTMLButtonElement).type === 'submit')!
+  const submit = submitButton()
   // Default prevented: the browser does not move focus to the button on press.
   expect(fireEvent.mouseDown(submit)).toBe(false)
   expect(firstName).toHaveFocus()
