@@ -312,3 +312,11 @@ describe('home page title (A11Y-014)', () => {
     await waitFor(() => expect(document.title).toBe('Today · JokesFor'))
   })
 })
+
+describe('home dateline (COPY-017)', () => {
+  it("uses the joke of the day's issue date, so it agrees with the joke and the archive", () => {
+    m.today = { data: { date: '2026-12-02', issue_label: 'Vol. I · No. 042', joke: { id: 7, text: 'A joke.', format: { slug: 'oneliner', name: 'One-liner' } } } }
+    renderHome()
+    expect(screen.getByText(/Wednesday, Dec 2 · Vol\. I · No\. 042/)).toBeInTheDocument()
+  })
+})

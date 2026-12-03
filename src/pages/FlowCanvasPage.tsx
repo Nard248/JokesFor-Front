@@ -94,7 +94,7 @@ export function FlowCanvasPage() {
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
             <div style={{ minWidth: 0, maxWidth: '100%' }}>
               <span className="eyebrow-mono">
-                {formatDateline()} · {today?.issue_label ?? 'Vol. I'}
+                {formatDateline(today?.date)} · {today?.issue_label ?? 'Vol. I'}
               </span>
               <h1
                 style={{
@@ -1639,9 +1639,18 @@ function BrandQuoteFooter({ issueLabel, isMobile }: { issueLabel?: string; isMob
 // Helpers
 // ──────────────────────────────────────────────────────────────────────────
 
-function formatDateline() {
-  const d = new Date()
-  return d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
+/**
+ * The issue date of today's joke (the server's UTC day) when known, so the
+ * dateline agrees with the joke of the day and the archive (COPY-017: the
+ * dateline said "Thursday, Dec 3" in +04 while the joke and archive were
+ * Dec 2's). Falls back to the local date while the joke loads.
+ */
+function formatDateline(issueDate?: string) {
+  const opts: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'short', day: 'numeric' }
+  if (issueDate && /^\d{4}-\d{2}-\d{2}$/.test(issueDate)) {
+    return new Date(`${issueDate}T12:00:00Z`).toLocaleDateString('en-US', { ...opts, timeZone: 'UTC' })
+  }
+  return new Date().toLocaleDateString('en-US', opts)
 }
 
 function greetingTime() {
