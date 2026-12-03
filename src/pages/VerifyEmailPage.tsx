@@ -202,8 +202,13 @@ export function VerifyEmailPage() {
           {error}
         </div>
 
-        <Button variant="pill" size="xl" className="w-full mt-2" disabled={locked || verify.isPending || code.length !== 6} onClick={() => submit(code)}>
-          {verify.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Verify'}
+        <Button variant="pill" size="xl" className="w-full mt-2" disabled={locked || verify.isPending || code.length !== 6} aria-busy={verify.isPending || undefined} onClick={() => submit(code)}>
+          {verify.isPending ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              Verifying…
+            </>
+          ) : 'Verify'}
         </Button>
 
         <div className="mt-6 text-center text-sm text-muted-foreground">

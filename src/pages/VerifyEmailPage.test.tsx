@@ -8,9 +8,10 @@ import { vi, describe, beforeEach } from 'vitest'
 const mockVerify = vi.fn()
 const mockResend = vi.fn()
 const mockUpdateIdentity = vi.fn()
+const verifyState = { isPending: false }
 vi.mock('@/features/auth', async (orig) => ({
   ...(await orig<typeof import('@/features/auth')>()),
-  useVerifyEmail: () => ({ mutateAsync: mockVerify, isPending: false }),
+  useVerifyEmail: () => ({ mutateAsync: mockVerify, isPending: verifyState.isPending }),
   useResendVerification: () => ({ mutate: mockResend, isPending: false }),
 }))
 // The chosen handle goes to the PROFILE identity endpoint, not to auth_user:
@@ -39,7 +40,19 @@ function renderAt(path: string) {
   )
 }
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  verifyState.isPending = false
+})
+
+// r1a v2: while verifying, the button held only a spinner (no name, no busy state).
+test('the Verify button keeps a name and reports busy while the code is checked', () => {
+  verifyState.isPending = true
+  renderAt('/verify-email?email=a%40b.com')
+  const button = screen.getByRole('button', { name: 'Verifying…' })
+  expect(button).toHaveAttribute('aria-busy', 'true')
+  expect(button).toBeDisabled()
+})
 
 test('shows the email being verified', () => {
   renderAt('/verify-email?email=a%40b.com')
