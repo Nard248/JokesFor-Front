@@ -174,7 +174,7 @@ export function TrendingPage() {
                   </div>
                 ))}
                 {(!risingTopics || risingTopics.length === 0) && (
-                  <p style={{ fontSize: 13, opacity: 0.85 }}>Nothing rising yet — quiet week in the catalog.</p>
+                  <p style={{ fontSize: 14, opacity: 0.85 }}>Nothing rising yet — quiet week in the catalog.</p>
                 )}
               </div>
             </div>

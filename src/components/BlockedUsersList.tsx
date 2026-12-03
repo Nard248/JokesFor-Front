@@ -10,7 +10,7 @@ export function BlockedUsersList() {
     return <div style={{ fontSize: 13, color: '#6B7280' }}>Loading…</div>
   }
   if (!blocks || blocks.length === 0) {
-    return <div data-testid="blocks-empty" style={{ fontSize: 13, color: '#6B7280' }}>You haven't blocked anyone.</div>
+    return <div data-testid="blocks-empty" style={{ fontSize: 14, lineHeight: 1.5, color: '#6B7280' }}>You haven't blocked anyone.</div>
   }
 
   return (

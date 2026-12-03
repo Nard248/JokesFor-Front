@@ -214,7 +214,7 @@ export function BillingPage() {
                 >
                   Billing isn't enabled yet
                 </div>
-                <p style={{ marginTop: 4, fontSize: 13, color: '#B45309' }}>
+                <p style={{ marginTop: 4, fontSize: 14, color: '#B45309' }}>
                   Paid creator tools aren't available right now. You can keep reading, publishing, and using basic insights for free.
                 </p>
               </div>
@@ -251,7 +251,7 @@ export function BillingPage() {
                 >
                   You already have an active subscription
                 </div>
-                <p style={{ marginTop: 4, fontSize: 13, color: '#52525B' }}>
+                <p style={{ marginTop: 4, fontSize: 14, color: '#52525B' }}>
                   To switch plans or cancel, manage your subscription from the billing portal.
                 </p>
               </div>
@@ -279,7 +279,7 @@ export function BillingPage() {
                 background: '#F0FDF4',
                 border: '1px solid #86EFAC',
                 borderRadius: 14,
-                fontSize: 13,
+                fontSize: 14,
                 color: '#15803D',
                 fontFamily: 'var(--font-sans)',
               }}
@@ -353,7 +353,7 @@ export function BillingPage() {
                 <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>
                   {sub?.plan_name ? `${planDisplayName(sub.plan_slug, sub.plan_name)} subscription` : 'Manage your subscription'}
                 </div>
-                <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>
+                <div style={{ fontSize: 14, color: '#6B7280', marginTop: 2 }}>
                   {subscriptionStatusLine ?? 'Update payment, view invoices, or cancel.'}
                 </div>
               </div>
@@ -456,7 +456,7 @@ function PlanCard({
         >
           {displayName}
         </div>
-        <div style={{ fontSize: 13, color: '#52525B', marginTop: 4 }}>{plan.description}</div>
+        <div style={{ fontSize: 14, color: '#52525B', marginTop: 4 }}>{plan.description}</div>
       </div>
 
       {showPrice && (
@@ -476,7 +476,7 @@ function PlanCard({
       {/* Feature list */}
       <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
         {Object.entries({ ...plan.features, creator_analytics: true }).filter(([key]) => !INCLUDED_FEATURES.has(key)).map(([key, enabled]) => (
-          <li key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#1A1A1A' }}>
+          <li key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: '#1A1A1A' }}>
             {enabled ? (
               <CheckCircle2 size={15} color="#16A34A" />
             ) : (
@@ -490,7 +490,7 @@ function PlanCard({
       {/* Limit list */}
       <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
         {Object.entries(plan.limits).filter(([key]) => !SERVICE_LIMITS.has(key)).map(([key, val]) => (
-          <li key={key} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#52525B' }}>
+          <li key={key} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#52525B' }}>
             <span>{key.replaceAll('_', ' ')}</span>
             <span style={{ fontWeight: 700, color: '#1A1A1A' }}>
               {val === null ? <InfinityIcon size={13} /> : val}
@@ -531,7 +531,7 @@ function PlanCard({
       ) : !isFree && plan.purchase_available !== true ? (
         <div>
           <button type="button" disabled className="btn-flow-ghost" style={{ width: '100%', minHeight: 44 }}>Purchases unavailable</button>
-          <p style={{ fontSize: 12, color: '#71717A', marginBottom: 0 }}>New subscriptions are not available right now. Reading and basic creator insights remain free.</p>
+          <p style={{ fontSize: 14, color: '#71717A', marginBottom: 0 }}>New subscriptions are not available right now. Reading and basic creator insights remain free.</p>
         </div>
       ) : (
         <button
@@ -596,7 +596,7 @@ function EntitlementsPanel({ entitlements, showFeatures }: { entitlements: Billi
           >
             Your creator tools
           </h2>
-          <p style={{ marginTop: 2, fontSize: 13, color: '#6B7280' }}>
+          <p style={{ marginTop: 2, fontSize: 14, color: '#6B7280' }}>
             Reading, available history, mystery discovery, publishing, and basic insights are included. Account and safety rules still apply.
           </p>
         </div>
@@ -613,7 +613,7 @@ function EntitlementsPanel({ entitlements, showFeatures }: { entitlements: Billi
               <li
                 key={key}
                 data-testid={`entitlement-feature-${key}`}
-                style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#1A1A1A' }}
+                style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: '#1A1A1A' }}
               >
                 {enabled ? (
                   <CheckCircle2 size={15} color="#16A34A" />
@@ -636,7 +636,7 @@ function EntitlementsPanel({ entitlements, showFeatures }: { entitlements: Billi
               <li
                 key={key}
                 data-testid={`entitlement-limit-${key}`}
-                style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: '#52525B' }}
+                style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#52525B' }}
               >
                 <span>{key.replaceAll('_', ' ')}</span>
                 <span style={{ fontWeight: 700, color: '#1A1A1A' }}>
