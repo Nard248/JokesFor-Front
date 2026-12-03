@@ -118,7 +118,14 @@ export function PackDetailPage() {
         <div style={{ padding: '40px clamp(24px, 4vw, 56px)', maxWidth: 1100, margin: '0 auto' }}>
           <button
             type="button"
-            onClick={() => navigate(-1)}
+            onClick={() => {
+              // A pack opened straight from a shared link or QR code has no
+              // in-app history: history.back would leave the app (about:blank).
+              // React Router records the in-app depth as `idx`, as on joke pages.
+              const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
+              if (idx > 0) navigate(-1)
+              else navigate('/explore')
+            }}
             // Visually a small text link; .tap44 grows the hit area to 44px on touch.
             className="tap44"
             style={{

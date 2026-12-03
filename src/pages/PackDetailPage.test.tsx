@@ -201,8 +201,20 @@ describe('PackDetailPage back link (MOB-006)', () => {
     renderPage()
     const back = screen.getByRole('button', { name: 'Back' })
     expect(back).toHaveClass('tap44')
+    // Arrived from inside the app (router history depth 1).
+    window.history.replaceState({ idx: 1 }, '')
     fireEvent.click(back)
     expect(navigateSpy).toHaveBeenCalledWith(-1)
+    window.history.replaceState(null, '')
+  })
+
+  it('opened straight from a shared link, Back goes to Explore instead of leaving the app', () => {
+    mockUsePack.mockReturnValue({ data: makePack(), isLoading: false, isError: false })
+    renderPage()
+    window.history.replaceState(null, '')
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(navigateSpy).toHaveBeenCalledWith('/explore')
+    expect(navigateSpy).not.toHaveBeenCalledWith(-1)
   })
 })
 
