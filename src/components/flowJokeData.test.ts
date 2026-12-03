@@ -240,3 +240,32 @@ describe('nested adapters use the joke id as the card id', () => {
     expect(savedJokeToFlowData({ id: 900, joke: null as unknown as typeof joke })).toBeNull()
   })
 })
+
+describe('savedJokeToFlowData carries the joke body and tags (Saved page)', () => {
+  const knock = {
+    id: 136,
+    text: '',
+    setup: null,
+    punchline: null,
+    format: { slug: 'knock-knock' },
+    lines: ['Knock, knock.', "Who's there?", 'Monday.', 'Monday who?', 'Monday again already?'],
+    themes: [{ id: 1, name: 'Work', slug: 'work' }],
+    categories: [{ id: 2, name: 'Puns', slug: 'puns' }],
+  }
+
+  it('keeps knock-knock lines so the card is not empty', () => {
+    const flow = savedJokeToFlowData({ id: 900, joke: knock })!
+    expect(flow.lines).toEqual(knock.lines)
+  })
+
+  it('keeps the theme and category labels Explore cards show', () => {
+    const flow = savedJokeToFlowData({ id: 900, joke: knock })!
+    expect(flow.themeLabel).toBe('Work')
+    expect(flow.catLabel).toBe('Puns')
+  })
+
+  it('honours the server lock flag', () => {
+    expect(savedJokeToFlowData({ id: 900, joke: { ...knock, is_locked: true } })!.isLocked).toBe(true)
+    expect(savedJokeToFlowData({ id: 900, joke: knock })!.isLocked).toBe(false)
+  })
+})
