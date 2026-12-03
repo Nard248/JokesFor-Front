@@ -7,7 +7,7 @@ import { type FlowJokeFormat, FLOW_FORMAT_TO_BACKEND_SLUG, FORMAT_LABEL } from '
 import { FlowAppShell } from '@/components/FlowAppShell'
 import type { JokeSearchParams } from '@/features/jokes'
 import { useBrowseSelection } from '@/features/discovery/context'
-import { EMPTY_SELECTION, selectionParams, selectionUrl } from '@/features/discovery/selection'
+import { EMPTY_SELECTION, SELECTION_KEYS, selectionParams } from '@/features/discovery/selection'
 import { useDiscoveryStore } from '@/features/discovery/store'
 import { usePagedJokes } from '@/features/discovery/usePagedJokes'
 import { useFormats } from '@/features/create/queries'
@@ -81,8 +81,10 @@ export function ExplorePage() {
   const activeCount = fmts.length + themes.length + cats.length + Object.values(selection).filter(Boolean).length
   const clearAll = () => {
     useDiscoveryStore.getState().setSelection(EMPTY_SELECTION)
-    const next = selectionUrl(searchParams.toString(), EMPTY_SELECTION)
-    for (const key of FILTER_KEYS) next.delete(key)
+    // The saved selection is now empty too, so the URL needs no empty
+    // ?language=&country=&culture_tags= to override it: drop every filter key.
+    const next = new URLSearchParams(searchParams)
+    for (const key of [...FILTER_KEYS, ...SELECTION_KEYS, 'page']) next.delete(key)
     setSearchParams(next, { replace: true, preventScrollReset: true })
   }
 

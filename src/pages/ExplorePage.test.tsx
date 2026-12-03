@@ -263,9 +263,8 @@ describe('ExplorePage — real backend search', () => {
     expect(lastParams().page).toBe(1)
     expect(useDiscoveryStore.getState().selection).toEqual(EMPTY_SELECTION)
     const params = new URLSearchParams(screen.getByTestId('explore-url').textContent ?? '')
-    expect(params.get('language')).toBe('')
-    expect(params.get('country')).toBe('')
-    expect(params.get('culture_tags')).toBe('')
+    // No empty ?language=&country=&culture_tags= noise left in a shareable URL.
+    for (const key of ['language', 'country', 'culture_tags', 'tones']) expect(params.has(key)).toBe(false)
     expect(screen.getByText('joke-11')).toBeInTheDocument()
     expect(screen.getByText(/no filters/)).toBeInTheDocument()
   })
