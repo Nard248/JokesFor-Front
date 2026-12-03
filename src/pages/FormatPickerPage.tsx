@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { Seo } from '@/lib/seo'
 import { useNavigate, useSearchParams, Link } from 'react-router'
 import { ArrowLeft } from 'lucide-react'
 import { FlowAppShell } from '@/components/FlowAppShell'
@@ -85,6 +86,7 @@ export function FormatPickerPage() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
+      <Seo title="Pick a format · JokesFor" canonicalPath="/create/new" />
       <FlowAppShell>
         <div style={{ padding: '40px 0', maxWidth: 900, margin: '0 auto' }}>
           {/* Back link */}

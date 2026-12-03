@@ -51,6 +51,7 @@ import {
 import type { FormatSlug, EditorDraft } from '@/features/create'
 import { track } from '@/features/create/analytics'
 import { useBreakpoint } from '@/hooks/useBreakpoint'
+import { Seo } from '@/lib/seo'
 
 // ── Submit error → plain words ─────────────────────────────────────────────────
 // POST /submit/ answers 400 with a per-format field map ({"punchline": [...]})
@@ -332,6 +333,10 @@ function EditorInner({ draftId, formatSlug, initial, seedTheme = null }: EditorI
 
   return (
     <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
+      <Seo
+        title={`${rule ? `${rule.name} draft` : 'Draft'} · JokesFor`}
+        canonicalPath={liveId != null ? `/create/${liveId}` : `/create/new/${formatSlug}`}
+      />
       <FlowAppShell>
         <div style={{ padding: '40px 0', maxWidth: 1100, margin: '0 auto' }}>
           {/* Back navigation */}

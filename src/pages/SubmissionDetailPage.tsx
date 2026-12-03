@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Seo } from '@/lib/seo'
 import { useParams, useNavigate, Link } from 'react-router'
 import { ArrowLeft, Plus } from 'lucide-react'
 import { FlowAppShell } from '@/components/FlowAppShell'
@@ -65,6 +66,7 @@ export function SubmissionDetailPage() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
+      <Seo title="Your submission · JokesFor" canonicalPath={`/create/${draftId ?? ''}/view`} />
       <FlowAppShell>
         <div style={{ padding: '40px clamp(24px, 4vw, 56px)', maxWidth: 720, margin: '0 auto' }}>
           {/* Back link */}

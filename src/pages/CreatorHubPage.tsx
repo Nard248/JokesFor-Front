@@ -9,6 +9,7 @@ import { track } from '@/features/create/analytics'
 import { useCreatorStore } from '@/features/create/store'
 import { useMyAppeals } from '@/features/appeals'
 import { CreatorStudioLayout } from '@/features/creator-studio'
+import { Seo } from '@/lib/seo'
 
 type TabId = 'all' | SubmissionStatus
 
@@ -69,6 +70,8 @@ export function CreatorHubPage() {
   }
 
   return (
+    <>
+    <Seo title="Studio · JokesFor" canonicalPath="/create" />
     <CreatorStudioLayout
       section="overview"
       title="Overview"
@@ -257,5 +260,6 @@ export function CreatorHubPage() {
         </div>
       )}
     </CreatorStudioLayout>
+    </>
   )
 }

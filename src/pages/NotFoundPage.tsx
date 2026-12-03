@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { mockJokes } from '@/lib/mock-data'
+import { Seo } from '@/lib/seo'
 
 export function NotFoundPage() {
   // Pick a random joke for the 404 page (once per mount, not on every render).
@@ -11,6 +12,7 @@ export function NotFoundPage() {
 
   return (
     <div className="page-enter min-h-screen bg-[#F8F6F6] flex flex-col items-center justify-center px-4 text-center">
+      <Seo title="Page not found · JokesFor" canonicalPath="/404" />
       {/* Logo */}
       <Link to="/" className="mb-8">
         <img src="/Logos/compact_light.svg" alt="JokesFor" className="h-10" />
