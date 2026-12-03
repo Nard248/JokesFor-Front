@@ -13,13 +13,18 @@ import {
 const defaults: ContentFilters = { period: 'month', sort: 'newest' }
 const fieldStyle: CSSProperties = { width: '100%', minHeight: 44, border: '1px solid #D8D5D0', borderRadius: 10, padding: '8px 10px', background: '#fff', color: '#27272A', fontSize: 14 }
 const cardStyle: CSSProperties = { background: '#fff', border: '1px solid #E9E8E7', borderRadius: 18, padding: 24 }
-const CONTENT_UNLOCKS = [
-  'Filter by format, language, theme, category and activity window',
-  'Sort by views, reactions, saves and share initiations',
-  'Metadata completeness and discovery suggestions per joke',
-  'CSV export of up to 1,000 matching jokes',
-  'Write access to your private Library',
-]
+/** The gate lists only filters this build shows: no language filter while the catalogue is English only. */
+function contentUnlocks(international: boolean): string[] {
+  return [
+    international
+      ? 'Filter by format, language, theme, category and activity window'
+      : 'Filter by format, theme, category and activity window',
+    'Sort by views, reactions, saves and share initiations',
+    'Metadata completeness and discovery suggestions per joke',
+    'CSV export of up to 1,000 matching jokes',
+    'Write access to your private Library',
+  ]
+}
 const linkStyle: CSSProperties = { color: '#6A1CF6', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: 3 }
 
 function ContentCard({ row }: { row: CreatorContentRow }) {
@@ -105,7 +110,7 @@ export function CreatorContentPage() {
         <CreatorProGate
           feature="Content workbench"
           description="Filter, sort and compare every joke you have published, and see which ones are missing the metadata readers use to find them."
-          unlocks={CONTENT_UNLOCKS}
+          unlocks={contentUnlocks(international)}
         />
       ) : <>
         <form onSubmit={apply} style={{ ...cardStyle, marginBottom: 24 }}>

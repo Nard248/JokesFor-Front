@@ -157,4 +157,15 @@ describe('Creator content workbench', () => {
     expect(screen.queryByLabelText('Language')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Format')).toBeInTheDocument()
   })
+  it('the Creator Pro gate does not promise a language filter when the catalogue is English only', () => {
+    plan = FREE
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><InternationalContext.Provider value={false}><CreatorContentPage /></InternationalContext.Provider></MemoryRouter></QueryClientProvider>)
+    expect(screen.getByText('Filter by format, theme, category and activity window')).toBeInTheDocument()
+    expect(screen.queryByText(/language/i)).not.toBeInTheDocument()
+  })
+  it('the gate lists the language filter again when international is on', () => {
+    plan = FREE
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><InternationalContext.Provider value={true}><CreatorContentPage /></InternationalContext.Provider></MemoryRouter></QueryClientProvider>)
+    expect(screen.getByText('Filter by format, language, theme, category and activity window')).toBeInTheDocument()
+  })
 })
