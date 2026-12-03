@@ -164,6 +164,16 @@ describe('DailyJokePage — truthful personalization copy (COPY-003)', () => {
 
 // UXR-009 (r1a v2): signed out, Today is this page; 'Back to Today' led to
 // /flow-canvas, which is a sign-in wall.
+// A11Y-014 (r1a v2): /daily had no h1; its first heading was an h2.
+describe('DailyJokePage — headings', () => {
+  it('has exactly one h1, the page title', () => {
+    renderPage()
+    const h1s = screen.getAllByRole('heading', { level: 1 })
+    expect(h1s).toHaveLength(1)
+    expect(h1s[0].textContent).toBe("Today's joke.")
+  })
+})
+
 describe('DailyJokePage — Back to Today', () => {
   it('is not offered to a signed-out reader', () => {
     mockUseAuth.mockReturnValue({ isAuthenticated: false })

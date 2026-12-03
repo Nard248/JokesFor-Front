@@ -39,7 +39,7 @@ export function DailyJokePage() {
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
             <div>
               <span className="eyebrow-mono">{today?.issue_label ? `Daily · ${today.issue_label}` : 'Daily'}</span>
-              <h2
+              <h1
                 style={{
                   marginTop: 8,
                   fontFamily: 'var(--font-display)',
@@ -51,7 +51,7 @@ export function DailyJokePage() {
                 }}
               >
                 Today's <em className="wink">joke.</em>
-              </h2>
+              </h1>
               <p style={{ marginTop: 6, fontSize: 18, color: '#52525B' }}>
                 {/* Only a signed-in reader's daily joke is personalized (the API
                     serves anonymous visitors a date-derived editorial pick), so
@@ -102,7 +102,7 @@ export function DailyJokePage() {
             >
               <div>
                 <span className="eyebrow-mono">History · The week in punchlines</span>
-                <h3
+                <h2
                   style={{
                     fontFamily: 'var(--font-serif)',
                     fontStyle: 'italic',
@@ -113,7 +113,7 @@ export function DailyJokePage() {
                   }}
                 >
                   Every joke we've sent.
-                </h3>
+                </h2>
               </div>
               <span className="tag-flow">
                 <History size={10} style={{ marginRight: 4 }} />
