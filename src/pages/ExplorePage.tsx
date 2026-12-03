@@ -35,13 +35,21 @@ export function ExplorePage() {
   const formats = useFormatOptions()
   // The URL owns the filters (as SearchPage does), so refresh, Back from a
   // joke and shared links keep them. Values are backend slugs, comma-joined.
-  const fmts = useMemo(() => splitSlugs(searchParams.get('joke_format')), [searchParams])
-  const themes = useMemo(() => splitSlugs(searchParams.get('context_tags')), [searchParams])
-  const cats = useMemo(() => splitSlugs(searchParams.get('tones')), [searchParams])
+  // Only values the chips offer count: an unknown, stale or hidden slug from a
+  // hand-edited or old link (?joke_format=bogus, ?tones=kid-safe — D-09) is
+  // neither sent to the API nor counted nor shown as a raw pill.
+  const known = useMemo<Record<FilterKey, ReadonlySet<string>>>(() => ({
+    joke_format: new Set([...FALLBACK_FORMATS, ...formats].map((f) => f.id)),
+    context_tags: THEME_IDS,
+    tones: CATEGORY_IDS,
+  }), [formats])
+  const fmts = useMemo(() => splitSlugs(searchParams.get('joke_format')).filter((slug) => known.joke_format.has(slug)), [searchParams, known])
+  const themes = useMemo(() => splitSlugs(searchParams.get('context_tags')).filter((slug) => known.context_tags.has(slug)), [searchParams, known])
+  const cats = useMemo(() => splitSlugs(searchParams.get('tones')).filter((slug) => known.tones.has(slug)), [searchParams, known])
   const toggleFilter = (key: FilterKey, value: string) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev)
-      const values = new Set(splitSlugs(prev.get(key)))
+      const values = new Set(splitSlugs(prev.get(key)).filter((slug) => known[key].has(slug)))
       if (values.has(value)) values.delete(value)
       else values.add(value)
       if (values.size > 0) next.set(key, [...values].join(','))
@@ -663,3 +671,6 @@ const CATEGORIES = [
   { id: 'dark', label: 'Dark' },
   { id: 'edgy', label: 'Edgy' },
 ]
+
+const THEME_IDS: ReadonlySet<string> = new Set(THEMES.map((t) => t.id))
+const CATEGORY_IDS: ReadonlySet<string> = new Set(CATEGORIES.map((c) => c.id))

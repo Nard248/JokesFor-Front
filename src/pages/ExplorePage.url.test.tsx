@@ -119,3 +119,20 @@ describe('ExplorePage — filters live in the URL (QA-010)', () => {
     expect(screen.getByText('home page')).toBeInTheDocument()
   })
 })
+
+describe('ExplorePage — deep links only apply values the chips offer (WP-12 r1b, D-09)', () => {
+  it('ignores unknown, stale and hidden slugs: not sent, not counted, no raw pill', () => {
+    renderAt(['/explore?joke_format=bogus,one-liner,setup&context_tags=puns,work&tones=kid-safe,dad'])
+    const params = lastParams()
+    expect(params.joke_format).toBe('setup')
+    expect(params.context_tags).toBe('work')
+    expect(params.tones).toBe('dad')
+    expect(screen.getByTestId('shell')).not.toHaveTextContent(/bogus|one-liner|kid-safe/)
+    expect(screen.queryByRole('button', { name: /^puns/i, pressed: true })).toBeNull()
+  })
+
+  it('a hidden category alone gives the unfiltered list', () => {
+    renderAt(['/explore?tones=kid-safe'])
+    expect(lastParams().tones).toBeUndefined()
+  })
+})
