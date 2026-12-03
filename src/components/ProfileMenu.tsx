@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { User as UserIcon, Settings, Bookmark, LogOut, ChevronRight, PenLine } from 'lucide-react'
+import { User as UserIcon, Settings, Bookmark, LogOut, ChevronRight, PenLine, LifeBuoy } from 'lucide-react'
 import { useAuth, useLogout } from '@/features/auth'
 import { usePublicIdentity } from '@/features/profile'
 import { displayNameOf, handleOf } from '@/lib/displayName'
@@ -160,6 +160,9 @@ export function ProfileMenu({ onClose }: { onClose: () => void }) {
         </MenuLink>
         <MenuLink to="/settings" onClick={onClose} icon={<Settings size={16} />}>
           Settings
+        </MenuLink>
+        <MenuLink to="/support" onClick={onClose} icon={<LifeBuoy size={16} />}>
+          Help and support
         </MenuLink>
       </nav>
 

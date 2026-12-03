@@ -119,6 +119,11 @@ describe('LandingPage — anonymous visitor', () => {
     expect(links).toContain('/cookie-policy')
   })
 
+  it('footer links to Help and support (D-19), so /support is reachable from the landing', () => {
+    renderLanding()
+    expect(screen.getByRole('link', { name: 'Help and support' })).toHaveAttribute('href', '/support')
+  })
+
   it('the try-it card reveal works: tap shows "More like this" and a small sign-up link', async () => {
     const user = userEvent.setup()
     renderLanding()

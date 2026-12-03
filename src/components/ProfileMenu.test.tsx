@@ -73,6 +73,11 @@ describe('ProfileMenu', () => {
     expect(screen.getByRole('menuitem', { name: /settings/i })).toBeInTheDocument()
   })
 
+  it('links to Help and support so /support is reachable without typing the URL', () => {
+    renderMenu()
+    expect(screen.getByRole('menuitem', { name: /help and support/i })).toHaveAttribute('href', '/support')
+  })
+
   it('renders Sign out button', () => {
     renderMenu()
     // The sign-out button contains an SVG + text node; query by text content

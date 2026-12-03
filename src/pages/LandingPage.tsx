@@ -493,6 +493,7 @@ function LandingFooter() {
           <Link to="/terms">Terms</Link>
           <Link to="/cookie-policy">Cookie policy</Link>
           <Link to="/childrens-privacy">Children's privacy</Link>
+          <Link to="/support">Help and support</Link>
         </nav>
         <span className="lp-copyright">© {new Date().getFullYear()} JokesFor</span>
       </div>
