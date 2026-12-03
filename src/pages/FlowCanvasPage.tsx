@@ -19,7 +19,7 @@ import { displayNameOf } from '@/lib/displayName'
 import { recordShare, useDwell } from '@/features/telemetry'
 import { trackReveal } from '@/lib/telemetry'
 import { timeUntilDailyReset, dailyResetLocalLabel } from '@/lib/dailyReset'
-import { jokeShareUrl } from '@/lib/seo'
+import { Seo, jokeShareUrl } from '@/lib/seo'
 import type { JokeMediaItem } from '@/lib/api'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -86,6 +86,8 @@ export function FlowCanvasPage() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#FBFAF7' }}>
+      {/* A specific page title (A11Y-014), not the generic site title. */}
+      <Seo title="Today · JokesFor" description="Your joke of the day, streak and picks." canonicalPath="/flow-canvas" />
       <FlowAppShell active="today">
         <div style={{ padding: '40px 0' }}>
           {/* ── Hero strip ─────────────────────────────────────── */}

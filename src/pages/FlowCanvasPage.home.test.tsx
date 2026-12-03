@@ -3,7 +3,7 @@
  * (WP-07). Every data hook is mocked; each test sets only what it needs.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
@@ -303,5 +303,12 @@ describe('home headings (A11Y-014)', () => {
     expect(h1s[0].textContent).toMatch(/^Good (morning|afternoon|evening), Ani\.$/)
     expect(screen.getByRole('heading', { level: 2, name: /three you'll probably save/i })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 3, name: /carrying us/i })).toBeInTheDocument()
+  })
+})
+
+describe('home page title (A11Y-014)', () => {
+  it('is specific, not the generic site title', async () => {
+    renderHome()
+    await waitFor(() => expect(document.title).toBe('Today · JokesFor'))
   })
 })
